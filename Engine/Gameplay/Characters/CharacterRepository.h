@@ -11,8 +11,8 @@
 class CharacterRepository final : public ICharacters
 {
 public:
-    CharacterData* find(std::string_view id) noexcept override;
-    const CharacterData* find(std::string_view id) const noexcept override;
+    CharacterData* find(std::string_view id) override;
+    const CharacterData* find(std::string_view id) const override;
 
     bool add(CharacterData character) override;
     bool remove(std::string_view id) override;
