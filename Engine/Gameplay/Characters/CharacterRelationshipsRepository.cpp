@@ -32,9 +32,14 @@ bool CharacterRelationshipsRepository::add(std::string_view characterId)
         CharacterRelationshipData{}).second;
 }
 
-bool CharacterRelationshipsRepository::remove(std::string_view characterId)
+bool CharacterRelationshipsRepository::remove(const std::string& characterId)
 {
-    return m_state.byCharacterId.erase(std::string(characterId)) > 0;
+    const auto it = m_state.byCharacterId.find(characterId);
+    if (it == m_state.byCharacterId.end())
+        return false;
+
+    m_state.byCharacterId.erase(it);
+    return true;
 }
 
 std::size_t CharacterRelationshipsRepository::size() const noexcept
