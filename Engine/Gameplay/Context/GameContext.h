@@ -3,6 +3,7 @@
 #include "../Characters/ICharacters.h"
 #include "../Characters/ICharacterManagement.h"
 #include "../Characters/ICharacterNeedsSystem.h"
+#include "../Characters/ICharacterRelationshipsSystem.h"
 #include "../Characters/ICharacterRestSystem.h"
 #include "../Time/IGameTime.h"
 #include "../World/IWorld.h"
@@ -16,12 +17,14 @@ public:
         ICharacters& characters,
         ICharacterManagement& characterManagement,
         ICharacterNeedsSystem& characterNeeds,
+        ICharacterRelationshipsSystem& characterRelationships,
         ICharacterRestSystem& characterRest) noexcept
         : m_world(world)
         , m_time(time)
         , m_characters(characters)
         , m_characterManagement(characterManagement)
         , m_characterNeeds(characterNeeds)
+        , m_characterRelationships(characterRelationships)
         , m_characterRest(characterRest)
     {
     }
@@ -31,6 +34,7 @@ public:
     ICharacters& characters() const noexcept { return m_characters; }
     ICharacterManagement& characterManagement() const noexcept { return m_characterManagement; }
     ICharacterNeedsSystem& characterNeeds() const noexcept { return m_characterNeeds; }
+    ICharacterRelationshipsSystem& characterRelationships() const noexcept { return m_characterRelationships; }
     ICharacterRestSystem& characterRest() const noexcept { return m_characterRest; }
 
 private:
@@ -39,5 +43,6 @@ private:
     ICharacters& m_characters;
     ICharacterManagement& m_characterManagement;
     ICharacterNeedsSystem& m_characterNeeds;
+    ICharacterRelationshipsSystem& m_characterRelationships;
     ICharacterRestSystem& m_characterRest;
 };
