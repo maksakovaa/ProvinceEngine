@@ -129,9 +129,10 @@ void testGameTimeCoordinatorCountsCrossedHours()
     CharacterData character;
 
     require(gameTime.advanceMinutes(30, character));
-    require(rules.calls.empty());
+    require(rules.calls == std::vector<std::string>({"after"}));
     require(gameTime.minuteOfDay() == 8 * 60 + 30);
 
+    rules.calls.clear();
     require(gameTime.advanceMinutes(60, character));
     require(rules.calls == std::vector<std::string>({
         "before", "hour", "after"
@@ -169,6 +170,18 @@ void testGameTimeCoordinatorHandlesMidnight()
     }));
 }
 
+void testProcessorRunsConsequencesWithoutElapsedHours()
+{
+    RecordingRules rules;
+    NeedsTimeProcessor processor(rules);
+    CharacterData character;
+
+    processor.processHours(character, 0);
+
+    const std::vector<std::string> expected{"after"};
+    require(rules.calls == expected);
+}
+
 void testProcessorPhaseOrder()
 {
     RecordingRules rules;
@@ -193,5 +206,6 @@ int main()
     testNegativeNeedsConsequences();
     testGameTimeCoordinatorCountsCrossedHours();
     testGameTimeCoordinatorHandlesMidnight();
+    testProcessorRunsConsequencesWithoutElapsedHours();
     testProcessorPhaseOrder();
 }
