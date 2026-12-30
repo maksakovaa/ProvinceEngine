@@ -5,6 +5,7 @@
 #include "../Engine/Gameplay/Characters/CharacterRepository.h"
 #include "../Engine/Gameplay/Characters/CharacterRelationshipsRepository.h"
 #include "../Engine/Gameplay/Characters/CharacterCoordinator.h"
+#include "../Engine/Gameplay/Characters/CharacterRelationshipsSystem.h"
 #include "../Engine/Gameplay/Characters/CharacterNeedsSystem.h"
 #include "../Engine/Gameplay/Characters/NeedsTimeProcessor.h"
 #include "../Engine/Gameplay/Characters/ProvinceNeedsRules.h"
@@ -43,5 +44,6 @@ private:
     CharacterRelationshipsRepository m_characterRelationships;
     CharacterCoordinator m_characterCoordinator;
     CharacterNeedsSystem m_characterNeedsSystem;
+    CharacterRelationshipsSystem m_characterRelationshipsSystem;
     GameContext m_gameContext;
 };
