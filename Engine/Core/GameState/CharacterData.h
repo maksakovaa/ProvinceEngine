@@ -1,13 +1,11 @@
 #pragma once
 
-#include <string>
+#include "CharacterIdentity.h"
 
 // Persistent, presentation-independent data describing one character.
+// Identity is separated so other systems can refer to it without depending
+// on the complete character model.
 struct CharacterData
 {
-    // Stable identifier used by scenarios and other gameplay systems.
-    std::string id;
-
-    // Display name. Localization can be introduced separately later.
-    std::string displayName;
+    CharacterIdentity identity;
 };
