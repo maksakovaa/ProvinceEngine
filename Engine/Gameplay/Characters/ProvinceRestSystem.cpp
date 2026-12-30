@@ -19,10 +19,6 @@ int saturatedAdd(int value, long long amount) noexcept
         static_cast<long long>(std::numeric_limits<int>::max())));
 }
 
-int saturatedMultiply(int value, int multiplier) noexcept
-{
-    return saturatedAdd(0, static_cast<long long>(value) * multiplier);
-}
 }
 
 ProvinceRestSystem::ProvinceRestSystem(IGameTime& time) noexcept
@@ -71,22 +67,24 @@ bool ProvinceRestSystem::sleep(
     if (character.needs.energy > FullEnergy)
         character.needs.energy = FullEnergy;
 
-    const int energyToRestore = FullEnergy - character.needs.energy;
+    const long long energyToRestore =
+        static_cast<long long>(FullEnergy) - character.needs.energy;
     const int sleepRate = (request.alcoholLevel < 3 && !request.isSick) ? 3 : 2;
 
     // Preserve QSP integer division and its remainder-to-minutes conversion.
-    const int calculatedSleepHours = energyToRestore / sleepRate;
+    const long long calculatedSleepHours = energyToRestore / sleepRate;
     int extraSleepMinutes = 0;
     if (energyToRestore % 3 == 1)
         extraSleepMinutes = 20;
     else if (energyToRestore % 3 == 2)
         extraSleepMinutes = 40;
 
-    const int predictedWakeMinute =
-        currentMinute + calculatedSleepHours * MinutesPerHour + extraSleepMinutes;
+    const long long predictedWakeMinute =
+        static_cast<long long>(currentMinute) +
+        calculatedSleepHours * MinutesPerHour + extraSleepMinutes;
 
-    int elapsedMinutes = 0;
-    int energyGain = 0;
+    long long elapsedMinutes = 0;
+    long long energyGain = 0;
 
     int alarmMinute = request.alarmMinuteOfDay;
     if (request.alarmEnabled && alarmMinute < currentMinute)
@@ -99,9 +97,9 @@ bool ProvinceRestSystem::sleep(
         // This intentionally mirrors the QSP alarm branch: unlike the
         // predicted duration calculation, it does not check the sickness flag.
         const int alarmEnergyRate = request.alcoholLevel < 3 ? 3 : 2;
-        energyGain = saturatedMultiply(
-            alarmEnergyRate,
-            elapsedMinutes) / MinutesPerHour;
+        energyGain =
+            static_cast<long long>(alarmEnergyRate) * elapsedMinutes /
+            MinutesPerHour;
     }
     else if (character.needs.energy > 12)
     {
