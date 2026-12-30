@@ -7,16 +7,16 @@ NeedsTimeProcessor::NeedsTimeProcessor(INeedsRules& rules) noexcept
 
 void NeedsTimeProcessor::processHours(CharacterData& character, int hours)
 {
-    if (hours <= 0)
-        return;
+    if (hours > 0)
+    {
+        // This phase runs once before the hourly loop, not once per hour.
+        m_rules.applyBeforeHours(character);
 
-    // The source game performs some recalculations once before entering
-    // the loop, regardless of how many complete hours are processed.
-    m_rules.applyBeforeHours(character);
+        for (int hour = 0; hour < hours; ++hour)
+            m_rules.applyHourly(character);
+    }
 
-    for (int hour = 0; hour < hours; ++hour)
-        m_rules.applyHourly(character);
-
-    // Threshold consequences and normalization run once after the loop.
+    // The source stat flow always runs 3_otherwise and 4_calc_ending,
+    // even when no complete in-game hour has elapsed.
     m_rules.applyConsequences(character);
 }
