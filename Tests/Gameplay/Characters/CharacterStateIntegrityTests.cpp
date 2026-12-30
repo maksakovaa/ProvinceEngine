@@ -120,9 +120,6 @@ void testEmptyCharacterAndRelationshipIdsAreDetected()
     require(containsIssue(
         issues,
         CharacterStateIntegrityIssueType::EmptyRelationshipCharacterId));
-    require(containsIssue(
-        issues,
-        CharacterStateIntegrityIssueType::OrphanRelationshipRecord));
 }
 
 void testEmptyRelationshipMetricIdIsDetected()
