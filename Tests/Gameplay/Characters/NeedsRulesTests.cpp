@@ -213,7 +213,7 @@ void testSleepRestoresEnergyAndKeepsSleepingUntilWakeUp()
     require(character.condition.health == 55);
     require(gameTime.minuteOfDay() == 15 * 60);
 
-    rest.wakeUp(character);
+    require(rest.wakeUp(character, WakeUpMode::GetUp));
     require(!character.rest.isSleeping);
 }
 
@@ -324,7 +324,7 @@ void testAlcoholSleepEffectsAndAlarmRecoveryRate()
     require(gameTime.minuteOfDay() == 2 * 60);
     require(character.needs.energy == 14);
     require(character.needs.water == 11);
-    require(character.condition.mood == 50);
+    require(character.condition.mood == 47);
 }
 
 void testSickAlarmUsesSourceAlarmRate()
@@ -350,6 +350,7 @@ void testSickAlarmUsesSourceAlarmRate()
     // The QSP duration calculation checks sickness, but the alarm recovery
     // branch checks alcohol only. Preserve that source behavior.
     require(character.needs.energy == 18);
+    require(character.condition.mood == 97);
     require(gameTime.dayNumber() == 2);
     require(gameTime.minuteOfDay() == 2 * 60);
 }
@@ -406,6 +407,98 @@ void testFailedSleepAdvanceRollsBackCharacter()
     require(gameTime.minuteOfDay() == 23 * 60);
 }
 
+
+void testWakeUpDressedAdvancesFifteenMinutes()
+{
+    GameState state;
+    state.time.minuteOfDay = 8 * 60;
+
+    TimeSystem time(state.time);
+    ProvinceNeedsRules rules;
+    NeedsTimeProcessor processor(rules);
+    GameTimeCoordinator gameTime(time, processor);
+    ProvinceRestSystem rest(gameTime);
+
+    CharacterData character;
+    character.rest.isSleeping = true;
+    character.needs.food = 20;
+    character.needs.water = 20;
+
+    require(rest.wakeUp(character, WakeUpMode::GetDressed));
+    require(!character.rest.isSleeping);
+    require(gameTime.minuteOfDay() == 8 * 60 + 15);
+    require(character.needs.food == 20);
+    require(character.needs.water == 20);
+
+    // Repeated wake-up is a harmless no-op.
+    require(rest.wakeUp(character, WakeUpMode::GetDressed));
+    require(gameTime.minuteOfDay() == 8 * 60 + 15);
+}
+
+void testWakeUpWithoutDressingDoesNotAdvanceTime()
+{
+    GameState state;
+    state.time.minuteOfDay = 8 * 60;
+
+    TimeSystem time(state.time);
+    ProvinceNeedsRules rules;
+    NeedsTimeProcessor processor(rules);
+    GameTimeCoordinator gameTime(time, processor);
+    ProvinceRestSystem rest(gameTime);
+
+    CharacterData character;
+    character.rest.isSleeping = true;
+
+    require(rest.wakeUp(character, WakeUpMode::GetUp));
+    require(!character.rest.isSleeping);
+    require(gameTime.minuteOfDay() == 8 * 60);
+}
+
+void testWakeUpDressedRollsBackWhenTimeCannotAdvance()
+{
+    GameState state;
+    state.time.dayNumber = std::numeric_limits<int>::max();
+    state.time.minuteOfDay = 23 * 60 + 50;
+
+    TimeSystem time(state.time);
+    ProvinceNeedsRules rules;
+    NeedsTimeProcessor processor(rules);
+    GameTimeCoordinator gameTime(time, processor);
+    ProvinceRestSystem rest(gameTime);
+
+    CharacterData character;
+    character.rest.isSleeping = true;
+    character.needs.food = 17;
+
+    require(!rest.wakeUp(character, WakeUpMode::GetDressed));
+    require(character.rest.isSleeping);
+    require(character.needs.food == 17);
+    require(gameTime.minuteOfDay() == 23 * 60 + 50);
+}
+
+void testAlarmMoodPenaltyAlsoAppliesAtNaturalWakeTime()
+{
+    GameState state;
+    state.time.minuteOfDay = 9 * 60 + 15;
+
+    TimeSystem time(state.time);
+    ProvinceNeedsRules rules;
+    NeedsTimeProcessor processor(rules);
+    GameTimeCoordinator gameTime(time, processor);
+    ProvinceRestSystem rest(gameTime);
+
+    CharacterData character;
+    character.needs.energy = 18;
+
+    SleepRequest request;
+    request.alarmEnabled = true;
+    request.alarmMinuteOfDay = 11 * 60 + 15;
+
+    require(rest.sleep(character, request));
+    require(gameTime.minuteOfDay() == 11 * 60 + 15);
+    require(character.condition.mood == 97);
+}
+
 void testProcessorPhaseOrder()
 {
     RecordingRules rules;
@@ -441,4 +534,8 @@ int main()
     testSickAlarmUsesSourceAlarmRate();
     testInvalidSleepRequestDoesNotMutateState();
     testFailedSleepAdvanceRollsBackCharacter();
+    testWakeUpDressedAdvancesFifteenMinutes();
+    testWakeUpWithoutDressingDoesNotAdvanceTime();
+    testWakeUpDressedRollsBackWhenTimeCannotAdvance();
+    testAlarmMoodPenaltyAlsoAppliesAtNaturalWakeTime();
 }
