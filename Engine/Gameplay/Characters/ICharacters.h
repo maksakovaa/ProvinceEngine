@@ -1,6 +1,6 @@
 #pragma once
 
-#include "CharacterData.h"
+#include "../../Core/GameState/CharacterData.h"
 
 #include <cstddef>
 #include <string_view>
