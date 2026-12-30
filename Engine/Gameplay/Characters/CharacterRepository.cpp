@@ -29,9 +29,14 @@ bool CharacterRepository::add(CharacterData character)
     return m_state.byId.emplace(id, std::move(character)).second;
 }
 
-bool CharacterRepository::remove(std::string_view id)
+bool CharacterRepository::remove(const std::string& id)
 {
-    return m_state.byId.erase(std::string(id)) > 0;
+    const auto it = m_state.byId.find(id);
+    if (it == m_state.byId.end())
+        return false;
+
+    m_state.byId.erase(it);
+    return true;
 }
 
 std::size_t CharacterRepository::size() const noexcept
