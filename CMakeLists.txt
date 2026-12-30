@@ -10,12 +10,14 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 find_package(SDL3 CONFIG REQUIRED)
+include(CTest)
 
 add_executable(ProvinceEngine
     Engine/Core/GameLoop/GameLoop.cpp
     Engine/Gameplay/Characters/CharacterRepository.cpp
     Engine/Gameplay/Characters/CharacterNeedsSystem.cpp
     Engine/Gameplay/Characters/NeedsTimeProcessor.cpp
+    Engine/Gameplay/Characters/ProvinceNeedsRules.cpp
     Engine/Gameplay/Time/GameTimeCoordinator.cpp
     Engine/Gameplay/World/WorldService.cpp
     Engine/Gameplay/Time/TimeSystem.cpp
@@ -34,3 +36,21 @@ target_link_libraries(ProvinceEngine
     PRIVATE
         SDL3::SDL3
 )
+
+if(BUILD_TESTING)
+    add_executable(ProvinceEngineNeedsTests
+        Tests/Gameplay/Characters/NeedsRulesTests.cpp
+        Engine/Gameplay/Characters/NeedsTimeProcessor.cpp
+        Engine/Gameplay/Characters/ProvinceNeedsRules.cpp
+    )
+
+    target_include_directories(ProvinceEngineNeedsTests
+        PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}
+    )
+
+    add_test(
+        NAME ProvinceEngineNeedsTests
+        COMMAND ProvinceEngineNeedsTests
+    )
+endif()
