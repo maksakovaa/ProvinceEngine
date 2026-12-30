@@ -129,10 +129,31 @@ bool ProvinceRestSystem::sleep(
         return false;
     }
 
+    // QSP applies the alarm's mood penalty after the stat recalculation,
+    // including when natural wake-up happens at exactly the alarm time.
+    if (request.alarmEnabled &&
+        m_time.minuteOfDay() == request.alarmMinuteOfDay)
+    {
+        character.condition.mood = saturatedAdd(character.condition.mood, -3);
+    }
+
     return true;
 }
 
-void ProvinceRestSystem::wakeUp(CharacterData& character) noexcept
+bool ProvinceRestSystem::wakeUp(CharacterData& character, WakeUpMode mode)
 {
+    if (!character.rest.isSleeping)
+        return true;
+
+    const CharacterData previousCharacter = character;
     character.rest.isSleeping = false;
+
+    if (mode == WakeUpMode::GetDressed &&
+        !m_time.advanceMinutes(15, character))
+    {
+        character = previousCharacter;
+        return false;
+    }
+
+    return true;
 }
