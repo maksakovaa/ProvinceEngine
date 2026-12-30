@@ -1,11 +1,12 @@
 #pragma once
 
 #include "ICharacters.h"
+#include "ICharacterRegistry.h"
 #include "../../Core/GameState/CharactersState.h"
 
 // Runtime access layer over persistent character data.
 // The repository does not own the state; GameState owns its lifetime.
-class CharacterRepository final : public ICharacters
+class CharacterRepository final : public ICharacters, public ICharacterRegistry
 {
 public:
     explicit CharacterRepository(CharactersState& state) noexcept;
