@@ -1,12 +1,18 @@
 #include "Engine/Gameplay/Characters/NeedsTimeProcessor.h"
 #include "Engine/Gameplay/Characters/ProvinceNeedsRules.h"
 
-#include <cassert>
+#include <cstdlib>
 #include <string>
 #include <vector>
 
 namespace
 {
+void require(bool condition)
+{
+    if (!condition)
+        std::abort();
+}
+
 void testHourlyThresholdOrder()
 {
     ProvinceNeedsRules rules;
@@ -18,17 +24,17 @@ void testHourlyThresholdOrder()
 
     rules.applyHourly(character);
 
-    assert(character.needs.food == 7);
-    assert(character.needs.water == 8);
-    assert(character.condition.mood == 100);
-    assert(character.needsProgress.hungryTime == 0);
+    require(character.needs.food == 7);
+    require(character.needs.water == 8);
+    require(character.condition.mood == 100);
+    require(character.needsProgress.hungryTime == 0);
 
     rules.applyHourly(character);
 
-    assert(character.needs.food == 6);
-    assert(character.needs.water == 7);
-    assert(character.condition.mood == 96);
-    assert(character.needsProgress.hungryTime == 1);
+    require(character.needs.food == 6);
+    require(character.needs.water == 7);
+    require(character.condition.mood == 96);
+    require(character.needsProgress.hungryTime == 1);
 }
 
 void testSleepPreventsEnergyDrain()
@@ -40,7 +46,7 @@ void testSleepPreventsEnergyDrain()
 
     rules.applyHourly(character);
 
-    assert(character.needs.energy == 10);
+    require(character.needs.energy == 10);
 }
 
 void testConsequencesRunOnceAfterSeveralHours()
@@ -55,12 +61,12 @@ void testConsequencesRunOnceAfterSeveralHours()
 
     processor.processHours(character, 3);
 
-    assert(character.needs.food == 21);
-    assert(character.needs.water == 21);
-    assert(character.needs.energy == 0);
+    require(character.needs.food == 21);
+    require(character.needs.water == 21);
+    require(character.needs.energy == 0);
     // Energy crossed below zero during the loop, but 3_otherwise runs once.
-    assert(character.needsProgress.noSleepTime == 1);
-    assert(character.condition.mood == 95);
+    require(character.needsProgress.noSleepTime == 1);
+    require(character.condition.mood == 95);
 }
 
 void testExistingSleepDeprivationPenaltyIsHourly()
@@ -74,8 +80,8 @@ void testExistingSleepDeprivationPenaltyIsHourly()
     rules.applyHourly(character);
     rules.applyHourly(character);
 
-    assert(character.condition.mood == 90);
-    assert(character.condition.health == 96);
+    require(character.condition.mood == 90);
+    require(character.condition.health == 96);
 }
 
 void testNegativeNeedsConsequences()
@@ -91,12 +97,12 @@ void testNegativeNeedsConsequences()
 
     rules.applyConsequences(character);
 
-    assert(character.needs.food == 0);
-    assert(character.needs.water == 1);
-    assert(character.needs.energy == 0);
-    assert(character.needsProgress.noSleepTime == 1);
-    assert(character.condition.health == 48);
-    assert(character.condition.mood == 0);
+    require(character.needs.food == 0);
+    require(character.needs.water == 1);
+    require(character.needs.energy == 0);
+    require(character.needsProgress.noSleepTime == 1);
+    require(character.condition.health == 48);
+    require(character.condition.mood == 0);
 }
 
 class RecordingRules final : public INeedsRules
@@ -120,7 +126,7 @@ void testProcessorPhaseOrder()
     const std::vector<std::string> expected{
         "before", "hour", "hour", "hour", "after"
     };
-    assert(rules.calls == expected);
+    require(rules.calls == expected);
 }
 }
 
