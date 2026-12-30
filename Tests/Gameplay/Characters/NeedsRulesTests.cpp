@@ -1,5 +1,5 @@
-#include "../../Engine/Gameplay/Characters/NeedsTimeProcessor.h"
-#include "../../Engine/Gameplay/Characters/ProvinceNeedsRules.h"
+#include "Engine/Gameplay/Characters/NeedsTimeProcessor.h"
+#include "Engine/Gameplay/Characters/ProvinceNeedsRules.h"
 
 #include <cassert>
 #include <string>
