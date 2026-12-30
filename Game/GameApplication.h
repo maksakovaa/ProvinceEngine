@@ -4,7 +4,10 @@
 #include "../Engine/Core/GameState/GameState.h"
 #include "../Engine/Gameplay/Characters/CharacterRepository.h"
 #include "../Engine/Gameplay/Characters/CharacterNeedsSystem.h"
+#include "../Engine/Gameplay/Characters/NeedsTimeProcessor.h"
+#include "../Engine/Gameplay/Characters/ProvinceNeedsRules.h"
 #include "../Engine/Gameplay/Context/GameContext.h"
+#include "../Engine/Gameplay/Time/GameTimeCoordinator.h"
 #include "../Engine/Gameplay/Time/TimeSystem.h"
 #include "../Engine/Gameplay/World/WorldService.h"
 #include "../Engine/Platform/SDL/SdlApplication.h"
@@ -30,6 +33,9 @@ private:
     GameState m_gameState;
     WorldService m_worldService;
     TimeSystem m_timeSystem;
+    ProvinceNeedsRules m_provinceNeedsRules;
+    NeedsTimeProcessor m_needsTimeProcessor;
+    GameTimeCoordinator m_gameTime;
     CharacterRepository m_characters;
     CharacterNeedsSystem m_characterNeedsSystem;
     GameContext m_gameContext;
