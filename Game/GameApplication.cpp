@@ -8,7 +8,7 @@ GameApplication::GameApplication()
     , m_timeSystem(m_gameState.time)
     , m_characters(m_gameState.characters)
     , m_characterNeedsSystem(m_characters)
-    , m_gameContext(m_worldService, m_timeSystem, m_characters)
+    , m_gameContext(m_worldService, m_timeSystem, m_characters, m_characterNeedsSystem)
 {
 }
 
