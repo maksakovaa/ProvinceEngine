@@ -1,9 +1,11 @@
 #include "Engine/Gameplay/Characters/NeedsTimeProcessor.h"
 #include "Engine/Gameplay/Characters/ProvinceNeedsRules.h"
+#include "Engine/Gameplay/Characters/ProvinceRestSystem.h"
 #include "Engine/Gameplay/Time/GameTimeCoordinator.h"
 #include "Engine/Gameplay/Time/TimeSystem.h"
 
 #include <cstdlib>
+#include <limits>
 #include <string>
 #include <vector>
 
@@ -182,6 +184,190 @@ void testProcessorRunsConsequencesWithoutElapsedHours()
     require(rules.calls == expected);
 }
 
+
+void testSleepRestoresEnergyAndKeepsSleepingUntilWakeUp()
+{
+    GameState state;
+    state.time.minuteOfDay = 8 * 60;
+
+    TimeSystem time(state.time);
+    ProvinceNeedsRules rules;
+    NeedsTimeProcessor processor(rules);
+    GameTimeCoordinator gameTime(time, processor);
+    ProvinceRestSystem rest(gameTime);
+
+    CharacterData character;
+    character.needs.food = 24;
+    character.needs.water = 24;
+    character.needs.energy = 6;
+    character.needsProgress.noSleepTime = 4;
+    character.condition.health = 50;
+
+    require(rest.sleep(character, SleepRequest{}));
+
+    require(character.rest.isSleeping);
+    require(character.needsProgress.noSleepTime == 0);
+    require(character.needs.energy == 24);
+    require(character.needs.food == 18);
+    require(character.needs.water == 18);
+    require(character.condition.health == 55);
+    require(gameTime.minuteOfDay() == 14 * 60);
+
+    rest.wakeUp(character);
+    require(!character.rest.isSleeping);
+}
+
+void testShortSleepUsesSevenHourRule()
+{
+    GameState state;
+    TimeSystem time(state.time);
+    ProvinceNeedsRules rules;
+    NeedsTimeProcessor processor(rules);
+    GameTimeCoordinator gameTime(time, processor);
+    ProvinceRestSystem rest(gameTime);
+
+    CharacterData character;
+    character.needs.energy = 12;
+
+    require(rest.sleep(character, SleepRequest{}));
+    require(character.needs.energy == 24);
+    require(gameTime.minuteOfDay() == 7 * 60);
+    require(character.rest.isSleeping);
+}
+
+void testAlarmSleepCrossesMidnight()
+{
+    GameState state;
+    state.time.minuteOfDay = 22 * 60;
+
+    TimeSystem time(state.time);
+    ProvinceNeedsRules rules;
+    NeedsTimeProcessor processor(rules);
+    GameTimeCoordinator gameTime(time, processor);
+    ProvinceRestSystem rest(gameTime);
+
+    CharacterData character;
+    character.needs.energy = 6;
+
+    SleepRequest request;
+    request.alarmEnabled = true;
+    request.alarmMinuteOfDay = 2 * 60;
+
+    require(rest.sleep(character, request));
+    require(gameTime.dayNumber() == 2);
+    require(gameTime.minuteOfDay() == 2 * 60);
+    require(character.needs.energy == 18);
+    require(character.needs.food == 20);
+    require(character.needs.water == 20);
+    require(character.rest.isSleeping);
+}
+
+void testAlcoholSleepEffectsAndAlarmRecoveryRate()
+{
+    GameState state;
+    state.time.minuteOfDay = 22 * 60;
+
+    TimeSystem time(state.time);
+    ProvinceNeedsRules rules;
+    NeedsTimeProcessor processor(rules);
+    GameTimeCoordinator gameTime(time, processor);
+    ProvinceRestSystem rest(gameTime);
+
+    CharacterData character;
+    character.needs.energy = 6;
+
+    SleepRequest request;
+    request.alcoholLevel = 3;
+    request.alarmEnabled = true;
+    request.alarmMinuteOfDay = 2 * 60;
+
+    require(rest.sleep(character, request));
+    require(gameTime.dayNumber() == 2);
+    require(gameTime.minuteOfDay() == 2 * 60);
+    require(character.needs.energy == 14);
+    require(character.needs.water == 11);
+    require(character.condition.mood == 50);
+}
+
+void testSickAlarmUsesSourceAlarmRate()
+{
+    GameState state;
+    state.time.minuteOfDay = 22 * 60;
+
+    TimeSystem time(state.time);
+    ProvinceNeedsRules rules;
+    NeedsTimeProcessor processor(rules);
+    GameTimeCoordinator gameTime(time, processor);
+    ProvinceRestSystem rest(gameTime);
+
+    CharacterData character;
+    character.needs.energy = 6;
+
+    SleepRequest request;
+    request.isSick = true;
+    request.alarmEnabled = true;
+    request.alarmMinuteOfDay = 2 * 60;
+
+    require(rest.sleep(character, request));
+    // The QSP duration calculation checks sickness, but the alarm recovery
+    // branch checks alcohol only. Preserve that source behavior.
+    require(character.needs.energy == 18);
+    require(gameTime.dayNumber() == 2);
+    require(gameTime.minuteOfDay() == 2 * 60);
+}
+
+void testInvalidSleepRequestDoesNotMutateState()
+{
+    GameState state;
+    state.time.minuteOfDay = 8 * 60;
+
+    TimeSystem time(state.time);
+    ProvinceNeedsRules rules;
+    NeedsTimeProcessor processor(rules);
+    GameTimeCoordinator gameTime(time, processor);
+    ProvinceRestSystem rest(gameTime);
+
+    CharacterData character;
+    character.needs.energy = 10;
+    character.needsProgress.noSleepTime = 5;
+
+    SleepRequest request;
+    request.alarmEnabled = true;
+    request.alarmMinuteOfDay = 1440;
+
+    require(!rest.sleep(character, request));
+    require(!character.rest.isSleeping);
+    require(character.needs.energy == 10);
+    require(character.needsProgress.noSleepTime == 5);
+    require(gameTime.minuteOfDay() == 8 * 60);
+}
+
+void testFailedSleepAdvanceRollsBackCharacter()
+{
+    GameState state;
+    state.time.dayNumber = std::numeric_limits<int>::max();
+    state.time.minuteOfDay = 23 * 60;
+
+    TimeSystem time(state.time);
+    ProvinceNeedsRules rules;
+    NeedsTimeProcessor processor(rules);
+    GameTimeCoordinator gameTime(time, processor);
+    ProvinceRestSystem rest(gameTime);
+
+    CharacterData character;
+    character.needs.energy = 6;
+    character.needsProgress.noSleepTime = 7;
+    character.condition.health = 40;
+
+    require(!rest.sleep(character, SleepRequest{}));
+    require(!character.rest.isSleeping);
+    require(character.needs.energy == 6);
+    require(character.needsProgress.noSleepTime == 7);
+    require(character.condition.health == 40);
+    require(gameTime.dayNumber() == std::numeric_limits<int>::max());
+    require(gameTime.minuteOfDay() == 23 * 60);
+}
+
 void testProcessorPhaseOrder()
 {
     RecordingRules rules;
@@ -208,4 +394,11 @@ int main()
     testGameTimeCoordinatorHandlesMidnight();
     testProcessorRunsConsequencesWithoutElapsedHours();
     testProcessorPhaseOrder();
+    testSleepRestoresEnergyAndKeepsSleepingUntilWakeUp();
+    testShortSleepUsesSevenHourRule();
+    testAlarmSleepCrossesMidnight();
+    testAlcoholSleepEffectsAndAlarmRecoveryRate();
+    testSickAlarmUsesSourceAlarmRate();
+    testInvalidSleepRequestDoesNotMutateState();
+    testFailedSleepAdvanceRollsBackCharacter();
 }
