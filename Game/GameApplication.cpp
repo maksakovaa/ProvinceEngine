@@ -11,14 +11,20 @@ GameApplication::GameApplication()
     , m_characterRestSystem(m_gameTime)
     , m_characters(m_gameState.characters)
     , m_characterRelationships(m_gameState.characterRelationships)
+    , m_characterCoordinator(m_characters, m_characters, m_characterRelationships)
     , m_characterNeedsSystem(m_characters)
-    , m_gameContext(m_worldService, m_gameTime, m_characters, m_characterNeedsSystem, m_characterRestSystem)
+    , m_gameContext(
+        m_worldService,
+        m_gameTime,
+        m_characters,
+        m_characterCoordinator,
+        m_characterNeedsSystem,
+        m_characterRestSystem)
 {
 }
 
 bool GameApplication::initialize()
 {
-    // Начальные значения GameState заданы по умолчанию.
     if (!m_platform.initialize(
         "Province Engine",
         1280,
@@ -55,13 +61,11 @@ void GameApplication::processEvents()
 
 void GameApplication::update(double deltaTime)
 {
-    // Здесь позднее будет вызываться обновление игровых систем.
     (void)deltaTime;
 }
 
 void GameApplication::render()
 {
-    // Здесь позднее будет выполняться отрисовка кадра.
 }
 
 void GameApplication::shutdown()
