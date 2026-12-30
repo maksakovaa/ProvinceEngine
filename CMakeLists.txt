@@ -18,6 +18,7 @@ add_executable(ProvinceEngine
     Engine/Gameplay/Characters/CharacterNeedsSystem.cpp
     Engine/Gameplay/Characters/NeedsTimeProcessor.cpp
     Engine/Gameplay/Characters/ProvinceNeedsRules.cpp
+    Engine/Gameplay/Characters/ProvinceRestSystem.cpp
     Engine/Gameplay/Time/GameTimeCoordinator.cpp
     Engine/Gameplay/World/WorldService.cpp
     Engine/Gameplay/Time/TimeSystem.cpp
@@ -42,6 +43,7 @@ if(BUILD_TESTING)
         Tests/Gameplay/Characters/NeedsRulesTests.cpp
         Engine/Gameplay/Characters/NeedsTimeProcessor.cpp
         Engine/Gameplay/Characters/ProvinceNeedsRules.cpp
+        Engine/Gameplay/Characters/ProvinceRestSystem.cpp
         Engine/Gameplay/Time/GameTimeCoordinator.cpp
         Engine/Gameplay/Time/TimeSystem.cpp
     )
