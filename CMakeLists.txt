@@ -1,0 +1,32 @@
+cmake_minimum_required(VERSION 3.25)
+
+project(ProvinceEngine
+    VERSION 0.1.0
+    LANGUAGES CXX
+)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+find_package(SDL3 CONFIG REQUIRED)
+
+add_executable(ProvinceEngine
+    Engine/Core/GameLoop/GameLoop.cpp
+    Engine/Gameplay/World/WorldService.cpp
+    Engine/Gameplay/Time/TimeSystem.cpp
+    Game/main.cpp
+    Game/GameApplication.cpp
+
+    Engine/Platform/SDL/SdlApplication.cpp
+)
+
+target_include_directories(ProvinceEngine
+    PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}
+)
+
+target_link_libraries(ProvinceEngine
+    PRIVATE
+        SDL3::SDL3
+)
