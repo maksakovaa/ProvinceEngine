@@ -3,6 +3,7 @@
 #include "../Engine/Core/GameLoop/GameLoop.h"
 #include "../Engine/Core/GameState/GameState.h"
 #include "../Engine/Gameplay/Characters/CharacterRepository.h"
+#include "../Engine/Gameplay/Characters/CharacterNeedsSystem.h"
 #include "../Engine/Gameplay/Context/GameContext.h"
 #include "../Engine/Gameplay/Time/TimeSystem.h"
 #include "../Engine/Gameplay/World/WorldService.h"
@@ -30,5 +31,6 @@ private:
     WorldService m_worldService;
     TimeSystem m_timeSystem;
     CharacterRepository m_characters;
+    CharacterNeedsSystem m_characterNeedsSystem;
     GameContext m_gameContext;
 };
