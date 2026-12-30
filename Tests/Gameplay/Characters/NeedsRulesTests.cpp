@@ -217,6 +217,44 @@ void testSleepRestoresEnergyAndKeepsSleepingUntilWakeUp()
     require(!character.rest.isSleeping);
 }
 
+
+void testSleepAboveTwelveRestoresToFullInCalculatedTime()
+{
+    GameState state;
+    state.time.minuteOfDay = 9 * 60 + 15;
+
+    TimeSystem time(state.time);
+    ProvinceNeedsRules rules;
+    NeedsTimeProcessor processor(rules);
+    GameTimeCoordinator gameTime(time, processor);
+    ProvinceRestSystem rest(gameTime);
+
+    CharacterData character;
+    character.needs.energy = 18;
+
+    require(rest.sleep(character, SleepRequest{}));
+    require(character.needs.energy == 24);
+    require(gameTime.minuteOfDay() == 11 * 60 + 15);
+}
+
+void testSleepDoesNotRestoreHealthWhenFoodIsLow()
+{
+    GameState state;
+    TimeSystem time(state.time);
+    ProvinceNeedsRules rules;
+    NeedsTimeProcessor processor(rules);
+    GameTimeCoordinator gameTime(time, processor);
+    ProvinceRestSystem rest(gameTime);
+
+    CharacterData character;
+    character.needs.food = 7;
+    character.needs.energy = 18;
+    character.condition.health = 40;
+
+    require(rest.sleep(character, SleepRequest{}));
+    require(character.condition.health == 40);
+}
+
 void testShortSleepUsesSevenHourRule()
 {
     GameState state;
@@ -395,6 +433,8 @@ int main()
     testProcessorRunsConsequencesWithoutElapsedHours();
     testProcessorPhaseOrder();
     testSleepRestoresEnergyAndKeepsSleepingUntilWakeUp();
+    testSleepAboveTwelveRestoresToFullInCalculatedTime();
+    testSleepDoesNotRestoreHealthWhenFoodIsLow();
     testShortSleepUsesSevenHourRule();
     testAlarmSleepCrossesMidnight();
     testAlcoholSleepEffectsAndAlarmRecoveryRate();
