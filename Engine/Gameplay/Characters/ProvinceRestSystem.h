@@ -11,7 +11,7 @@ public:
     explicit ProvinceRestSystem(IGameTime& time) noexcept;
 
     bool sleep(CharacterData& character, const SleepRequest& request) override;
-    void wakeUp(CharacterData& character) noexcept override;
+    bool wakeUp(CharacterData& character, WakeUpMode mode) override;
 
 private:
     IGameTime& m_time;
