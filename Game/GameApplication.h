@@ -2,6 +2,7 @@
 
 #include "../Engine/Core/GameLoop/GameLoop.h"
 #include "../Engine/Core/GameState/GameState.h"
+#include "../Engine/Gameplay/Characters/CharacterRepository.h"
 #include "../Engine/Gameplay/Context/GameContext.h"
 #include "../Engine/Gameplay/Time/TimeSystem.h"
 #include "../Engine/Gameplay/World/WorldService.h"
@@ -24,9 +25,10 @@ private:
     SdlApplication m_platform;
     GameLoop m_gameLoop;
 
-    // Declaration order matters: services and context refer to this state.
+    // Declaration order matters: services and context refer to these objects.
     GameState m_gameState;
     WorldService m_worldService;
     TimeSystem m_timeSystem;
+    CharacterRepository m_characters;
     GameContext m_gameContext;
 };
