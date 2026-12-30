@@ -122,7 +122,7 @@ void testGameTimeCoordinatorCountsCrossedHours()
     GameState state;
     state.time.minuteOfDay = 8 * 60;
 
-    TimeSystem time(state);
+    TimeSystem time(state.time);
     RecordingRules rules;
     NeedsTimeProcessor processor(rules);
     GameTimeCoordinator gameTime(time, processor);
@@ -156,7 +156,7 @@ void testGameTimeCoordinatorHandlesMidnight()
     GameState state;
     state.time.minuteOfDay = 23 * 60 + 30;
 
-    TimeSystem time(state);
+    TimeSystem time(state.time);
     RecordingRules rules;
     NeedsTimeProcessor processor(rules);
     GameTimeCoordinator gameTime(time, processor);
