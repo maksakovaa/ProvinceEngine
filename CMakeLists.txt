@@ -14,6 +14,7 @@ find_package(SDL3 CONFIG REQUIRED)
 add_executable(ProvinceEngine
     Engine/Core/GameLoop/GameLoop.cpp
     Engine/Gameplay/Characters/CharacterRepository.cpp
+    Engine/Gameplay/Characters/CharacterNeedsSystem.cpp
     Engine/Gameplay/World/WorldService.cpp
     Engine/Gameplay/Time/TimeSystem.cpp
     Game/main.cpp
