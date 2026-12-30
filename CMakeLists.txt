@@ -15,6 +15,7 @@ add_executable(ProvinceEngine
     Engine/Core/GameLoop/GameLoop.cpp
     Engine/Gameplay/Characters/CharacterRepository.cpp
     Engine/Gameplay/Characters/CharacterNeedsSystem.cpp
+    Engine/Gameplay/Time/GameTimeCoordinator.cpp
     Engine/Gameplay/World/WorldService.cpp
     Engine/Gameplay/Time/TimeSystem.cpp
     Game/main.cpp
