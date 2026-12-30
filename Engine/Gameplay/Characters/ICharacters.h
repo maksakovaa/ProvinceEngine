@@ -11,8 +11,8 @@ class ICharacters
 public:
     virtual ~ICharacters() = default;
 
-    virtual CharacterData* find(std::string_view id) noexcept = 0;
-    virtual const CharacterData* find(std::string_view id) const noexcept = 0;
+    virtual CharacterData* find(std::string_view id) = 0;
+    virtual const CharacterData* find(std::string_view id) const = 0;
 
     // Rejects characters with an empty ID or an ID already in use.
     virtual bool add(CharacterData character) = 0;
