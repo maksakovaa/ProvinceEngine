@@ -59,4 +59,21 @@ if(BUILD_TESTING)
         NAME ProvinceEngineNeedsTests
         COMMAND ProvinceEngineNeedsTests
     )
+
+    add_executable(ProvinceEngineCharacterCoordinatorTests
+        Tests/Gameplay/Characters/CharacterCoordinatorTests.cpp
+        Engine/Gameplay/Characters/CharacterRepository.cpp
+        Engine/Gameplay/Characters/CharacterRelationshipsRepository.cpp
+        Engine/Gameplay/Characters/CharacterCoordinator.cpp
+    )
+
+    target_include_directories(ProvinceEngineCharacterCoordinatorTests
+        PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}
+    )
+
+    add_test(
+        NAME ProvinceEngineCharacterCoordinatorTests
+        COMMAND ProvinceEngineCharacterCoordinatorTests
+    )
 endif()
