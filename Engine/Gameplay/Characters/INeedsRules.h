@@ -9,10 +9,13 @@ class INeedsRules
 public:
     virtual ~INeedsRules() = default;
 
-    // Apply one in-game hour. Sleeping state and progress counters are read
-    // from CharacterData; this method may also update condition values.
+    // Apply effects that the source game evaluates once before its hourly loop
+    // (for example, pregnancy recalculation when at least one hour elapsed).
+    virtual void applyBeforeHours(CharacterData& character) = 0;
+
+    // Apply exactly one in-game hour. Thresholds may be crossed between hours.
     virtual void applyHourly(CharacterData& character) = 0;
 
-    // Apply threshold consequences and normalize values after hourly changes.
+    // Apply threshold consequences and normalize values after the hourly loop.
     virtual void applyConsequences(CharacterData& character) = 0;
 };
