@@ -15,18 +15,17 @@ CharacterCoordinator::CharacterCoordinator(
 
 bool CharacterCoordinator::registerCharacter(CharacterData character)
 {
-    const std::string& characterId = character.identity.id;
+    // Keep an independent key: character is moved into the registry below.
+    const std::string characterId = character.identity.id;
 
     if (characterId.empty())
         return false;
 
-    // Reject inconsistent pre-existing state instead of silently adopting
-    // an old relationship record for a newly registered character.
+    // Reject inconsistent pre-existing state instead of adopting an old
+    // relationship record for a newly registered character.
     if (m_characters.find(characterId) || m_relationships.find(characterId))
         return false;
 
-    // Create the relationship record first. If character insertion fails,
-    // remove the just-created record so the two stores remain consistent.
     if (!m_relationships.add(characterId))
         return false;
 
@@ -50,18 +49,17 @@ bool CharacterCoordinator::removeCharacter(std::string_view characterIdView)
     if (characterIdView.empty())
         return false;
 
-    // Materialize the ID once. The same key is used for both stores.
     const std::string characterId(characterIdView);
 
-    // A missing counterpart means the invariant is already broken.
-    // Do not partially mutate either store in that case.
+    // Refuse to partially mutate state if either side of the invariant is
+    // already missing. The engine currently mutates GameState on one thread.
     if (!m_characters.find(characterId) || !m_relationships.find(characterId))
         return false;
 
-    // In the single-threaded game-state model, both records have been
-    // validated and erasing these existing keys is the commit operation.
     if (!m_characterRegistry.remove(characterId))
         return false;
 
+    // Both records were verified immediately above; removal uses the same
+    // existing string key and does not allocate another key copy.
     return m_relationships.remove(characterId);
 }
