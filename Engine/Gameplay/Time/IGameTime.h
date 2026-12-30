@@ -10,6 +10,8 @@ public:
     virtual int dayNumber() const noexcept = 0;
     virtual int minuteOfDay() const noexcept = 0;
 
-    // Advances game time and processes each crossed hour for this character.
+    // Advances game time, processes crossed hours, then runs the post-update
+    // needs consequences/normalization for this character even if no full
+    // hour boundary was crossed.
     virtual bool advanceMinutes(int minutes, CharacterData& character) = 0;
 };
