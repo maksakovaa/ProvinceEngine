@@ -1,5 +1,7 @@
 #include "Engine/Gameplay/Characters/NeedsTimeProcessor.h"
 #include "Engine/Gameplay/Characters/ProvinceNeedsRules.h"
+#include "Engine/Gameplay/Time/GameTimeCoordinator.h"
+#include "Engine/Gameplay/Time/TimeSystem.h"
 
 #include <cstdlib>
 #include <string>
@@ -115,6 +117,58 @@ public:
     std::vector<std::string> calls;
 };
 
+void testGameTimeCoordinatorCountsCrossedHours()
+{
+    GameState state;
+    state.time.minuteOfDay = 8 * 60;
+
+    TimeSystem time(state);
+    RecordingRules rules;
+    NeedsTimeProcessor processor(rules);
+    GameTimeCoordinator gameTime(time, processor);
+    CharacterData character;
+
+    require(gameTime.advanceMinutes(30, character));
+    require(rules.calls.empty());
+    require(gameTime.minuteOfDay() == 8 * 60 + 30);
+
+    require(gameTime.advanceMinutes(60, character));
+    require(rules.calls == std::vector<std::string>({
+        "before", "hour", "after"
+    }));
+
+    rules.calls.clear();
+    require(gameTime.advanceMinutes(90, character));
+    require(rules.calls == std::vector<std::string>({
+        "before", "hour", "hour", "after"
+    }));
+    require(gameTime.minuteOfDay() == 11 * 60);
+
+    const int previousDay = gameTime.dayNumber();
+    require(!gameTime.advanceMinutes(-1, character));
+    require(gameTime.dayNumber() == previousDay);
+    require(gameTime.minuteOfDay() == 11 * 60);
+}
+
+void testGameTimeCoordinatorHandlesMidnight()
+{
+    GameState state;
+    state.time.minuteOfDay = 23 * 60 + 30;
+
+    TimeSystem time(state);
+    RecordingRules rules;
+    NeedsTimeProcessor processor(rules);
+    GameTimeCoordinator gameTime(time, processor);
+    CharacterData character;
+
+    require(gameTime.advanceMinutes(60, character));
+    require(gameTime.dayNumber() == 2);
+    require(gameTime.minuteOfDay() == 30);
+    require(rules.calls == std::vector<std::string>({
+        "before", "hour", "after"
+    }));
+}
+
 void testProcessorPhaseOrder()
 {
     RecordingRules rules;
@@ -137,5 +191,7 @@ int main()
     testConsequencesRunOnceAfterSeveralHours();
     testExistingSleepDeprivationPenaltyIsHourly();
     testNegativeNeedsConsequences();
+    testGameTimeCoordinatorCountsCrossedHours();
+    testGameTimeCoordinatorHandlesMidnight();
     testProcessorPhaseOrder();
 }
