@@ -18,6 +18,7 @@ add_executable(ProvinceEngine
     Engine/Gameplay/Characters/CharacterRelationshipsRepository.cpp
     Engine/Gameplay/Characters/CharacterCoordinator.cpp
     Engine/Gameplay/Characters/CharacterRelationshipsSystem.cpp
+    Engine/Gameplay/Characters/CharacterStateIntegrityValidator.cpp
     Engine/Gameplay/Characters/CharacterNeedsSystem.cpp
     Engine/Gameplay/Characters/NeedsTimeProcessor.cpp
     Engine/Gameplay/Characters/ProvinceNeedsRules.cpp
@@ -93,5 +94,20 @@ if(BUILD_TESTING)
     add_test(
         NAME ProvinceEngineCharacterRelationshipsTests
         COMMAND ProvinceEngineCharacterRelationshipsTests
+    )
+
+    add_executable(ProvinceEngineCharacterStateIntegrityTests
+        Tests/Gameplay/Characters/CharacterStateIntegrityTests.cpp
+        Engine/Gameplay/Characters/CharacterStateIntegrityValidator.cpp
+    )
+
+    target_include_directories(ProvinceEngineCharacterStateIntegrityTests
+        PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}
+    )
+
+    add_test(
+        NAME ProvinceEngineCharacterStateIntegrityTests
+        COMMAND ProvinceEngineCharacterStateIntegrityTests
     )
 endif()
