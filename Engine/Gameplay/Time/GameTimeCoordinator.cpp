@@ -52,8 +52,9 @@ bool GameTimeCoordinator::advanceMinutes(
     const std::int64_t currentHour = currentTotal / MinutesPerHour;
     const std::int64_t elapsedHours = currentHour - previousHour;
 
-    if (elapsedHours > 0)
-        m_needsTimeProcessor.processHours(character, static_cast<int>(elapsedHours));
+    // Consequences and normalization run on every stat update, even if
+    // this particular action did not cross a complete hour boundary.
+    m_needsTimeProcessor.processHours(character, static_cast<int>(elapsedHours));
 
     return true;
 }
