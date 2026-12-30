@@ -4,6 +4,7 @@
 #include "../Engine/Core/GameState/GameState.h"
 #include "../Engine/Gameplay/Characters/CharacterRepository.h"
 #include "../Engine/Gameplay/Characters/CharacterRelationshipsRepository.h"
+#include "../Engine/Gameplay/Characters/CharacterCoordinator.h"
 #include "../Engine/Gameplay/Characters/CharacterNeedsSystem.h"
 #include "../Engine/Gameplay/Characters/NeedsTimeProcessor.h"
 #include "../Engine/Gameplay/Characters/ProvinceNeedsRules.h"
@@ -31,7 +32,6 @@ private:
     SdlApplication m_platform;
     GameLoop m_gameLoop;
 
-    // State is declared before systems that refer to its sub-states.
     GameState m_gameState;
     WorldService m_worldService;
     TimeSystem m_timeSystem;
@@ -41,6 +41,7 @@ private:
     ProvinceRestSystem m_characterRestSystem;
     CharacterRepository m_characters;
     CharacterRelationshipsRepository m_characterRelationships;
+    CharacterCoordinator m_characterCoordinator;
     CharacterNeedsSystem m_characterNeedsSystem;
     GameContext m_gameContext;
 };
