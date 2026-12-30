@@ -10,6 +10,7 @@ GameApplication::GameApplication()
     , m_gameTime(m_timeSystem, m_needsTimeProcessor)
     , m_characterRestSystem(m_gameTime)
     , m_characters(m_gameState.characters)
+    , m_characterRelationships(m_gameState.characterRelationships)
     , m_characterNeedsSystem(m_characters)
     , m_gameContext(m_worldService, m_gameTime, m_characters, m_characterNeedsSystem, m_characterRestSystem)
 {
