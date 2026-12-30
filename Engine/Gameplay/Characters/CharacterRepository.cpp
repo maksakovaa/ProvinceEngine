@@ -22,10 +22,10 @@ const CharacterData* CharacterRepository::find(std::string_view id) const
 
 bool CharacterRepository::add(CharacterData character)
 {
-    if (character.id.empty())
+    if (character.identity.id.empty())
         return false;
 
-    const std::string id = character.id;
+    const std::string id = character.identity.id;
     return m_state.byId.emplace(id, std::move(character)).second;
 }
 
