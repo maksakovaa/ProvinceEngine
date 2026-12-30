@@ -13,12 +13,14 @@ GameApplication::GameApplication()
     , m_characterRelationships(m_gameState.characterRelationships)
     , m_characterCoordinator(m_characters, m_characters, m_characterRelationships)
     , m_characterNeedsSystem(m_characters)
+    , m_characterRelationshipsSystem(m_characters, m_characterRelationships)
     , m_gameContext(
         m_worldService,
         m_gameTime,
         m_characters,
         m_characterCoordinator,
         m_characterNeedsSystem,
+        m_characterRelationshipsSystem,
         m_characterRestSystem)
 {
 }
