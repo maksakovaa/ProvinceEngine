@@ -13,7 +13,7 @@ CharacterRelationshipsSystem::CharacterRelationshipsSystem(
 
 RelationshipOperationResult CharacterRelationshipsSystem::validateIds(
     std::string_view characterId,
-    std::string_view valueId) const noexcept
+    std::string_view valueId) const
 {
     if (characterId.empty() || valueId.empty())
         return RelationshipOperationResult::InvalidArgument;
