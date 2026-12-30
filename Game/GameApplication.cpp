@@ -6,7 +6,7 @@
 GameApplication::GameApplication()
     : m_worldService(m_gameState.world)
     , m_timeSystem(m_gameState.time)
-    , m_gameContext(m_worldService, m_timeSystem)
+    , m_gameContext(m_worldService, m_timeSystem, m_characters)
 {
 }
 
