@@ -1,17 +1,23 @@
 #include "CharacterRepository.h"
 
+#include <string>
 #include <utility>
+
+CharacterRepository::CharacterRepository(CharactersState& state) noexcept
+    : m_state(state)
+{
+}
 
 CharacterData* CharacterRepository::find(std::string_view id)
 {
-    const auto it = m_characters.find(std::string(id));
-    return it != m_characters.end() ? &it->second : nullptr;
+    const auto it = m_state.byId.find(std::string(id));
+    return it != m_state.byId.end() ? &it->second : nullptr;
 }
 
 const CharacterData* CharacterRepository::find(std::string_view id) const
 {
-    const auto it = m_characters.find(std::string(id));
-    return it != m_characters.end() ? &it->second : nullptr;
+    const auto it = m_state.byId.find(std::string(id));
+    return it != m_state.byId.end() ? &it->second : nullptr;
 }
 
 bool CharacterRepository::add(CharacterData character)
@@ -20,15 +26,15 @@ bool CharacterRepository::add(CharacterData character)
         return false;
 
     const std::string id = character.id;
-    return m_characters.emplace(id, std::move(character)).second;
+    return m_state.byId.emplace(id, std::move(character)).second;
 }
 
 bool CharacterRepository::remove(std::string_view id)
 {
-    return m_characters.erase(std::string(id)) > 0;
+    return m_state.byId.erase(std::string(id)) > 0;
 }
 
 std::size_t CharacterRepository::size() const noexcept
 {
-    return m_characters.size();
+    return m_state.byId.size();
 }
