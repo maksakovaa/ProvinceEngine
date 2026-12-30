@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CharactersState.h"
+#include "CharacterRelationshipsState.h"
 
 #include <string>
 
@@ -31,4 +32,5 @@ struct GameState
     WorldState world;
     TimeState time;
     CharactersState characters;
+    CharacterRelationshipsState characterRelationships;
 };
