@@ -2,13 +2,13 @@
 
 #include <utility>
 
-CharacterData* CharacterRepository::find(std::string_view id) noexcept
+CharacterData* CharacterRepository::find(std::string_view id)
 {
     const auto it = m_characters.find(std::string(id));
     return it != m_characters.end() ? &it->second : nullptr;
 }
 
-const CharacterData* CharacterRepository::find(std::string_view id) const noexcept
+const CharacterData* CharacterRepository::find(std::string_view id) const
 {
     const auto it = m_characters.find(std::string(id));
     return it != m_characters.end() ? &it->second : nullptr;
