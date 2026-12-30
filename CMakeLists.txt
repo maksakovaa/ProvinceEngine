@@ -42,6 +42,8 @@ if(BUILD_TESTING)
         Tests/Gameplay/Characters/NeedsRulesTests.cpp
         Engine/Gameplay/Characters/NeedsTimeProcessor.cpp
         Engine/Gameplay/Characters/ProvinceNeedsRules.cpp
+        Engine/Gameplay/Time/GameTimeCoordinator.cpp
+        Engine/Gameplay/Time/TimeSystem.cpp
     )
 
     target_include_directories(ProvinceEngineNeedsTests
