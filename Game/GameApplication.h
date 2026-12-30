@@ -3,6 +3,7 @@
 #include "../Engine/Core/GameLoop/GameLoop.h"
 #include "../Engine/Core/GameState/GameState.h"
 #include "../Engine/Gameplay/Characters/CharacterRepository.h"
+#include "../Engine/Gameplay/Characters/CharacterRelationshipsRepository.h"
 #include "../Engine/Gameplay/Characters/CharacterNeedsSystem.h"
 #include "../Engine/Gameplay/Characters/NeedsTimeProcessor.h"
 #include "../Engine/Gameplay/Characters/ProvinceNeedsRules.h"
@@ -39,6 +40,7 @@ private:
     GameTimeCoordinator m_gameTime;
     ProvinceRestSystem m_characterRestSystem;
     CharacterRepository m_characters;
+    CharacterRelationshipsRepository m_characterRelationships;
     CharacterNeedsSystem m_characterNeedsSystem;
     GameContext m_gameContext;
 };
