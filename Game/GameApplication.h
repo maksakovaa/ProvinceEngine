@@ -25,7 +25,7 @@ private:
     SdlApplication m_platform;
     GameLoop m_gameLoop;
 
-    // Declaration order matters: services and context refer to these objects.
+    // State is declared before systems that refer to its sub-states.
     GameState m_gameState;
     WorldService m_worldService;
     TimeSystem m_timeSystem;
