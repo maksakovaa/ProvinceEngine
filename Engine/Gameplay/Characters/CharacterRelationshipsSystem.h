@@ -36,7 +36,7 @@ public:
 private:
     RelationshipOperationResult validateIds(
         std::string_view characterId,
-        std::string_view valueId) const noexcept;
+        std::string_view valueId) const;
 
     ICharacters& m_characters;
     CharacterRelationshipsRepository& m_relationships;
