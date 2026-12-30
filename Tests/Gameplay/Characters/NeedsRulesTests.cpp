@@ -208,10 +208,10 @@ void testSleepRestoresEnergyAndKeepsSleepingUntilWakeUp()
     require(character.rest.isSleeping);
     require(character.needsProgress.noSleepTime == 0);
     require(character.needs.energy == 24);
-    require(character.needs.food == 18);
-    require(character.needs.water == 18);
+    require(character.needs.food == 17);
+    require(character.needs.water == 17);
     require(character.condition.health == 55);
-    require(gameTime.minuteOfDay() == 14 * 60);
+    require(gameTime.minuteOfDay() == 15 * 60);
 
     rest.wakeUp(character);
     require(!character.rest.isSleeping);
