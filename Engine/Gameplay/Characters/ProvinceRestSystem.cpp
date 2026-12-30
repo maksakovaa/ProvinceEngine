@@ -113,10 +113,17 @@ bool ProvinceRestSystem::sleep(
         energyGain = 7 * 3;
     }
 
+    if (elapsedMinutes < 0 ||
+        elapsedMinutes > std::numeric_limits<int>::max())
+    {
+        character = previousCharacter;
+        return false;
+    }
+
     character.needs.energy = saturatedAdd(
         character.needs.energy, energyGain);
 
-    if (!m_time.advanceMinutes(elapsedMinutes, character))
+    if (!m_time.advanceMinutes(static_cast<int>(elapsedMinutes), character))
     {
         character = previousCharacter;
         return false;
