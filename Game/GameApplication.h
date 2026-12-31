@@ -29,6 +29,7 @@
 #include <filesystem>
 #include <string>
 #include <string_view>
+#include <vector>
 
 enum class ScenarioStartStatus
 {
@@ -73,12 +74,19 @@ public:
         std::string fragmentId,
         VariableStore arguments = {});
 
-    // Call after applying external signals or advancing game time. The caller
-    // retains and resubmits deferred requests/instance IDs from the result.
+    // Signals are queued until the next scenario execution cycle.
+    bool queueScenarioEvent(std::string eventId);
+    bool submitScenarioChoice(
+        std::string instanceId,
+        std::string choiceSetId,
+        std::string optionId);
+
+    // Processes queued signals and work. Deferred requests and runnable
+    // instances are retained by GameApplication for subsequent frames.
     ScenarioExecutionResult processScenarios(
-        const ScenarioExecutionInput& input,
-        std::size_t dispatchBudget,
-        std::size_t instructionBudget);
+        const ScenarioExecutionInput& input = {},
+        std::size_t dispatchBudget = 64,
+        std::size_t instructionBudget = 256);
     void run();
     void shutdown();
 
@@ -106,6 +114,7 @@ private:
     void processEvents();
     void update(double deltaTime);
     void render();
+    void resetScenarioDispatchStateAfterLoad();
 
     SdlApplication m_platform;
     GameLoop m_gameLoop;
@@ -126,6 +135,11 @@ private:
 
     ScenarioRegistry m_scenarioRegistry;
     ScenarioExecutionCoordinator m_scenarioExecution;
+    std::vector<ScenarioChoiceSelection> m_pendingScenarioChoices;
+    std::vector<std::string> m_pendingScenarioEvents;
+    std::vector<ScenarioResumeRequest> m_deferredScenarioResumeRequests;
+    std::vector<std::string> m_pendingScenarioRunnableInstanceIds;
+    std::vector<std::string> m_deferredScenarioRunnableInstanceIds;
 
     SaveManager m_saveManager;
     SaveDocumentCodec m_saveCodec;
