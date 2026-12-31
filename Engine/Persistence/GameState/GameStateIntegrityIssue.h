@@ -6,7 +6,8 @@ enum class GameStateIntegrityIssueType
 {
     InvalidDayNumber,
     InvalidMinuteOfDay,
-    CharacterStateInvalid
+    CharacterStateInvalid,
+    ScenarioStateInvalid
 };
 
 struct GameStateIntegrityIssue
