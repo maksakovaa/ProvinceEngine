@@ -29,6 +29,9 @@ struct ScenarioValidationEntryResult
 struct ScenarioValidationOptions
 {
     std::size_t instructionBudgetPerEntry = 256;
+    // Signals are applied in order, one execution cycle per item, only while
+    // the entry is suspended. Unused signals are ignored.
+    std::vector<ScenarioWaitResolutionInput> resumeSignals;
 };
 
 struct ScenarioValidationResult
@@ -46,8 +49,8 @@ struct ScenarioValidationResult
 };
 
 // Runs every declared entry fragment in an isolated copy of the supplied
-// GameState. Execution stops at the first external wait in each entry; the
-// partial trace makes the reached wait and continuation visible to the caller.
+// GameState. Optional external signals can resume waits deterministically.
+// The original GameState is never modified.
 class ScenarioValidationRunner final
 {
 public:
