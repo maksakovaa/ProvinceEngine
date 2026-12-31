@@ -20,6 +20,8 @@ struct ScenarioTransition
 {
     std::string fromFragmentId;
     std::string toFragmentId;
+    // True when this edge can only be taken after an external wait signal.
+    bool requiresSignal = false;
 };
 
 struct ScenarioGraphMetadata
