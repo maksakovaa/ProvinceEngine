@@ -124,6 +124,20 @@ if(BUILD_TESTING)
         Engine/Gameplay/Scenarios/ScenarioRuntime.cpp
     )
 
+    add_executable(ProvinceEngineScenarioInstructionTests
+        Tests/Gameplay/Scenarios/ScenarioInstructionTests.cpp
+    )
+
+    target_include_directories(ProvinceEngineScenarioInstructionTests
+        PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}
+    )
+
+    add_test(
+        NAME ProvinceEngineScenarioInstructionTests
+        COMMAND ProvinceEngineScenarioInstructionTests
+    )
+
     target_include_directories(ProvinceEngineScenarioSchedulerTests
         PRIVATE
             ${CMAKE_CURRENT_SOURCE_DIR}
