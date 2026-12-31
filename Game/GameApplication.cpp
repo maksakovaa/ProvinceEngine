@@ -34,6 +34,9 @@ GameApplication::GameApplication(std::filesystem::path saveDirectory)
         m_characterNeedsSystem,
         m_characterRelationshipsSystem,
         m_characterRestSystem)
+    , m_choiceConditionValues(m_gameContext)
+    , m_choiceAvailabilityEvaluator(
+          std::make_shared<ChoiceConditionEvaluator>(m_choiceConditionValues))
     , m_scenarioExecution(m_scenarioRegistry)
     , m_saveSystem(m_saveManager, m_saveCodec, m_saveStorage)
     , m_saveDirectory(std::move(saveDirectory))
@@ -160,7 +163,7 @@ void GameApplication::setChoiceAvailabilityEvaluator(
         m_choiceAvailabilityEvaluator = std::move(evaluator);
     else
         m_choiceAvailabilityEvaluator =
-            std::make_shared<AllowAllChoiceAvailabilityEvaluator>();
+            std::make_shared<ChoiceConditionEvaluator>(m_choiceConditionValues);
 }
 
 ChoiceAvailabilityResult GameApplication::availableChoiceOptions(
