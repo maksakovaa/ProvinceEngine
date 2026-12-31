@@ -108,6 +108,7 @@ if(BUILD_TESTING)
     add_executable(ProvinceEngineChoiceRegistryTests
         Tests/Gameplay/Actions/ChoiceRegistryTests.cpp
         Engine/Gameplay/Actions/ChoiceRegistry.cpp
+        Engine/Gameplay/Actions/ChoiceCondition.cpp
     )
 
     target_include_directories(ProvinceEngineChoiceRegistryTests
