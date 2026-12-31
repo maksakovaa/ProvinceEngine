@@ -83,6 +83,64 @@ void testSaveAndLoadRoundTrip()
     require(loaded.time.dayNumber == 1 && loaded.time.minuteOfDay == 0, "default time values round-trip");
 }
 
+void testFullGameStateRoundTrip()
+{
+    TemporaryDirectory directory;
+    Fixture fixture;
+    const auto path = directory.path() / "complete-state.sav";
+
+    GameState source;
+    source.world.currentLocationId = "beach";
+    source.time.dayNumber = 23;
+    source.time.minuteOfDay = 735;
+
+    CharacterData character;
+    character.identity.id = "npc-1";
+    character.identity.displayName = "Test NPC";
+    character.attributes.values = {{"strength", 12}, {"charm", 8}};
+    character.needs = {14, 11, 20};
+    character.needsProgress = {2, 1};
+    character.rest.isSleeping = true;
+    character.condition = {91, 77};
+    source.characters.byId.emplace(character.identity.id, character);
+
+    CharacterRelationshipData relationship;
+    relationship.values = {{"trust", 65}, {"affection", -3}};
+    source.characterRelationships.byCharacterId.emplace(
+        character.identity.id, relationship);
+
+    require(fixture.system.save(path, source).succeeded(), "save complete GameState");
+
+    GameState loaded;
+    require(fixture.system.load(path, loaded).succeeded(), "load complete GameState");
+    require(loaded.world.currentLocationId == "beach", "world section restored");
+    require(loaded.time.dayNumber == 23 && loaded.time.minuteOfDay == 735,
+            "time section restored");
+
+    const auto& restoredCharacter = loaded.characters.byId.at("npc-1");
+    require(restoredCharacter.identity.displayName == "Test NPC",
+            "character identity restored");
+    require(restoredCharacter.attributes.values.at("strength") == 12,
+            "character attributes restored");
+    require(restoredCharacter.needs.food == 14
+            && restoredCharacter.needs.water == 11
+            && restoredCharacter.needs.energy == 20,
+            "character needs restored");
+    require(restoredCharacter.needsProgress.hungryTime == 2
+            && restoredCharacter.needsProgress.noSleepTime == 1,
+            "character needs progress restored");
+    require(restoredCharacter.rest.isSleeping, "character rest state restored");
+    require(restoredCharacter.condition.health == 91
+            && restoredCharacter.condition.mood == 77,
+            "character condition restored");
+
+    const auto& restoredRelationship =
+        loaded.characterRelationships.byCharacterId.at("npc-1");
+    require(restoredRelationship.values.at("trust") == 65
+            && restoredRelationship.values.at("affection") == -3,
+            "NPC-to-player relationship metrics restored");
+}
+
 void testMetadataRoundTrip()
 {
     TemporaryDirectory directory;
@@ -201,6 +259,7 @@ void testInvalidStateDoesNotOverwriteExistingSave()
 int main()
 {
     testSaveAndLoadRoundTrip();
+    testFullGameStateRoundTrip();
     testMetadataRoundTrip();
     testLegacySaveHasNoMetadata();
     testInvalidMetadataDoesNotMutateOutputs();
