@@ -167,6 +167,9 @@ void testCreateWithTitleAndDuplicateRejection()
     GameState state;
     state.world.currentLocationId = "library";
 
+    const auto emptyTitle = fixture.slots.create("empty_title", "   ", state);
+    require(!emptyTitle.succeeded(), "whitespace-only title rejected");
+
     require(fixture.slots.create("manual_1", "Моё сохранение", state).succeeded(),
             "create slot with user title");
     require(fixture.slots.exists("manual_1"), "created slot exists");
@@ -261,11 +264,14 @@ void testSortOrders()
     require(fixture.system.writeMetadata(directory.path() / "newer.sav", newer).succeeded(),
             "set newer timestamp");
 
+    const auto defaultOrder = fixture.slots.list();
     const auto newest = fixture.slots.list(SaveSlotSortOrder::NewestFirst);
     const auto oldest = fixture.slots.list(SaveSlotSortOrder::OldestFirst);
     const auto ascending = fixture.slots.list(SaveSlotSortOrder::IdAscending);
     const auto descending = fixture.slots.list(SaveSlotSortOrder::IdDescending);
 
+    require(defaultOrder.succeeded() && defaultOrder.slots()[0].id == "newer",
+            "default list order is NewestFirst");
     require(newest.succeeded() && newest.slots()[0].id == "newer",
             "NewestFirst sorts by updatedAt descending");
     require(oldest.succeeded() && oldest.slots()[0].id == "older",
