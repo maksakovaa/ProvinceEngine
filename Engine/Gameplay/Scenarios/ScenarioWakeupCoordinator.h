@@ -18,7 +18,7 @@ class ScenarioWakeupCoordinator final
 public:
     ScenarioWakeupCoordinator(
         ScenarioWaitResolver resolver = {},
-        ScenarioScheduler scheduler = {}) noexcept
+        ScenarioScheduler scheduler = ScenarioScheduler{}) noexcept
         : m_resolver(resolver)
         , m_scheduler(scheduler)
     {
