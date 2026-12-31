@@ -117,10 +117,10 @@ void testUnknownOptionalSectionIsPreserved()
 {
     auto manager = makeManager();
     SaveValue document = worldDocument();
-    document["sections"]["future"] = {
+    document["sections"]["future"] = SaveValue{
         {"required", false},
         {"schemaVersion", 3},
-        {"data", {{"opaque", {1, 2, 3}}}
+        {"data", SaveValue{{"opaque", SaveValue::array({1, 2, 3})}}}
     };
 
     GameState loaded;
