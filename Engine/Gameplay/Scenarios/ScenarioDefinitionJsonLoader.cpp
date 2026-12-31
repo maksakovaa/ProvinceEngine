@@ -209,9 +209,9 @@ bool decodeDefinition(
             {
                 const auto edgePath = path + ".graph.transitions["
                     + std::to_string(edgeIndex++) + "]";
-                if (!hasOnlyKeys(edge, {"from", "to"}))
+                if (!hasOnlyKeys(edge, {"from", "to", "requiresSignal"}))
                 {
-                    error = {edgePath, "Transition requires only from and to fields"};
+                    error = {edgePath, "Transition contains unknown fields"};
                     return false;
                 }
                 ScenarioTransition transition;
@@ -220,6 +220,15 @@ bool decodeDefinition(
                     || !readNonEmptyString(edge, "to", transition.toFragmentId,
                                            edgePath, error))
                     return false;
+                if (edge.contains("requiresSignal"))
+                {
+                    if (!edge.at("requiresSignal").is_boolean())
+                    {
+                        error = {edgePath + ".requiresSignal", "Expected a boolean"};
+                        return false;
+                    }
+                    transition.requiresSignal = edge.at("requiresSignal").get<bool>();
+                }
                 if (!uniqueEdges.emplace(transition.fromFragmentId,
                                          transition.toFragmentId).second)
                 {
