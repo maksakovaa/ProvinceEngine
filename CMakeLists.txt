@@ -96,6 +96,21 @@ if(BUILD_TESTING)
         COMMAND ProvinceEngineScenarioSaveSerializerTests
     )
 
+    add_executable(ProvinceEngineScenarioWaitResolverTests
+        Tests/Gameplay/Scenarios/ScenarioWaitResolverTests.cpp
+        Engine/Gameplay/Scenarios/ScenarioWaitResolver.cpp
+    )
+
+    target_include_directories(ProvinceEngineScenarioWaitResolverTests
+        PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}
+    )
+
+    add_test(
+        NAME ProvinceEngineScenarioWaitResolverTests
+        COMMAND ProvinceEngineScenarioWaitResolverTests
+    )
+
     add_executable(ProvinceEngineScriptExecutionStackTests
         Tests/Gameplay/Scenarios/ScriptExecutionStackTests.cpp
     )
