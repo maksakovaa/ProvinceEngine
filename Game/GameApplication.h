@@ -12,6 +12,7 @@
 #include "../Engine/Gameplay/Characters/ProvinceRestSystem.h"
 #include "../Engine/Gameplay/Context/GameContext.h"
 #include "../Engine/Gameplay/Actions/PlayerAction.h"
+#include "../Engine/Gameplay/Actions/ChoiceRegistry.h"
 #include "../Engine/Gameplay/Scenarios/ScenarioExecutionCoordinator.h"
 #include "../Engine/Gameplay/Scenarios/ScenarioRegistry.h"
 #include "../Engine/Gameplay/Time/GameTimeCoordinator.h"
@@ -65,6 +66,9 @@ public:
     GameContext& context() noexcept { return m_gameContext; }
 
     // Scenario definitions and fragment factories are registered during game setup.
+    ChoiceRegistry& choiceRegistry() noexcept { return m_choiceRegistry; }
+    const ChoiceRegistry& choiceRegistry() const noexcept { return m_choiceRegistry; }
+
     ScenarioRegistry& scenarioRegistry() noexcept { return m_scenarioRegistry; }
     const ScenarioRegistry& scenarioRegistry() const noexcept { return m_scenarioRegistry; }
 
@@ -137,6 +141,7 @@ private:
     CharacterRelationshipsSystem m_characterRelationshipsSystem;
     GameContext m_gameContext;
 
+    ChoiceRegistry m_choiceRegistry;
     ScenarioRegistry m_scenarioRegistry;
     ScenarioExecutionCoordinator m_scenarioExecution;
     std::vector<ScenarioChoiceSelection> m_pendingScenarioChoices;
