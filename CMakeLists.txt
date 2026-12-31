@@ -609,6 +609,7 @@ if(BUILD_TESTING)
 
     add_executable(ProvinceEngineGameApplicationPersistenceTests
         Tests/Game/GameApplicationPersistenceTests.cpp
+        Engine/Gameplay/Actions/ChoiceRegistry.cpp
         Game/GameApplication.cpp
         Engine/Gameplay/Scenarios/ScenarioExecutionCoordinator.cpp
         Engine/Gameplay/Scenarios/ScenarioRunner.cpp
