@@ -425,6 +425,8 @@ ScenarioExecutionResult GameApplication::processScenarios(
     m_deferredScenarioResumeRequests = result.scheduling.deferred;
     m_deferredScenarioRunnableInstanceIds =
         result.deferredRunnableInstanceIds;
+    m_scenarioExecutionTrace.insert(
+        m_scenarioExecutionTrace.end(), result.trace.begin(), result.trace.end());
 
     return result;
 }
