@@ -142,6 +142,16 @@ bool decodeFrame(
         || !input.contains("arguments") || !input.contains("locals"))
         return fail(error, path, "Invalid execution frame");
 
+    std::uint32_t scenarioVersion = 1;
+    if (input.contains("scenarioVersion"))
+    {
+        const auto rawVersion = input.at("scenarioVersion").get<std::uint64_t>();
+        if (rawVersion == 0
+            || rawVersion > std::numeric_limits<std::uint32_t>::max())
+            return fail(error, path + ".scenarioVersion", "Frame scenario version is out of range");
+        scenarioVersion = static_cast<std::uint32_t>(rawVersion);
+    }
+
     VariableStore arguments;
     VariableStore locals;
 
@@ -155,8 +165,7 @@ bool decodeFrame(
         input.at("returnPointId").get<std::string>(),
         std::move(arguments),
         std::move(locals),
-        input.contains("scenarioVersion")
-            ? input.at("scenarioVersion").get<std::uint32_t>() : 1);
+        scenarioVersion);
 
     if (!frame.isValid())
         return fail(error, path, "Frame scenarioId and fragmentId must not be empty");
