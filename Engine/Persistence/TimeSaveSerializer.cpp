@@ -1,5 +1,7 @@
 #include "TimeSaveSerializer.h"
 
+#include <nlohmann/json.hpp>
+
 #include <cstdint>
 #include <limits>
 
