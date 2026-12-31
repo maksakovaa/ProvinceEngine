@@ -35,8 +35,12 @@ ScenarioTraceComparison ScenarioTraceAnalyzer::compare(
     std::map<Edge, std::size_t> observed;
     for (const auto& event : trace)
     {
-        if (event.sourceScenarioId == definition.scenarioId
-            && event.sourceVersion == definition.version)
+        const bool originatesHere = event.sourceScenarioId == definition.scenarioId
+            && event.sourceVersion == definition.version;
+        const bool returnsHere = event.kind == ScenarioTraceEventKind::Return
+            && event.targetScenarioId == definition.scenarioId
+            && event.targetVersion == definition.version;
+        if (originatesHere || returnsHere)
         {
             if (isOrdinaryTransition(event.kind)
                 && event.targetScenarioId == definition.scenarioId
@@ -79,8 +83,12 @@ ScenarioTraceComparison ScenarioTraceAnalyzer::compare(
 
     for (const auto& event : trace)
     {
-        if (event.sourceScenarioId != definition.scenarioId
-            || event.sourceVersion != definition.version)
+        const bool originatesHere = event.sourceScenarioId == definition.scenarioId
+            && event.sourceVersion == definition.version;
+        const bool returnsHere = event.kind == ScenarioTraceEventKind::Return
+            && event.targetScenarioId == definition.scenarioId
+            && event.targetVersion == definition.version;
+        if (!originatesHere && !returnsHere)
             continue;
         if (event.kind == ScenarioTraceEventKind::Call)
             result.diagnostics.push_back({
