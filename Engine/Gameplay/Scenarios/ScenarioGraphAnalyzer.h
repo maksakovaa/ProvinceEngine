@@ -40,4 +40,6 @@ class ScenarioGraphAnalyzer final
 {
 public:
     ScenarioGraphAnalysis analyze(const ScenarioDefinition& definition) const;
+    std::vector<ScenarioGraphAnalysis> analyzeAll(
+        const ScenarioRegistry& registry) const;
 };
