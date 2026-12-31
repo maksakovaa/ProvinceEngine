@@ -85,3 +85,50 @@ both the target and return point of `Call`. Invalid links produce
 `ScenarioRunStatus::InvalidInstructionReference` and leave the current frame
 unchanged. This check is performed when the instruction is produced; the engine
 does not execute factories speculatively during content loading.
+
+
+## Declarative control-flow graph
+
+A scenario may optionally declare a `graph` object. It is analysis metadata;
+C++ fragment factories remain the executable source of truth.
+
+```json
+{
+  "id": "intro",
+  "version": 1,
+  "fragments": ["start", "meet_character", "finish", "optional_scene"],
+  "graph": {
+    "entries": ["start"],
+    "transitions": [
+      {"from": "start", "to": "meet_character"},
+      {"from": "meet_character", "to": "finish"},
+      {"from": "meet_character", "to": "optional_scene"}
+    ],
+    "terminals": ["finish", "optional_scene"]
+  }
+}
+```
+
+- `entries` is a required, non-empty array of entry fragment IDs.
+- `transitions` is an optional array of `from` / `to` fragment pairs.
+- `terminals` is an optional array of fragments declared to finish a flow
+  (for example, fragments that yield `Complete` or `Return`).
+- All arrays reject duplicate IDs/edges. Unknown graph references are reported
+  by analysis rather than silently ignored.
+- The whole `graph` object is optional for compatibility with existing content.
+
+Run `ScenarioGraphAnalyzer::analyzeAll(registry)` after loading definitions to
+receive diagnostics for every scenario version:
+
+- Unknown entry, transition endpoint, or terminal: error.
+- Unreachable fragment: warning.
+- Cyclic strongly connected component (including self-loop): warning. Cycles
+  are not rejected because loops may be intentional.
+- No declared terminal reachable from an entry: warning.
+- Missing graph metadata: warning indicating that static analysis is incomplete.
+
+This is a declared graph, not automatic reverse engineering of coroutine code.
+The analyzer cannot prove that a C++ factory emits only the declared transitions,
+nor that a terminal declaration actually yields `Complete` or `Return`.
+Runtime reference validation in `ScenarioRunner` remains authoritative for
+actual instructions.
