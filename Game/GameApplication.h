@@ -13,6 +13,7 @@
 #include "../Engine/Gameplay/Context/GameContext.h"
 #include "../Engine/Gameplay/Actions/PlayerAction.h"
 #include "../Engine/Gameplay/Actions/ChoiceRegistry.h"
+#include "../Engine/Gameplay/Actions/ChoiceAvailabilityService.h"
 #include "../Engine/Gameplay/Scenarios/ScenarioExecutionCoordinator.h"
 #include "../Engine/Gameplay/Scenarios/ScenarioRegistry.h"
 #include "../Engine/Gameplay/Time/GameTimeCoordinator.h"
@@ -29,6 +30,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -68,6 +70,15 @@ public:
     // Scenario definitions and fragment factories are registered during game setup.
     ChoiceRegistry& choiceRegistry() noexcept { return m_choiceRegistry; }
     const ChoiceRegistry& choiceRegistry() const noexcept { return m_choiceRegistry; }
+
+    // The evaluator is shared-owned by the application. Passing nullptr restores
+    // the default policy, which only respects ChoiceOption::enabled.
+    void setChoiceAvailabilityEvaluator(
+        std::shared_ptr<const IChoiceAvailabilityEvaluator> evaluator);
+
+    ChoiceAvailabilityResult availableChoiceOptions(
+        std::string_view instanceId,
+        std::string_view choiceSetId) const;
 
     ScenarioRegistry& scenarioRegistry() noexcept { return m_scenarioRegistry; }
     const ScenarioRegistry& scenarioRegistry() const noexcept { return m_scenarioRegistry; }
@@ -142,6 +153,10 @@ private:
     GameContext m_gameContext;
 
     ChoiceRegistry m_choiceRegistry;
+    ChoiceAvailabilityService m_choiceAvailabilityService;
+    std::shared_ptr<const IChoiceAvailabilityEvaluator>
+        m_choiceAvailabilityEvaluator =
+            std::make_shared<AllowAllChoiceAvailabilityEvaluator>();
     ScenarioRegistry m_scenarioRegistry;
     ScenarioExecutionCoordinator m_scenarioExecution;
     std::vector<ScenarioChoiceSelection> m_pendingScenarioChoices;
