@@ -1,4 +1,5 @@
 #include "Game/GameApplication.h"
+#include "Engine/Gameplay/Scenarios/ScenarioCoverageReportFileStorage.h"
 
 #include <nlohmann/json.hpp>
 #include "Engine/Gameplay/Scenarios/ScenarioInstruction.h"
@@ -507,6 +508,17 @@ void testGameApplicationScenarioIntegration()
                 && coverage.front().observedFragmentCount == 1
                 && coverage.front().totalFragmentCount == 1,
             "application exposes coverage for registered scenario definitions");
+
+    const auto reportPath = directory.path() / "diagnostics" / "coverage.json";
+    const auto exported = application.exportScenarioCoverageReport(reportPath);
+    require(exported.succeeded(),
+            "application exports current coverage report to a file");
+    const auto imported = ScenarioCoverageReportFileStorage{}.read(reportPath);
+    require(imported.succeeded() && imported.reports.size() == 1,
+            "application export can be read by the coverage file service");
+    require(imported.reports.front().scenarioId == "integration-scenario"
+                && imported.reports.front().observedFragmentCount == 1,
+            "exported report reflects the current application trace");
     application.clearScenarioExecutionTrace();
     require(application.scenarioExecutionTrace().empty(),
             "application trace can be explicitly cleared");
