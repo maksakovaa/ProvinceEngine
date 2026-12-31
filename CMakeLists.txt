@@ -279,6 +279,7 @@ if(BUILD_TESTING)
     add_executable(ProvinceEngineScenarioGraphAnalyzerTests
         Tests/Gameplay/Scenarios/ScenarioGraphAnalyzerTests.cpp
         Engine/Gameplay/Scenarios/ScenarioGraphAnalyzer.cpp
+        Engine/Gameplay/Scenarios/ScenarioRegistry.cpp
     )
 
     target_include_directories(ProvinceEngineScenarioGraphAnalyzerTests
