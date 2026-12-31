@@ -132,8 +132,7 @@ void testListIgnoresUnrelatedFiles()
     TemporaryDirectory directory;
     Fixture fixture(directory.path());
     std::ofstream(directory.path() / "notes.txt") << "ignore";
-    std::ofstream(directory.path() / "../invalid.sav") << "outside";
-    std::ofstream(directory.path() / "../invalid id.sav") << "outside";
+    std::ofstream(directory.path() / "invalid id.sav") << "ignore";
 
     GameState state;
     require(fixture.slots.save("valid", state).succeeded(), "save valid slot");
