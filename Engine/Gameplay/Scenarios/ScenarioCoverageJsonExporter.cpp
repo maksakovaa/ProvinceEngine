@@ -15,14 +15,22 @@ using Json = nlohmann::json;
 
 bool readSize(const Json& value, std::size_t& result)
 {
-    if (!value.is_number_unsigned() && !value.is_number_integer())
+    if (value.is_number_unsigned())
+    {
+        const auto number = value.get<std::uint64_t>();
+        if (number > std::numeric_limits<std::size_t>::max())
+            return false;
+        result = static_cast<std::size_t>(number);
+        return true;
+    }
+    if (!value.is_number_integer())
         return false;
-    if (value.is_number_integer() && value.get<std::int64_t>() < 0)
+    const auto signedNumber = value.get<std::int64_t>();
+    if (signedNumber < 0
+        || static_cast<std::uint64_t>(signedNumber)
+            > std::numeric_limits<std::size_t>::max())
         return false;
-    const auto number = value.get<std::uint64_t>();
-    if (number > std::numeric_limits<std::size_t>::max())
-        return false;
-    result = static_cast<std::size_t>(number);
+    result = static_cast<std::size_t>(signedNumber);
     return true;
 }
 
@@ -71,7 +79,9 @@ bool readReport(const Json& value, ScenarioCoverageReport& report)
     if (!value["scenarioId"].is_string()
         || value["scenarioId"].get<std::string>().empty()
         || !value["version"].is_number_unsigned()
-        || value["version"].get<std::uint32_t>() == 0
+        || value["version"].get<std::uint64_t>() == 0
+        || value["version"].get<std::uint64_t>()
+            > std::numeric_limits<std::uint32_t>::max()
         || !value["fragments"].is_array()
         || !value["transitions"].is_array())
         return false;
