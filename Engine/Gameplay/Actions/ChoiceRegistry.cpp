@@ -12,6 +12,7 @@ ChoiceRegistrationStatus ChoiceRegistry::registerChoiceSet(ChoiceSet choiceSet)
     for (const auto& option : choiceSet.options)
     {
         if (option.optionId.empty() || option.text.empty()
+            || (option.condition && !isValidChoiceCondition(*option.condition))
             || !optionIds.insert(option.optionId).second)
             return ChoiceRegistrationStatus::InvalidChoiceSet;
     }
