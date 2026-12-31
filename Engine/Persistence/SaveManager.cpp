@@ -34,6 +34,13 @@ std::string integrityMessage(GameStateIntegrityIssueType type)
 SaveOperationResult SaveManager::registerSerializer(
     std::unique_ptr<ISaveSectionSerializer> serializer)
 {
+    if (m_registrationFinalized)
+    {
+        return failure(
+            SaveErrorCode::InvalidArgument, {}, {},
+            "Serializer registration has already been finalized");
+    }
+
     if (!serializer)
     {
         return failure(
@@ -59,6 +66,19 @@ SaveOperationResult SaveManager::registerSerializer(
     ISaveSectionSerializer* raw = serializer.get();
     m_serializers.push_back(std::move(serializer));
     m_serializersById.emplace(id, raw);
+    return {};
+}
+
+SaveOperationResult SaveManager::finalizeRegistration()
+{
+    if (m_registrationFinalized)
+    {
+        return failure(
+            SaveErrorCode::InvalidArgument, {}, {},
+            "Serializer registration has already been finalized");
+    }
+
+    m_registrationFinalized = true;
     return {};
 }
 
