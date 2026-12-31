@@ -44,15 +44,15 @@ ScenarioTraceComparison ScenarioTraceAnalyzer::compare(
             {
                 ++observed[{event.sourceFragmentId, event.targetFragmentId}];
                 ++result.ordinaryTransitionsObserved;
+                if (event.kind == ScenarioTraceEventKind::WaitForChoice
+                    || event.kind == ScenarioTraceEventKind::WaitForGameTime
+                    || event.kind == ScenarioTraceEventKind::WaitForEvent)
+                    ++result.waitsObserved;
             }
             else if (event.kind == ScenarioTraceEventKind::Call)
                 ++result.callsObserved;
             else if (event.kind == ScenarioTraceEventKind::Return)
                 ++result.returnsObserved;
-            else if (event.kind == ScenarioTraceEventKind::WaitForChoice
-                     || event.kind == ScenarioTraceEventKind::WaitForGameTime
-                     || event.kind == ScenarioTraceEventKind::WaitForEvent)
-                ++result.waitsObserved;
             else if (event.kind == ScenarioTraceEventKind::Complete
                      || event.kind == ScenarioTraceEventKind::CoroutineCompleted)
                 ++result.completionsObserved;
