@@ -45,6 +45,7 @@ add_executable(ProvinceEngine
     Engine/Persistence/TimeSaveSerializer.cpp
     Engine/Persistence/CharactersSaveSerializer.cpp
     Engine/Persistence/CharacterRelationshipsSaveSerializer.cpp
+    Engine/Persistence/ScenarioSaveSerializer.cpp
     Engine/Gameplay/Characters/CharacterNeedsSystem.cpp
     Engine/Gameplay/Characters/NeedsTimeProcessor.cpp
     Engine/Gameplay/Characters/ProvinceNeedsRules.cpp
@@ -75,6 +76,26 @@ target_link_libraries(ProvinceEngine
 )
 
 if(BUILD_TESTING)
+    add_executable(ProvinceEngineScenarioSaveSerializerTests
+        Tests/Persistence/ScenarioSaveSerializerTests.cpp
+        Engine/Persistence/ScenarioSaveSerializer.cpp
+    )
+
+    target_include_directories(ProvinceEngineScenarioSaveSerializerTests
+        PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}
+    )
+
+    target_link_libraries(ProvinceEngineScenarioSaveSerializerTests
+        PRIVATE
+            nlohmann_json::nlohmann_json
+    )
+
+    add_test(
+        NAME ProvinceEngineScenarioSaveSerializerTests
+        COMMAND ProvinceEngineScenarioSaveSerializerTests
+    )
+
     add_executable(ProvinceEngineScriptExecutionStackTests
         Tests/Gameplay/Scenarios/ScriptExecutionStackTests.cpp
     )
@@ -284,6 +305,7 @@ if(BUILD_TESTING)
         Engine/Persistence/TimeSaveSerializer.cpp
         Engine/Persistence/CharactersSaveSerializer.cpp
         Engine/Persistence/CharacterRelationshipsSaveSerializer.cpp
+        Engine/Persistence/ScenarioSaveSerializer.cpp
         Engine/Persistence/GameState/GameStateIntegrityValidator.cpp
         Engine/Gameplay/Characters/CharacterStateIntegrityValidator.cpp
     )
@@ -375,6 +397,7 @@ if(BUILD_TESTING)
         Engine/Persistence/TimeSaveSerializer.cpp
         Engine/Persistence/CharactersSaveSerializer.cpp
         Engine/Persistence/CharacterRelationshipsSaveSerializer.cpp
+        Engine/Persistence/ScenarioSaveSerializer.cpp
         Engine/Persistence/GameState/GameStateIntegrityValidator.cpp
         Engine/Gameplay/Characters/CharacterStateIntegrityValidator.cpp
     )
@@ -442,6 +465,7 @@ if(BUILD_TESTING)
         Engine/Persistence/TimeSaveSerializer.cpp
         Engine/Persistence/CharactersSaveSerializer.cpp
         Engine/Persistence/CharacterRelationshipsSaveSerializer.cpp
+        Engine/Persistence/ScenarioSaveSerializer.cpp
         Engine/Platform/SDL/SdlApplication.cpp
     )
 
