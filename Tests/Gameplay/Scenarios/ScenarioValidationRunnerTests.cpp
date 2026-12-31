@@ -32,6 +32,11 @@ ScenarioTask waitForChoice(ScriptExecutionContext)
     co_yield WaitForChoiceInstruction{"main_choice", "after-choice"};
 }
 
+ScenarioTask waitForBranchChoice(ScriptExecutionContext)
+{
+    co_yield WaitForChoiceInstruction{"main_choice", "decision"};
+}
+
 ScenarioTask branchAfterChoice(ScriptExecutionContext context)
 {
     const auto input = context.takeResumeInput();
@@ -169,7 +174,7 @@ void testMultiplePathsCoverEveryBranchAndTerminal()
             {"accepted", "declined"}}
     }) == ScenarioRegistrationStatus::Registered);
     require(registry.registerFragmentFactory(
-        "branching", 1, "start", waitForChoice)
+        "branching", 1, "start", waitForBranchChoice)
         == ScenarioFragmentRegistrationStatus::Registered);
     require(registry.registerFragmentFactory(
         "branching", 1, "decision", branchAfterChoice)
@@ -222,7 +227,7 @@ void testIncompleteCoverageCanBeRequired()
             {"accepted", "declined"}}
     }) == ScenarioRegistrationStatus::Registered);
     require(registry.registerFragmentFactory(
-        "partial_branch", 1, "start", waitForChoice)
+        "partial_branch", 1, "start", waitForBranchChoice)
         == ScenarioFragmentRegistrationStatus::Registered);
     require(registry.registerFragmentFactory(
         "partial_branch", 1, "decision", branchAfterChoice)
