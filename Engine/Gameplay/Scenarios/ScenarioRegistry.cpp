@@ -142,7 +142,7 @@ ScenarioTask ScenarioRegistry::createTask(
 }
 
 
-bool ScenarioRegistry::hasCompleteFactoryCoverage() const noexcept
+bool ScenarioRegistry::hasCompleteFactoryCoverage() const
 {
     for (const auto& [key, definition] : m_definitions)
     {
