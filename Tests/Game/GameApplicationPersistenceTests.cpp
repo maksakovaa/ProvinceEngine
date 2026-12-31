@@ -593,9 +593,23 @@ void testGameApplicationQueuesPlayerChoices()
                 && waiting.runs.front().status == ScenarioRunStatus::Waiting,
             "scenario enters player-choice wait");
 
-    require(application.submitScenarioChoice(
-                "choice-instance", "main-choice", "accept"),
-            "submit player choice");
+    const auto wrongChoice = application.dispatchPlayerAction(
+        SelectScenarioOptionAction{
+            "choice-instance", "different-choice", "accept"});
+    require(wrongChoice.status == PlayerActionStatus::ChoiceSetMismatch,
+            "reject action for a different choice set");
+
+    const auto acceptedChoice = application.dispatchPlayerAction(
+        SelectScenarioOptionAction{
+            "choice-instance", "main-choice", "accept"});
+    require(acceptedChoice.accepted(),
+            "presentation action dispatch accepts the active player choice");
+
+    const auto duplicateChoice = application.dispatchPlayerAction(
+        SelectScenarioOptionAction{
+            "missing-instance", "main-choice", "accept"});
+    require(duplicateChoice.status == PlayerActionStatus::ScenarioNotWaiting,
+            "reject action for an unknown or non-waiting scenario");
     const auto resumed = application.processScenarios();
     require(resumed.scheduling.processed.size() == 1
                 && resumed.scheduling.processed.front().status
