@@ -37,6 +37,16 @@ void require(bool condition, const char* message)
     }
 }
 
+class DenyDeclineEvaluator final : public IChoiceAvailabilityEvaluator
+{
+public:
+    bool isAvailable(
+        const ChoiceAvailabilityQuery& query) const noexcept override
+    {
+        return query.optionId != "decline";
+    }
+};
+
 class TemporaryDirectory final
 {
 public:
@@ -598,6 +608,28 @@ void testGameApplicationQueuesPlayerChoices()
     require(waiting.runs.size() == 1
                 && waiting.runs.front().status == ScenarioRunStatus::Waiting,
             "scenario enters player-choice wait");
+
+    const auto available = application.availableChoiceOptions(
+        "choice-instance", "main-choice");
+    require(available.succeeded() && available.options.size() == 2,
+            "application exposes registered options while waiting");
+
+    application.setChoiceAvailabilityEvaluator(
+        std::make_shared<DenyDeclineEvaluator>());
+    const auto dynamicallyFiltered = application.availableChoiceOptions(
+        "choice-instance", "main-choice");
+    require(dynamicallyFiltered.succeeded()
+                && dynamicallyFiltered.options.size() == 1
+                && dynamicallyFiltered.options.front().optionId == "accept",
+            "application exposes dynamically available options");
+
+    const auto deniedChoice = application.dispatchPlayerAction(
+        SelectScenarioOptionAction{
+            "choice-instance", "main-choice", "decline"});
+    require(deniedChoice.status == PlayerActionStatus::InvalidOption,
+            "dispatch rejects a dynamically unavailable option");
+
+    application.setChoiceAvailabilityEvaluator(nullptr);
 
     const auto invalidChoice = application.dispatchPlayerAction(
         SelectScenarioOptionAction{"", "main-choice", "accept"});
