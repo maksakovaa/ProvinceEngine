@@ -33,7 +33,8 @@ struct ScenarioGraphAnalysis
     std::vector<ScenarioGraphDiagnostic> diagnostics;
 
     bool hasErrors() const noexcept;
-    bool hasWarnings() const noexcept { return !diagnostics.empty(); }
+    bool hasWarnings() const noexcept;
+    bool hasDiagnostics() const noexcept { return !diagnostics.empty(); }
 };
 
 class ScenarioGraphAnalyzer final
