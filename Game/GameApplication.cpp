@@ -5,11 +5,14 @@
 #include "../Engine/Persistence/CharactersSaveSerializer.h"
 #include "../Engine/Persistence/CharacterRelationshipsSaveSerializer.h"
 #include "../Engine/Persistence/ScenarioSaveSerializer.h"
+#include "../Engine/Gameplay/Scenarios/ScenarioDefinitionJsonLoader.h"
 
 #include <SDL3/SDL.h>
 
 #include <algorithm>
 #include <iostream>
+#include <fstream>
+#include <sstream>
 #include <memory>
 #include <utility>
 #include <variant>
@@ -97,7 +100,7 @@ bool GameApplication::initializePersistence()
 
 bool GameApplication::initialize()
 {
-    if (!initializePersistence())
+    if (!initializePersistence() || !initializeScenarioContent())
         return false;
 
     if (!m_platform.initialize(
@@ -114,6 +117,80 @@ bool GameApplication::initialize()
     return true;
 }
 
+bool GameApplication::configureScenarioContent(
+    std::filesystem::path definitionFile,
+    ScenarioFactoryRegistrar registerFactories)
+{
+    if (m_scenarioContentConfigured || definitionFile.empty() || !registerFactories)
+        return false;
+
+    m_scenarioDefinitionFile = std::move(definitionFile);
+    m_registerScenarioFactories = std::move(registerFactories);
+    m_scenarioContentConfigured = true;
+    return true;
+}
+
+bool GameApplication::initializeScenarioContent()
+{
+    if (!m_scenarioContentConfigured)
+        return true;
+    if (m_scenarioContentReady)
+        return true;
+
+    std::ifstream input(m_scenarioDefinitionFile, std::ios::binary);
+    if (!input)
+    {
+        std::cerr << "Cannot open scenario definitions: "
+                  << m_scenarioDefinitionFile << '\\n';
+        return false;
+    }
+
+    std::ostringstream buffer;
+    buffer << input.rdbuf();
+    if (!input.good() && !input.eof())
+    {
+        std::cerr << "Cannot read scenario definitions: "
+                  << m_scenarioDefinitionFile << '\\n';
+        return false;
+    }
+
+    ScenarioRegistry stagedRegistry;
+    const auto loadResult = ScenarioDefinitionJsonLoader{}.load(
+        buffer.str(), stagedRegistry);
+    if (!loadResult.succeeded())
+    {
+        std::cerr << "Scenario definition load failed at "
+                  << loadResult.errorPath << ": " << loadResult.message << '\\n';
+        return false;
+    }
+
+    try
+    {
+        m_registerScenarioFactories(stagedRegistry);
+    }
+    catch (const std::exception& exception)
+    {
+        std::cerr << "Scenario factory registration failed: "
+                  << exception.what() << '\\n';
+        return false;
+    }
+    catch (...)
+    {
+        std::cerr << "Scenario factory registration failed with an unknown error\\n";
+        return false;
+    }
+
+    if (!stagedRegistry.hasCompleteFactoryCoverage())
+    {
+        std::cerr << "Scenario content is incomplete: at least one fragment has no C++ factory\\n";
+        return false;
+    }
+
+    m_scenarioRegistry = std::move(stagedRegistry);
+    m_scenarioContentReady = true;
+    return true;
+}
+
 ScenarioStartResult GameApplication::startScenario(
     std::string instanceId,
     std::string scenarioId,
@@ -124,6 +201,9 @@ ScenarioStartResult GameApplication::startScenario(
     if (instanceId.empty() || scenarioId.empty() || fragmentId.empty()
         || scenarioVersion == 0)
         return {ScenarioStartStatus::InvalidRequest, std::move(instanceId)};
+
+    if (m_scenarioContentConfigured && !m_scenarioContentReady)
+        return {ScenarioStartStatus::ScenarioContentNotReady, std::move(instanceId)};
 
     if (std::any_of(
             m_gameState.scenarios.instances.begin(),
