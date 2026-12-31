@@ -593,6 +593,11 @@ void testGameApplicationQueuesPlayerChoices()
                 && waiting.runs.front().status == ScenarioRunStatus::Waiting,
             "scenario enters player-choice wait");
 
+    const auto invalidChoice = application.dispatchPlayerAction(
+        SelectScenarioOptionAction{"", "main-choice", "accept"});
+    require(invalidChoice.status == PlayerActionStatus::InvalidAction,
+            "reject malformed player action");
+
     const auto wrongChoice = application.dispatchPlayerAction(
         SelectScenarioOptionAction{
             "choice-instance", "different-choice", "accept"});
