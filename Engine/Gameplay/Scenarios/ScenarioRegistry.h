@@ -92,7 +92,8 @@ public:
     // True only when every fragment declared by every definition has a C++ factory.
     bool hasCompleteFactoryCoverage() const;
 
-    const std::map<Key, ScenarioDefinition>& definitions() const noexcept
+    const std::map<std::pair<std::string, std::uint32_t>, ScenarioDefinition>&
+    definitions() const noexcept
     {
         return m_definitions;
     }
