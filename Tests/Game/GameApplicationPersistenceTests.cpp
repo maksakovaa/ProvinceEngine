@@ -678,7 +678,12 @@ void testGameApplicationLoadsScenarioContentAtomically()
         "schemaVersion": 1,
         "scenarios": [
             {"id": "loaded-scenario", "version": 1,
-             "fragments": ["start", "finish"]}
+             "fragments": ["start", "finish"],
+             "graph": {
+                 "entries": ["start"],
+                 "transitions": [{"from": "start", "to": "finish"}],
+                 "terminals": ["finish"]
+             }}
         ]
     })";
 
@@ -703,9 +708,54 @@ void testGameApplicationLoadsScenarioContentAtomically()
             "initialize scenario content without SDL");
     require(application.scenarioRegistry().hasCompleteFactoryCoverage(),
             "all JSON fragments have C++ factories");
+    require(application.scenarioGraphDiagnostics().size() == 1
+                && !application.scenarioGraphDiagnostics().front().hasDiagnostics(),
+            "valid graph metadata is analyzed during startup");
     require(application.startScenario(
                 "loaded-instance", "loaded-scenario", 1, "start").succeeded(),
             "start scenario loaded from JSON");
+}
+
+
+void testGameApplicationRejectsInvalidScenarioGraph()
+{
+    TemporaryDirectory directory;
+    const auto definitions = directory.path() / "scenarios.json";
+    std::ofstream(definitions) << R"({
+        "schemaVersion": 1,
+        "scenarios": [{
+            "id": "broken-graph",
+            "version": 1,
+            "fragments": ["start", "finish"],
+            "graph": {
+                "entries": ["missing"],
+                "transitions": [{"from": "start", "to": "finish"}],
+                "terminals": ["finish"]
+            }
+        }]
+    })";
+
+    GameApplication application(directory.path());
+    require(application.configureScenarioContent(
+                definitions,
+                [](ScenarioRegistry& registry)
+                {
+                    require(registry.registerFragmentFactory(
+                                "broken-graph", 1, "start",
+                                &waitForDoorFragment)
+                                == ScenarioFragmentRegistrationStatus::Registered,
+                            "register graph start factory");
+                    require(registry.registerFragmentFactory(
+                                "broken-graph", 1, "finish",
+                                &completeScenarioFragment)
+                                == ScenarioFragmentRegistrationStatus::Registered,
+                            "register graph finish factory");
+                }),
+            "configure invalid graph content");
+    require(!application.initializeScenarioContent(),
+            "unknown graph entry prevents scenario content initialization");
+    require(application.scenarioRegistry().empty(),
+            "invalid graph does not mutate live scenario registry");
 }
 
 void testGameApplicationRejectsIncompleteScenarioContent()
@@ -754,6 +804,7 @@ int main()
     testGameApplicationQueuesPlayerChoices();
     testGameApplicationLoadsScenarioContentAtomically();
     testGameApplicationRejectsIncompleteScenarioContent();
+    testGameApplicationRejectsInvalidScenarioGraph();
     std::cout << "All GameApplication persistence tests passed.\n";
     return 0;
 }
