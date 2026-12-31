@@ -4,6 +4,7 @@
 
 enum class SaveErrorCode
 {
+    None,
     InvalidArgument,
     FileReadFailed,
     FileWriteFailed,
@@ -25,7 +26,7 @@ enum class SaveErrorCode
 // message is intended for logs and diagnostics, not programmatic branching.
 struct SaveError
 {
-    SaveErrorCode code = SaveErrorCode::InvalidArgument;
+    SaveErrorCode code = SaveErrorCode::None;
     std::string sectionId;
     std::string path;
     std::string message;
