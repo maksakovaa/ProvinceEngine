@@ -19,6 +19,7 @@
 #include "../Engine/Persistence/SaveFileStorage.h"
 #include "../Engine/Persistence/SaveSystem.h"
 #include "../Engine/Persistence/SaveSlotManager.h"
+#include "../Engine/Persistence/SaveSlotSortOrder.h"
 #include "../Engine/Platform/SDL/SdlApplication.h"
 
 #include <filesystem>
@@ -36,10 +37,17 @@ public:
     SaveOperationResult saveGame(const std::filesystem::path& path);
     SaveOperationResult loadGame(const std::filesystem::path& path);
 
+    SaveOperationResult createSaveSlot(
+        std::string_view slotId,
+        std::string_view title);
     SaveOperationResult saveSlot(std::string_view slotId);
     SaveOperationResult loadSlot(std::string_view slotId);
     bool saveSlotExists(std::string_view slotId) const;
-    SaveSlotListResult listSaveSlots() const;
+    SaveOperationResult getSaveSlotInfo(
+        std::string_view slotId,
+        SaveSlotInfo& info) const;
+    SaveSlotListResult listSaveSlots(
+        SaveSlotSortOrder order = SaveSlotSortOrder::NewestFirst) const;
     SaveOperationResult removeSaveSlot(std::string_view slotId);
     SaveOperationResult renameSaveSlot(
         std::string_view slotId,
