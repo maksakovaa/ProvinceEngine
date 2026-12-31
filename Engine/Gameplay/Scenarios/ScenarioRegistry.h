@@ -92,6 +92,8 @@ public:
     // True only when every fragment declared by every definition has a C++ factory.
     bool hasCompleteFactoryCoverage() const;
 
+    const auto& definitions() const noexcept { return m_definitions; }
+
     std::size_t size() const noexcept { return m_definitions.size(); }
     std::size_t factoryCount() const noexcept { return m_factories.size(); }
     bool empty() const noexcept { return m_definitions.empty(); }
