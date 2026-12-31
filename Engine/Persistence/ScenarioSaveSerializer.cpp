@@ -6,6 +6,7 @@
 
 #include <cmath>
 #include <cstdint>
+#include <limits>
 #include <string>
 #include <unordered_set>
 #include <utility>
@@ -199,9 +200,14 @@ bool decodeInstance(
         return fail(error, path, "Invalid scenario instance");
 
     ScenarioInstanceState instance;
+    const auto rawVersion = input.at("scenarioVersion").get<std::uint64_t>();
+    if (rawVersion == 0
+        || rawVersion > std::numeric_limits<std::uint32_t>::max())
+        return fail(error, path + ".scenarioVersion", "Scenario version is out of range");
+
     instance.instanceId = input.at("instanceId").get<std::string>();
     instance.scenarioId = input.at("scenarioId").get<std::string>();
-    instance.scenarioVersion = input.at("scenarioVersion").get<std::uint32_t>();
+    instance.scenarioVersion = static_cast<std::uint32_t>(rawVersion);
 
     if (instance.instanceId.empty() || instance.scenarioId.empty()
         || instance.scenarioVersion == 0)
