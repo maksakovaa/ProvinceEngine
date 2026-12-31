@@ -140,3 +140,19 @@ ScenarioTask ScenarioRegistry::createTask(
 
     return it->second(std::move(context));
 }
+
+
+bool ScenarioRegistry::hasCompleteFactoryCoverage() const noexcept
+{
+    for (const auto& [key, definition] : m_definitions)
+    {
+        for (const auto& fragmentId : definition.fragmentIds)
+        {
+            if (m_factories.find(FactoryKey{
+                    definition.scenarioId, definition.version, fragmentId})
+                == m_factories.end())
+                return false;
+        }
+    }
+    return true;
+}
