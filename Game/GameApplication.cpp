@@ -617,6 +617,7 @@ void GameApplication::update(double deltaTime)
 
 void GameApplication::resetScenarioDispatchStateAfterLoad()
 {
+    m_scenarioExecutionTrace.clear();
     m_pendingScenarioChoices.clear();
     m_pendingScenarioEvents.clear();
     m_deferredScenarioResumeRequests.clear();
