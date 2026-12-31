@@ -1,9 +1,12 @@
 #pragma once
 
 #include "ScenarioWaitResolver.h"
+#include "ScriptExecutionContext.h"
 #include "../../Core/GameState/GameState.h"
 
+#include <optional>
 #include <string>
+#include <string_view>
 
 enum class ScenarioResumeStatus
 {
@@ -38,4 +41,11 @@ public:
     ScenarioResumeResult resume(
         GameState& state,
         const ScenarioResumeRequest& request) const;
+
+    // The returned context references GameState storage. Discard it before
+    // loading/swapping GameState or structurally modifying scenario instances
+    // or the current execution stack.
+    std::optional<ScriptExecutionContext> executionContext(
+        GameState& state,
+        std::string_view instanceId) const;
 };
