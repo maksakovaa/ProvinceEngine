@@ -82,14 +82,16 @@ bool readReport(const Json& value, ScenarioCoverageReport& report)
     std::set<std::string> fragmentIds;
     for (const auto& item : value["fragments"])
     {
-        if (!hasOnlyKeys(item, {"id", "executionCount"})
+        if (!hasOnlyKeys(item, {"id", "executionCount", "observed"})
             || !item.contains("id") || !item.contains("executionCount")
-            || !item["id"].is_string())
+            || !item.contains("observed") || !item["id"].is_string()
+            || !item["observed"].is_boolean())
             return false;
         const auto id = item["id"].get<std::string>();
         std::size_t count = 0;
         if (id.empty() || !fragmentIds.insert(id).second
-            || !readSize(item["executionCount"], count))
+            || !readSize(item["executionCount"], count)
+            || item["observed"].get<bool>() != (count > 0))
             return false;
         report.fragments.push_back({id, count});
         if (count > 0)
@@ -99,17 +101,19 @@ bool readReport(const Json& value, ScenarioCoverageReport& report)
     std::set<std::pair<std::string, std::string>> edges;
     for (const auto& item : value["transitions"])
     {
-        if (!hasOnlyKeys(item, {"from", "to", "executionCount"})
+        if (!hasOnlyKeys(item, {"from", "to", "executionCount", "observed"})
             || !item.contains("from") || !item.contains("to")
-            || !item.contains("executionCount")
-            || !item["from"].is_string() || !item["to"].is_string())
+            || !item.contains("executionCount") || !item.contains("observed")
+            || !item["from"].is_string() || !item["to"].is_string()
+            || !item["observed"].is_boolean())
             return false;
         const auto from = item["from"].get<std::string>();
         const auto to = item["to"].get<std::string>();
         std::size_t count = 0;
         if (from.empty() || to.empty()
             || !edges.emplace(from, to).second
-            || !readSize(item["executionCount"], count))
+            || !readSize(item["executionCount"], count)
+            || item["observed"].get<bool>() != (count > 0))
             return false;
         report.transitions.push_back({from, to, count});
         if (count > 0)
