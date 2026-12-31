@@ -117,7 +117,7 @@ SaveOperationResult SaveSlotManager::save(
     }
 
     metadata.gameVersion = m_gameVersion;
-    metadata.updatedAt = std::max(currentUnixTime(), metadata.createdAt);
+    metadata.updatedAt = std::max({currentUnixTime(), metadata.createdAt, metadata.updatedAt});
     return m_saveSystem.save(path, state, metadata);
 }
 
