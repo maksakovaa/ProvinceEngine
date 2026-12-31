@@ -50,6 +50,7 @@ public:
 private:
     friend class ScriptExecutionContext;
     friend class ScenarioRuntime;
+    friend class ScenarioRunner;
 
     std::string m_scenarioId;
     std::string m_fragmentId;
