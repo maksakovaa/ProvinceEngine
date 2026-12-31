@@ -52,12 +52,6 @@ ScenarioRunResult ScenarioRunner::run(
     std::size_t instructionBudget) const
 {
     const std::string id(instanceId);
-    if (id.empty())
-        return finish(ScenarioRunStatus::InvalidInstance);
-
-    if (instructionBudget == 0)
-        return finish(ScenarioRunStatus::InstructionBudgetExhausted);
-
     ScenarioRuntime runtime;
     std::size_t processed = 0;
     ScenarioExecutionTrace trace;
@@ -68,6 +62,12 @@ ScenarioRunResult ScenarioRunner::run(
         output.trace = std::move(trace);
         return output;
     };
+
+    if (id.empty())
+        return finish(ScenarioRunStatus::InvalidInstance);
+
+    if (instructionBudget == 0)
+        return finish(ScenarioRunStatus::InstructionBudgetExhausted);
 
     while (processed < instructionBudget)
     {
@@ -264,6 +264,8 @@ ScenarioRunResult ScenarioRunner::run(
                 state.scenarios.instances.erase(
                     state.scenarios.instances.begin()
                     + static_cast<std::ptrdiff_t>(instanceIndex));
+                trace.push_back({ScenarioTraceEventKind::Return, id,
+                    frame->scenarioId(), frame->scenarioVersion(), frame->fragmentId()});
                 return finish(ScenarioRunStatus::Completed);
             }
 
@@ -293,12 +295,9 @@ ScenarioRunResult ScenarioRunner::run(
             state.scenarios.instances.erase(
                 state.scenarios.instances.begin()
                 + static_cast<std::ptrdiff_t>(instanceIndex));
-            return result(ScenarioRunStatus::Completed, id, processed);
+            return finish(ScenarioRunStatus::Completed);
         }
     }
 
-    return result(
-        ScenarioRunStatus::InstructionBudgetExhausted,
-        id,
-        processed);
+    return finish(ScenarioRunStatus::InstructionBudgetExhausted);
 }
