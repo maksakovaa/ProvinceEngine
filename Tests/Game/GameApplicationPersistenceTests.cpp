@@ -502,9 +502,16 @@ void testGameApplicationScenarioIntegration()
             "execution result exposes current trace");
     require(application.scenarioExecutionTrace().size() == 1,
             "application retains cumulative execution trace");
+    const auto& coverage = application.scenarioCoverageReports();
+    require(coverage.size() == 1
+                && coverage.front().observedFragmentCount == 1
+                && coverage.front().totalFragmentCount == 1,
+            "application exposes coverage for registered scenario definitions");
     application.clearScenarioExecutionTrace();
     require(application.scenarioExecutionTrace().empty(),
             "application trace can be explicitly cleared");
+    require(application.scenarioCoverageReports().front().observedFragmentCount == 0,
+            "coverage reflects trace clearing");
 }
 
 void testGameApplicationQueuesStartedScenariosAndRetainsBudgetWork()
