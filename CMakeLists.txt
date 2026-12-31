@@ -40,6 +40,7 @@ add_executable(ProvinceEngine
     Engine/Persistence/SaveDocumentCodec.cpp
     Engine/Persistence/SaveFileStorage.cpp
     Engine/Persistence/SaveSystem.cpp
+    Engine/Persistence/SaveSlotManager.cpp
     Engine/Persistence/WorldSaveSerializer.cpp
     Engine/Persistence/TimeSaveSerializer.cpp
     Engine/Persistence/CharactersSaveSerializer.cpp
@@ -328,6 +329,36 @@ if(BUILD_TESTING)
     add_test(
         NAME ProvinceEngineCharacterRelationshipsSaveSerializerTests
         COMMAND ProvinceEngineCharacterRelationshipsSaveSerializerTests
+    )
+
+    add_executable(ProvinceEngineSaveSlotManagerTests
+        Tests/Persistence/SaveSlotManagerTests.cpp
+        Engine/Persistence/SaveSlotManager.cpp
+        Engine/Persistence/SaveSystem.cpp
+        Engine/Persistence/SaveManager.cpp
+        Engine/Persistence/SaveDocumentCodec.cpp
+        Engine/Persistence/SaveFileStorage.cpp
+        Engine/Persistence/WorldSaveSerializer.cpp
+        Engine/Persistence/TimeSaveSerializer.cpp
+        Engine/Persistence/CharactersSaveSerializer.cpp
+        Engine/Persistence/CharacterRelationshipsSaveSerializer.cpp
+        Engine/Persistence/GameState/GameStateIntegrityValidator.cpp
+        Engine/Gameplay/Characters/CharacterStateIntegrityValidator.cpp
+    )
+
+    target_include_directories(ProvinceEngineSaveSlotManagerTests
+        PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}
+    )
+
+    target_link_libraries(ProvinceEngineSaveSlotManagerTests
+        PRIVATE
+            nlohmann_json::nlohmann_json
+    )
+
+    add_test(
+        NAME ProvinceEngineSaveSlotManagerTests
+        COMMAND ProvinceEngineSaveSlotManagerTests
     )
 
     add_executable(ProvinceEngineSaveManagerTests
