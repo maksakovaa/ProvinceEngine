@@ -36,6 +36,7 @@ add_executable(ProvinceEngine
     Engine/Gameplay/Scenarios/ScenarioDefinitionJsonLoader.cpp
     Engine/Gameplay/Scenarios/ScenarioGraphAnalyzer.cpp
     Engine/Gameplay/Scenarios/ScenarioTraceAnalyzer.cpp
+    Engine/Gameplay/Scenarios/ScenarioCoverageAnalyzer.cpp
     Engine/Gameplay/Scenarios/ScenarioScheduler.cpp
     Engine/Gameplay/Scenarios/ScenarioWaitResolver.cpp
     Engine/Gameplay/Scenarios/ScenarioWakeupCoordinator.cpp
@@ -290,6 +291,22 @@ if(BUILD_TESTING)
     add_test(
         NAME ProvinceEngineScenarioTraceAnalyzerTests
         COMMAND ProvinceEngineScenarioTraceAnalyzerTests
+    )
+
+    add_executable(ProvinceEngineScenarioCoverageAnalyzerTests
+        Tests/Gameplay/Scenarios/ScenarioCoverageAnalyzerTests.cpp
+        Engine/Gameplay/Scenarios/ScenarioCoverageAnalyzer.cpp
+        Engine/Gameplay/Scenarios/ScenarioRegistry.cpp
+    )
+
+    target_include_directories(ProvinceEngineScenarioCoverageAnalyzerTests
+        PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}
+    )
+
+    add_test(
+        NAME ProvinceEngineScenarioCoverageAnalyzerTests
+        COMMAND ProvinceEngineScenarioCoverageAnalyzerTests
     )
 
     add_executable(ProvinceEngineScenarioGraphAnalyzerTests
