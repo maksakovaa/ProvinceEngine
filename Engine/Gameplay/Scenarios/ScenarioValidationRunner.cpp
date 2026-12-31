@@ -1,6 +1,7 @@
 #include "ScenarioValidationRunner.h"
 
 #include <algorithm>
+#include <optional>
 #include <string>
 #include <utility>
 
