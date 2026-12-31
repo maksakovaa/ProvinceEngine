@@ -14,6 +14,7 @@
 #include "../Engine/Gameplay/Actions/PlayerAction.h"
 #include "../Engine/Gameplay/Actions/ChoiceRegistry.h"
 #include "../Engine/Gameplay/Actions/ChoiceAvailabilityService.h"
+#include "../Engine/Gameplay/Actions/GameContextChoiceConditionValueProvider.h"
 #include "../Engine/Gameplay/Scenarios/ScenarioExecutionCoordinator.h"
 #include "../Engine/Gameplay/Scenarios/ScenarioRegistry.h"
 #include "../Engine/Gameplay/Time/GameTimeCoordinator.h"
@@ -152,12 +153,11 @@ private:
     CharacterNeedsSystem m_characterNeedsSystem;
     CharacterRelationshipsSystem m_characterRelationshipsSystem;
     GameContext m_gameContext;
+    GameContextChoiceConditionValueProvider m_choiceConditionValues;
+    std::shared_ptr<const IChoiceAvailabilityEvaluator> m_choiceAvailabilityEvaluator;
 
     ChoiceRegistry m_choiceRegistry;
     ChoiceAvailabilityService m_choiceAvailabilityService;
-    std::shared_ptr<const IChoiceAvailabilityEvaluator>
-        m_choiceAvailabilityEvaluator =
-            std::make_shared<AllowAllChoiceAvailabilityEvaluator>();
     ScenarioRegistry m_scenarioRegistry;
     ScenarioExecutionCoordinator m_scenarioExecution;
     std::vector<ScenarioChoiceSelection> m_pendingScenarioChoices;
