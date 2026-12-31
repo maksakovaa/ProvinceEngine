@@ -2,6 +2,7 @@
 
 #include "ChoiceSet.h"
 
+#include <cstddef>
 #include <map>
 #include <string>
 #include <string_view>
