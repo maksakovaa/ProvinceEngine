@@ -160,10 +160,138 @@ bool decodeFrame(
     return true;
 }
 
+bool encodeWaitState(const ScenarioWaitState& waitState, Json& output)
+{
+    if (std::holds_alternative<NoScenarioWait>(waitState))
+    {
+        output = {{"kind", "none"}};
+        return true;
+    }
+
+    if (const auto* choice = std::get_if<PlayerChoiceWait>(&waitState))
+    {
+        if (choice->choiceSetId.empty() || choice->resumePointId.empty())
+            return false;
+        output = {
+            {"kind", "player_choice"},
+            {"choiceSetId", choice->choiceSetId},
+            {"resumePointId", choice->resumePointId}
+        };
+        return true;
+    }
+
+    if (const auto* time = std::get_if<GameTimeWait>(&waitState))
+    {
+        if (time->targetGameMinute < 0 || time->resumePointId.empty())
+            return false;
+        output = {
+            {"kind", "game_time"},
+            {"targetGameMinute", time->targetGameMinute},
+            {"resumePointId", time->resumePointId}
+        };
+        return true;
+    }
+
+    const auto& event = std::get<EventWait>(waitState);
+    if (event.eventId.empty() || event.resumePointId.empty())
+        return false;
+    output = {
+        {"kind", "event"},
+        {"eventId", event.eventId},
+        {"resumePointId", event.resumePointId}
+    };
+    return true;
+}
+
+bool decodeWaitState(
+    const Json& input,
+    ScenarioWaitState& output,
+    const std::string& path,
+    SaveError& error)
+{
+    if (!input.is_object()
+        || !input.contains("kind") || !input.at("kind").is_string())
+        return fail(error, path, "Invalid scenario wait state");
+
+    const auto kind = input.at("kind").get<std::string>();
+    if (kind == "none")
+    {
+        output = NoScenarioWait{};
+        return true;
+    }
+
+    if (kind == "player_choice")
+    {
+        if (!input.contains("choiceSetId") || !input.at("choiceSetId").is_string()
+            || !input.contains("resumePointId") || !input.at("resumePointId").is_string())
+            return fail(error, path, "Invalid player-choice wait state");
+
+        PlayerChoiceWait wait{
+            input.at("choiceSetId").get<std::string>(),
+            input.at("resumePointId").get<std::string>()
+        };
+        if (wait.choiceSetId.empty() || wait.resumePointId.empty())
+            return fail(error, path, "Player-choice wait identifiers must not be empty");
+        output = std::move(wait);
+        return true;
+    }
+
+    if (kind == "game_time")
+    {
+        if (!input.contains("targetGameMinute")
+            || !(input.at("targetGameMinute").is_number_integer()
+                 || input.at("targetGameMinute").is_number_unsigned())
+            || !input.contains("resumePointId")
+            || !input.at("resumePointId").is_string())
+            return fail(error, path, "Invalid game-time wait state");
+
+        const auto& rawTarget = input.at("targetGameMinute");
+        std::int64_t target = 0;
+        if (rawTarget.is_number_unsigned())
+        {
+            const auto unsignedTarget = rawTarget.get<std::uint64_t>();
+            if (unsignedTarget > static_cast<std::uint64_t>(
+                    std::numeric_limits<std::int64_t>::max()))
+                return fail(error, path, "Game-time target is out of range");
+            target = static_cast<std::int64_t>(unsignedTarget);
+        }
+        else
+        {
+            target = rawTarget.get<std::int64_t>();
+        }
+
+        const auto resume = input.at("resumePointId").get<std::string>();
+        if (target < 0 || resume.empty())
+            return fail(error, path, "Game-time wait values are invalid");
+        output = GameTimeWait{target, resume};
+        return true;
+    }
+
+    if (kind == "event")
+    {
+        if (!input.contains("eventId") || !input.at("eventId").is_string()
+            || !input.contains("resumePointId") || !input.at("resumePointId").is_string())
+            return fail(error, path, "Invalid event wait state");
+
+        EventWait wait{
+            input.at("eventId").get<std::string>(),
+            input.at("resumePointId").get<std::string>()
+        };
+        if (wait.eventId.empty() || wait.resumePointId.empty())
+            return fail(error, path, "Event wait identifiers must not be empty");
+        output = std::move(wait);
+        return true;
+    }
+
+    return fail(error, path, "Unknown scenario wait kind");
+}
+
 bool encodeInstance(const ScenarioInstanceState& instance, Json& output)
 {
     Json variables;
-    if (!encodeVariables(instance.variables, variables))
+    Json waitState;
+    if (!encodeVariables(instance.variables, variables)
+        || !encodeWaitState(instance.waitState, waitState))
         return false;
 
     Json frames = Json::array();
@@ -180,7 +308,8 @@ bool encodeInstance(const ScenarioInstanceState& instance, Json& output)
         {"scenarioId", instance.scenarioId},
         {"scenarioVersion", instance.scenarioVersion},
         {"variables", std::move(variables)},
-        {"frames", std::move(frames)}
+        {"frames", std::move(frames)},
+        {"waitState", std::move(waitState)}
     };
     return true;
 }
@@ -236,6 +365,13 @@ bool decodeInstance(
 
     if (!instance.execution.restore(std::move(frames)))
         return fail(error, path + ".frames", "Invalid execution stack");
+
+    // Saves written before wait-state support omit this field and resume
+    // with no pending wait.
+    if (input.contains("waitState")
+        && !decodeWaitState(input.at("waitState"), instance.waitState,
+                            path + ".waitState", error))
+        return false;
 
     output = std::move(instance);
     return true;
