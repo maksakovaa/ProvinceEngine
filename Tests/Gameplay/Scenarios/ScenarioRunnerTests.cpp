@@ -1,0 +1,184 @@
+#include "Engine/Gameplay/Scenarios/ScenarioRunner.h"
+
+#include <cstdlib>
+#include <stdexcept>
+
+namespace
+{
+void require(bool condition)
+{
+    if (!condition)
+        std::abort();
+}
+
+ScenarioTask continueFragment(ScriptExecutionContext)
+{
+    co_yield ContinueInstruction{"finish"};
+}
+
+ScenarioTask finishFragment(ScriptExecutionContext)
+{
+    co_yield CompleteInstruction{};
+}
+
+ScenarioTask waitFragment(ScriptExecutionContext)
+{
+    co_yield WaitForEventInstruction{"door_opened", "after_door"};
+}
+
+ScenarioTask calledFragment(ScriptExecutionContext)
+{
+    co_yield ReturnInstruction{};
+}
+
+ScenarioTask callFragment(ScriptExecutionContext)
+{
+    co_yield CallInstruction{"helpers", "work", "after_call", {}, 2};
+}
+
+ScenarioTask afterCallFragment(ScriptExecutionContext)
+{
+    co_yield CompleteInstruction{};
+}
+
+ScenarioTask failingFragment(ScriptExecutionContext)
+{
+    throw std::runtime_error("test failure");
+    co_return;
+}
+
+void addInstance(GameState& state, std::string id,
+                 std::string scenario, std::uint32_t version,
+                 std::string fragment)
+{
+    ScenarioInstanceState instance;
+    instance.instanceId = std::move(id);
+    instance.scenarioId = std::move(scenario);
+    instance.scenarioVersion = version;
+    require(instance.execution.push(
+        ScriptFrame{instance.scenarioId, std::move(fragment), {}, {}, {}, version}));
+    state.scenarios.instances.push_back(std::move(instance));
+}
+
+void testContinueThenComplete()
+{
+    ScenarioRegistry registry;
+    require(registry.registerScenario({"story", 1, {"start", "finish"}})
+        == ScenarioRegistrationStatus::Registered);
+    require(registry.registerFragmentFactory("story", 1, "start", continueFragment)
+        == ScenarioFragmentRegistrationStatus::Registered);
+    require(registry.registerFragmentFactory("story", 1, "finish", finishFragment)
+        == ScenarioFragmentRegistrationStatus::Registered);
+
+    GameState state;
+    addInstance(state, "one", "story", 1, "start");
+    ScenarioRunner runner{registry};
+
+    const auto run = runner.run(state, "one", 4);
+    require(run.status == ScenarioRunStatus::Completed);
+    require(run.instructionsProcessed == 2);
+    require(state.scenarios.instances.empty());
+}
+
+void testWaitPersistsResumePointAndBlocksExecution()
+{
+    ScenarioRegistry registry;
+    require(registry.registerScenario({"story", 1, {"wait", "after_door"}})
+        == ScenarioRegistrationStatus::Registered);
+    require(registry.registerFragmentFactory("story", 1, "wait", waitFragment)
+        == ScenarioFragmentRegistrationStatus::Registered);
+
+    GameState state;
+    addInstance(state, "one", "story", 1, "wait");
+    ScenarioRunner runner{registry};
+
+    const auto run = runner.run(state, "one", 3);
+    require(run.status == ScenarioRunStatus::Waiting);
+    require(run.instructionsProcessed == 1);
+    require(std::holds_alternative<EventWait>(
+        state.scenarios.instances.front().waitState));
+    require(state.scenarios.instances.front().execution.current()->fragmentId()
+        == "after_door");
+
+    const auto blocked = runner.run(state, "one", 3);
+    require(blocked.status == ScenarioRunStatus::Waiting);
+    require(blocked.instructionsProcessed == 0);
+}
+
+void testCallAndReturnUsePersistentExecutionStack()
+{
+    ScenarioRegistry registry;
+    require(registry.registerScenario({"story", 1, {"start", "after_call"}})
+        == ScenarioRegistrationStatus::Registered);
+    require(registry.registerScenario({"helpers", 2, {"work"}})
+        == ScenarioRegistrationStatus::Registered);
+    require(registry.registerFragmentFactory("story", 1, "start", callFragment)
+        == ScenarioFragmentRegistrationStatus::Registered);
+    require(registry.registerFragmentFactory(
+        "story", 1, "after_call", afterCallFragment)
+        == ScenarioFragmentRegistrationStatus::Registered);
+    require(registry.registerFragmentFactory(
+        "helpers", 2, "work", calledFragment)
+        == ScenarioFragmentRegistrationStatus::Registered);
+
+    GameState state;
+    addInstance(state, "one", "story", 1, "start");
+    ScenarioRunner runner{registry};
+
+    const auto run = runner.run(state, "one", 5);
+    require(run.status == ScenarioRunStatus::Completed);
+    require(run.instructionsProcessed == 3);
+    require(state.scenarios.instances.empty());
+}
+
+void testInstructionBudgetIsBounded()
+{
+    ScenarioRegistry registry;
+    require(registry.registerScenario({"story", 1, {"start", "finish"}})
+        == ScenarioRegistrationStatus::Registered);
+    require(registry.registerFragmentFactory("story", 1, "start", continueFragment)
+        == ScenarioFragmentRegistrationStatus::Registered);
+    require(registry.registerFragmentFactory("story", 1, "finish", finishFragment)
+        == ScenarioFragmentRegistrationStatus::Registered);
+
+    GameState state;
+    addInstance(state, "one", "story", 1, "start");
+    ScenarioRunner runner{registry};
+
+    const auto run = runner.run(state, "one", 1);
+    require(run.status == ScenarioRunStatus::InstructionBudgetExhausted);
+    require(run.instructionsProcessed == 1);
+    require(state.scenarios.instances.front().execution.current()->fragmentId()
+        == "finish");
+}
+
+void testMissingFactoryAndCoroutineFailureAreReported()
+{
+    ScenarioRegistry registry;
+    require(registry.registerScenario({"story", 1, {"missing", "fail"}})
+        == ScenarioRegistrationStatus::Registered);
+    require(registry.registerFragmentFactory("story", 1, "fail", failingFragment)
+        == ScenarioFragmentRegistrationStatus::Registered);
+
+    GameState state;
+    addInstance(state, "one", "story", 1, "missing");
+    ScenarioRunner runner{registry};
+    require(runner.run(state, "one", 1).status
+        == ScenarioRunStatus::MissingFragmentFactory);
+
+    state.scenarios.instances.front().execution.current()->m_fragmentId = "fail";
+    const auto failed = runner.run(state, "one", 1);
+    require(failed.status == ScenarioRunStatus::Failed);
+    require(failed.exception != nullptr);
+    require(state.scenarios.instances.size() == 1);
+}
+}
+
+int main()
+{
+    testContinueThenComplete();
+    testWaitPersistsResumePointAndBlocksExecution();
+    testCallAndReturnUsePersistentExecutionStack();
+    testInstructionBudgetIsBounded();
+    testMissingFactoryAndCoroutineFailureAreReported();
+}
