@@ -75,8 +75,10 @@ public:
         std::string fragmentId,
         VariableStore arguments = {});
 
-    // Signals are queued until the next scenario execution cycle.
+    // Gameplay/system events are queued until the next scenario execution cycle.
     bool queueScenarioEvent(std::string eventId);
+
+    // Presentation submits player intent here; Gameplay validates the target wait.
     PlayerActionResult dispatchPlayerAction(const PlayerAction& action);
     bool submitScenarioChoice(
         std::string instanceId,
