@@ -59,7 +59,8 @@ ScenarioResumeResult ScenarioRuntime::resume(
     if (!frame || !frame->isValid())
         return {ScenarioResumeStatus::InvalidExecutionState};
 
-    // Prepare all potentially allocating result data before mutating state.
+    // Prepare all potentially allocating data before mutating state.
+    ScenarioResumeInput pendingInput{request.reason, payload};
     ScenarioResumeResult result{
         ScenarioResumeStatus::Resumed,
         target->instanceId,
@@ -69,9 +70,58 @@ ScenarioResumeResult ScenarioRuntime::resume(
     };
 
     std::string nextFragmentId = request.resumePointId;
+    std::optional<ScenarioResumeInput> preparedInput(std::move(pendingInput));
     frame->m_fragmentId.swap(nextFragmentId);
     target->waitState.emplace<NoScenarioWait>();
+    target->pendingResumeInput.swap(preparedInput);
     return result;
+}
+
+std::optional<ScenarioResumeInput> ScenarioRuntime::pendingResumeInput(
+    const GameState& state,
+    std::string_view instanceId) const
+{
+    if (instanceId.empty())
+        return std::nullopt;
+
+    const ScenarioInstanceState* target = nullptr;
+    for (const auto& instance : state.scenarios.instances)
+    {
+        if (instance.instanceId != instanceId)
+            continue;
+        if (target)
+            return std::nullopt;
+        target = &instance;
+    }
+
+    if (!target || !target->pendingResumeInput)
+        return std::nullopt;
+    return target->pendingResumeInput;
+}
+
+std::optional<ScenarioResumeInput> ScenarioRuntime::consumeResumeInput(
+    GameState& state,
+    std::string_view instanceId) const
+{
+    if (instanceId.empty())
+        return std::nullopt;
+
+    ScenarioInstanceState* target = nullptr;
+    for (auto& instance : state.scenarios.instances)
+    {
+        if (instance.instanceId != instanceId)
+            continue;
+        if (target)
+            return std::nullopt;
+        target = &instance;
+    }
+
+    if (!target || !target->pendingResumeInput)
+        return std::nullopt;
+
+    auto input = std::move(target->pendingResumeInput);
+    target->pendingResumeInput.reset();
+    return input;
 }
 
 std::optional<ScriptExecutionContext> ScenarioRuntime::executionContext(
