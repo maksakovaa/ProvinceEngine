@@ -143,6 +143,19 @@ void testLegacySaveIsListedAndCanBeRenamed()
     require(fixture.slots.readMetadata("legacy", metadata).succeeded(), "read upgraded legacy metadata");
     require(metadata.title == "Старое сохранение", "legacy title updated");
     require(metadata.gameVersion.empty(), "rename does not invent legacy game version");
+
+    const auto legacyCreatedAt = metadata.createdAt;
+    require(fixture.slots.save("legacy", state).succeeded(),
+            "overwrite legacy slot");
+    SaveMetadata upgraded;
+    require(fixture.slots.readMetadata("legacy", upgraded).succeeded(),
+            "read upgraded slot metadata");
+    require(upgraded.createdAt == legacyCreatedAt,
+            "upgrading legacy slot preserves estimated creation date");
+    require(upgraded.title == "Старое сохранение",
+            "upgrading legacy slot preserves renamed title");
+    require(upgraded.gameVersion == "0.1.0",
+            "upgrading legacy slot records current game version");
 }
 
 void testSlotIdValidationAndPathTraversalRejection()
