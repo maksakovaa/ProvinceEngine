@@ -19,7 +19,8 @@ enum class PlayerActionStatus
     Accepted,
     InvalidAction,
     ScenarioNotWaiting,
-    ChoiceSetMismatch
+    ChoiceSetMismatch,
+    InvalidOption
 };
 
 struct PlayerActionResult
