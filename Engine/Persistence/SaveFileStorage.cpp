@@ -91,9 +91,10 @@ SaveOperationResult SaveFileStorage::read(
             "The save file could not be opened for reading.");
     }
 
-    std::string contents(
+    std::string contents{
         std::istreambuf_iterator<char>(input),
-        std::istreambuf_iterator<char>());
+        std::istreambuf_iterator<char>()
+    };
 
     if (input.bad())
     {
