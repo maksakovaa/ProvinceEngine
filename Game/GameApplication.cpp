@@ -508,6 +508,69 @@ GameApplication::scenarioTestReadinessReports(std::size_t maxPathsPerScenario) c
     return reports;
 }
 
+ScenarioValidationSuiteReport GameApplication::validateRegisteredScenarios(
+    std::size_t instructionBudgetPerEntry,
+    std::size_t maxPathsPerScenario,
+    bool requireCompleteCoverage) const
+{
+    ScenarioValidationSuiteReport suite;
+    if (instructionBudgetPerEntry == 0 || maxPathsPerScenario == 0)
+        return suite;
+
+    const ScenarioGraphPathGenerator generator;
+    const ScenarioValidationRunner runner;
+    const GameState initialState = m_gameState;
+
+    suite.scenarios.reserve(m_scenarioRegistry.size());
+    for (const auto& [key, definition] : m_scenarioRegistry.definitions())
+    {
+        const auto configured = m_scenarioTestSignals.find(key);
+        const std::vector<ScenarioTransitionSignal> emptySignals;
+        const auto& signals = configured == m_scenarioTestSignals.end()
+            ? emptySignals : configured->second;
+
+        const auto generated = generator.generate(
+            definition, signals, maxPathsPerScenario);
+        ScenarioValidationOptions options;
+        options.instructionBudgetPerEntry = instructionBudgetPerEntry;
+        options.requireCompleteCoverage = requireCompleteCoverage;
+        if (generated.succeeded())
+            options.paths = generated.paths;
+
+        auto validation = runner.validate(
+            definition, m_scenarioRegistry, initialState, std::move(options));
+
+        switch (validation.status)
+        {
+        case ScenarioValidationStatus::Passed:
+            ++suite.passedCount;
+            break;
+        case ScenarioValidationStatus::PartialWaiting:
+            ++suite.partialWaitingCount;
+            break;
+        case ScenarioValidationStatus::InvalidDefinition:
+            ++suite.invalidDefinitionCount;
+            break;
+        case ScenarioValidationStatus::GraphMismatch:
+            ++suite.graphMismatchCount;
+            break;
+        case ScenarioValidationStatus::InstructionBudgetExceeded:
+            ++suite.instructionBudgetExceededCount;
+            break;
+        case ScenarioValidationStatus::RuntimeFailed:
+            ++suite.runtimeFailedCount;
+            break;
+        case ScenarioValidationStatus::IncompleteCoverage:
+            ++suite.incompleteCoverageCount;
+            break;
+        }
+
+        suite.scenarios.push_back({
+            definition.scenarioId, definition.version, std::move(validation)});
+    }
+    return suite;
+}
+
 ScenarioCoverageFileResult GameApplication::exportScenarioCoverageReport(
     const std::filesystem::path& path) const
 {
