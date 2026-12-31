@@ -118,7 +118,7 @@ void testExecutionContextUsesRuntimeStateScopes()
     state.scenarios.globalVariables.set("global", 1.0);
     state.scenarios.instances.push_back(std::move(instance));
 
-    const auto context = ScenarioRuntime{}.executionContext(state, "active");
+    auto context = ScenarioRuntime{}.executionContext(state, "active");
     require(context.has_value());
     require(std::get<double>(*context->find("GLOBAL")) == 1.0);
     require(std::get<double>(*context->find("shared")) == 2.0);
