@@ -76,7 +76,7 @@ SaveOperationResult SaveManager::serialize(
         {
             errors.push_back({
                 SaveErrorCode::IntegrityValidationFailed,
-                issue.path,
+                {},
                 issue.path,
                 integrityMessage(issue.type)
             });
@@ -135,7 +135,8 @@ SaveOperationResult SaveManager::deserialize(
 {
     if (!document.is_object()
         || !document.contains("formatVersion")
-        || !document.at("formatVersion").is_number_unsigned()
+        || !(document.at("formatVersion").is_number_integer()
+             || document.at("formatVersion").is_number_unsigned())
         || !document.contains("sections")
         || !document.at("sections").is_object())
     {
@@ -159,7 +160,8 @@ SaveOperationResult SaveManager::deserialize(
             || !it.value().contains("required")
             || !it.value().at("required").is_boolean()
             || !it.value().contains("schemaVersion")
-            || !it.value().at("schemaVersion").is_number_unsigned()
+            || !(it.value().at("schemaVersion").is_number_integer()
+                  || it.value().at("schemaVersion").is_number_unsigned())
             || !it.value().contains("data"))
         {
             return failure(
@@ -202,9 +204,9 @@ SaveOperationResult SaveManager::deserialize(
         }
     }
 
+    // Missing optional sections remain at their default-constructed values.
+    // The live state is not touched until every section and invariant passes.
     GameState candidate;
-    using std::swap;
-    swap(candidate, state);
 
     for (const auto& serializer : m_serializers)
     {
