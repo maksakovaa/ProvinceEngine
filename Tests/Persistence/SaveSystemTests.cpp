@@ -100,7 +100,7 @@ void testSaveAndLoadRoundTrip()
     require(loaded.world.currentLocationId == "beach",
             "world data restored");
     require(loaded.time.dayNumber == 1 && loaded.time.minuteOfDay == 0,
-            "unregistered time section remains default-initialized");
+            "default time values round-trip");
 }
 
 void testFullGameStateRoundTrip()
