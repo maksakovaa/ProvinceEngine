@@ -33,18 +33,38 @@ instructions, C++ expressions, or coroutine bodies.
 
 ## Executable fragment factories
 
-After loading definitions, the application registers the implementation for
-each fragment in C++:
+Configure the content source before starting the application. The registrar
+receives a temporary registry containing the JSON definitions and binds the
+corresponding C++ factories:
 
 ```cpp
-registry.registerFragmentFactory(
-    "intro", 1, "start", &createIntroStartTask);
+application.configureScenarioContent(
+    "data/scenarios.json",
+    [](ScenarioRegistry& registry)
+    {
+        registry.registerFragmentFactory(
+            "intro", 1, "start", &createIntroStartTask);
+        registry.registerFragmentFactory(
+            "intro", 1, "meet_character", &createMeetCharacterTask);
+        registry.registerFragmentFactory(
+            "intro", 1, "finish", &createIntroFinishTask);
+    });
+
+application.initialize();
 ```
 
+During `initialize()`, the application reads the JSON file, registers metadata
+in a staging registry, invokes the C++ factory registrar, and checks that every
+declared fragment has a factory. Only then is the staging registry committed to
+the live application registry. Scenario execution remains unavailable if any
+step fails. Content loading happens before SDL initialization and does not start
+any scenario automatically.
+
 JSON declares which fragment IDs exist; it cannot provide or replace a factory.
-This keeps executable behavior type-checked and under engine control. A scenario
-may be loaded before all factories are registered, but the runner cannot execute
-a fragment until its factory is available.
+This keeps executable behavior type-checked and under engine control. For
+headless tests or setup, `initializeScenarioContent()` can run without creating
+an SDL window. If no JSON source is configured, the existing manual registry
+setup remains available for compatibility.
 
 ## Failure behavior
 
