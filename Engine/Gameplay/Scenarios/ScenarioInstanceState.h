@@ -5,6 +5,7 @@
 #include "VariableStore.h"
 
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -17,6 +18,7 @@ struct ScenarioInstanceState
     VariableStore variables;
     ScriptExecutionStack execution;
     ScenarioWaitState waitState;
+    std::optional<ScenarioResumeInput> pendingResumeInput;
 };
 
 // Persistent script globals and active scenario instances.
