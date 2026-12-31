@@ -46,8 +46,8 @@ struct ScenarioValidationResult
 };
 
 // Runs every declared entry fragment in an isolated copy of the supplied
-// GameState. Execution stops at the first external wait in each entry; callers
-// can inspect the partial trace and resume that path in a later test.
+// GameState. Execution stops at the first external wait in each entry; the
+// partial trace makes the reached wait and continuation visible to the caller.
 class ScenarioValidationRunner final
 {
 public:
