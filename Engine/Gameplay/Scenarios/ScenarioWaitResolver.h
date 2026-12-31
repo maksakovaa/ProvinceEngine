@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ScenarioWaitState.h"
 #include "../../Core/GameState/GameState.h"
 
 #include <string>
@@ -10,13 +11,6 @@ struct ScenarioChoiceSelection
     std::string instanceId;
     std::string choiceSetId;
     std::string optionId;
-};
-
-enum class ScenarioResumeReason
-{
-    PlayerChoice,
-    GameTime,
-    Event
 };
 
 // A request for the runtime to resume an instance. Resolving readiness does
