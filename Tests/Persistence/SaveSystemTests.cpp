@@ -159,6 +159,7 @@ void testScenarioStateRoundTripThroughFileStorage()
     instance.scenarioId = "main";
     instance.scenarioVersion = 2;
     instance.variables.set("stage", 4.0);
+    instance.waitState = GameTimeWait{3500, "resume_after_time"};
 
     VariableStore arguments;
     arguments.set("npc$", std::string("anna"));
@@ -194,6 +195,12 @@ void testScenarioStateRoundTripThroughFileStorage()
             "restore nested execution stack");
     require(restoredInstance.execution.current()->scenarioId() == "dialogue",
             "restore current nested scenario");
+    require(std::holds_alternative<GameTimeWait>(restoredInstance.waitState),
+            "restore game-time wait state");
+    require(std::get<GameTimeWait>(restoredInstance.waitState).targetGameMinute == 3500,
+            "restore game-time target");
+    require(std::get<GameTimeWait>(restoredInstance.waitState).resumePointId == "resume_after_time",
+            "restore game-time continuation");
     require(restoredInstance.execution.frames().front().returnPointId().empty(),
             "restore root frame continuation");
     require(std::get<double>(*restoredInstance.execution.frames().front().locals().find("temporary")) == 99.0,
