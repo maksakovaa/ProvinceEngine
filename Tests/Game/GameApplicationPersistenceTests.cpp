@@ -18,6 +18,11 @@ ScenarioTask completeScenarioFragment(ScriptExecutionContext)
     co_yield CompleteInstruction{};
 }
 
+ScenarioTask waitForDoorFragment(ScriptExecutionContext)
+{
+    co_yield WaitForEventInstruction{"door_opened", "after-door"};
+}
+
 void require(bool condition, const char* message)
 {
     if (!condition)
@@ -479,6 +484,81 @@ void testGameApplicationScenarioIntegration()
             "application completes registered scenario");
 }
 
+void testGameApplicationQueuesStartedScenariosAndRetainsBudgetWork()
+{
+    TemporaryDirectory directory;
+    GameApplication application(directory.path());
+
+    auto& registry = application.scenarioRegistry();
+    require(registry.registerScenario({"budget-scenario", 1, {"start"}})
+                == ScenarioRegistrationStatus::Registered,
+            "register budget scenario");
+    require(registry.registerFragmentFactory(
+                "budget-scenario", 1, "start", &completeScenarioFragment)
+                == ScenarioFragmentRegistrationStatus::Registered,
+            "register budget scenario fragment");
+
+    require(application.startScenario("budget-one", "budget-scenario", 1, "start")
+                .succeeded(),
+            "start first budget scenario");
+    require(application.startScenario("budget-two", "budget-scenario", 1, "start")
+                .succeeded(),
+            "start second budget scenario");
+
+    const auto firstFrame = application.processScenarios({}, 4, 1);
+    require(firstFrame.runs.size() == 1,
+            "instruction budget runs only one scenario in first frame");
+    require(firstFrame.deferredRunnableInstanceIds.size() == 1,
+            "remaining runnable scenario is retained");
+
+    const auto secondFrame = application.processScenarios({}, 4, 1);
+    require(secondFrame.runs.size() == 1,
+            "deferred scenario runs on next frame");
+    require(secondFrame.runs.front().status == ScenarioRunStatus::Completed,
+            "deferred scenario completes on next frame");
+}
+
+void testGameApplicationQueuesEventsForWaitingScenarios()
+{
+    TemporaryDirectory directory;
+    GameApplication application(directory.path());
+
+    auto& registry = application.scenarioRegistry();
+    require(registry.registerScenario(
+                {"event-scenario", 1, {"wait-for-door", "after-door"}})
+                == ScenarioRegistrationStatus::Registered,
+            "register event scenario");
+    require(registry.registerFragmentFactory(
+                "event-scenario", 1, "wait-for-door", &waitForDoorFragment)
+                == ScenarioFragmentRegistrationStatus::Registered,
+            "register event wait fragment");
+    require(registry.registerFragmentFactory(
+                "event-scenario", 1, "after-door", &completeScenarioFragment)
+                == ScenarioFragmentRegistrationStatus::Registered,
+            "register event continuation fragment");
+
+    require(application.startScenario(
+                "event-instance", "event-scenario", 1, "wait-for-door")
+                .succeeded(),
+            "start event scenario");
+
+    const auto waiting = application.processScenarios();
+    require(waiting.runs.size() == 1
+                && waiting.runs.front().status == ScenarioRunStatus::Waiting,
+            "scenario enters event wait");
+
+    require(application.queueScenarioEvent("door_opened"),
+            "queue event for scenario");
+    const auto resumed = application.processScenarios();
+    require(resumed.scheduling.processed.size() == 1
+                && resumed.scheduling.processed.front().status
+                    == ScenarioResumeStatus::Resumed,
+            "queued event resumes waiting scenario");
+    require(resumed.runs.size() == 1
+                && resumed.runs.front().status == ScenarioRunStatus::Completed,
+            "resumed scenario continues during same execution cycle");
+}
+
 int main()
 {
     testGameApplicationFullSaveLoadCycle();
@@ -486,6 +566,8 @@ int main()
     testRepeatedSaveLoadAndSlotOverwriteCycles();
     testCorruptSectionsDoNotPartiallyMutateApplicationState();
     testGameApplicationScenarioIntegration();
+    testGameApplicationQueuesStartedScenariosAndRetainsBudgetWork();
+    testGameApplicationQueuesEventsForWaitingScenarios();
     std::cout << "All GameApplication persistence tests passed.\n";
     return 0;
 }
