@@ -19,6 +19,7 @@
 #include "../Engine/Gameplay/Scenarios/ScenarioExecutionTrace.h"
 #include "../Engine/Gameplay/Scenarios/ScenarioRegistry.h"
 #include "../Engine/Gameplay/Scenarios/ScenarioGraphAnalyzer.h"
+#include "../Engine/Gameplay/Scenarios/ScenarioCoverageAnalyzer.h"
 #include "../Engine/Gameplay/Time/GameTimeCoordinator.h"
 #include "../Engine/Gameplay/Time/TimeSystem.h"
 #include "../Engine/Gameplay/World/WorldService.h"
@@ -107,6 +108,12 @@ public:
     {
         m_scenarioExecutionTrace.clear();
     }
+    const std::vector<ScenarioCoverageReport>& scenarioCoverageReports() const
+    {
+        m_scenarioCoverageReports = ScenarioCoverageAnalyzer{}.analyzeAll(
+            m_scenarioRegistry, m_scenarioExecutionTrace);
+        return m_scenarioCoverageReports;
+    }
 
     ScenarioStartResult startScenario(
         std::string instanceId,
@@ -184,6 +191,7 @@ private:
     ScenarioRegistry m_scenarioRegistry;
     std::vector<ScenarioGraphAnalysis> m_scenarioGraphDiagnostics;
     ScenarioExecutionTrace m_scenarioExecutionTrace;
+    mutable std::vector<ScenarioCoverageReport> m_scenarioCoverageReports;
     std::filesystem::path m_scenarioDefinitionFile;
     ScenarioFactoryRegistrar m_registerScenarioFactories;
     bool m_scenarioContentConfigured = false;
