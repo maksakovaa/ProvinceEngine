@@ -8,7 +8,7 @@ namespace
 {
 using Edge = std::pair<std::string, std::string>;
 
-bool isOrdinaryTransition(ScenarioTraceEventKind kind)
+bool isDeclaredGraphTransition(ScenarioTraceEventKind kind)
 {
     return kind == ScenarioTraceEventKind::Continue
         || kind == ScenarioTraceEventKind::WaitForChoice
@@ -42,7 +42,7 @@ ScenarioTraceComparison ScenarioTraceAnalyzer::compare(
             && event.targetVersion == definition.version;
         if (originatesHere || returnsHere)
         {
-            if (isOrdinaryTransition(event.kind)
+            if (isDeclaredGraphTransition(event.kind)
                 && event.targetScenarioId == definition.scenarioId
                 && event.targetVersion == definition.version)
             {
