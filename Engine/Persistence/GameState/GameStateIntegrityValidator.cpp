@@ -53,6 +53,30 @@ std::vector<GameStateIntegrityIssue> GameStateIntegrityValidator::validate(
         characterValidator.validate(state.characters, state.characterRelationships),
         issues);
 
+    const auto variablesAreValid = [](const VariableStore& variables)
+    {
+        for (const auto& [name, value] : variables.values())
+        {
+            if (name.empty())
+                return false;
+
+            if (const auto* number = std::get_if<double>(&value);
+                number && !std::isfinite(*number))
+                return false;
+        }
+        return true;
+    };
+
+    if (!variablesAreValid(state.scenarios.globalVariables))
+    {
+        issues.push_back({
+            GameStateIntegrityIssueType::ScenarioStateInvalid,
+            "scenarios.globalVariables",
+            {},
+            {}
+        });
+    }
+
     std::unordered_set<std::string> instanceIds;
     for (const auto& instance : state.scenarios.instances)
     {
@@ -60,26 +84,14 @@ std::vector<GameStateIntegrityIssue> GameStateIntegrityValidator::validate(
             && !instance.scenarioId.empty()
             && instance.scenarioVersion > 0
             && !instance.execution.empty()
-            && instanceIds.insert(instance.instanceId).second;
-
-        for (const auto& [name, value] : instance.variables.values())
-        {
-            if (name.empty())
-            {
-                valid = false;
-                break;
-            }
-            if (const auto* number = std::get_if<double>(&value);
-                number && !std::isfinite(*number))
-            {
-                valid = false;
-                break;
-            }
-        }
+            && instanceIds.insert(instance.instanceId).second
+            && variablesAreValid(instance.variables);
 
         for (const auto& frame : instance.execution.frames())
         {
-            if (!frame.isValid())
+            if (!frame.isValid()
+                || !variablesAreValid(frame.arguments())
+                || !variablesAreValid(frame.locals()))
             {
                 valid = false;
                 break;
@@ -104,20 +116,6 @@ std::vector<GameStateIntegrityIssue> GameStateIntegrityValidator::validate(
                 "scenarios.instances",
                 instance.instanceId,
                 {}
-            });
-        }
-    }
-
-    for (const auto& [name, value] : state.scenarios.globalVariables.values())
-    {
-        const auto* number = std::get_if<double>(&value);
-        if (name.empty() || (number && !std::isfinite(*number)))
-        {
-            issues.push_back({
-                GameStateIntegrityIssueType::ScenarioStateInvalid,
-                "scenarios.globalVariables",
-                {},
-                name
             });
         }
     }
