@@ -144,8 +144,9 @@ ScenarioTask ScenarioRegistry::createTask(
 
 bool ScenarioRegistry::hasCompleteFactoryCoverage() const
 {
-    for (const auto& [key, definition] : m_definitions)
+    for (const auto& entry : m_definitions)
     {
+        const auto& definition = entry.second;
         for (const auto& fragmentId : definition.fragmentIds)
         {
             if (m_factories.find(FactoryKey{
