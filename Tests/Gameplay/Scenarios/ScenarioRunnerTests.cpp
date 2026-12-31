@@ -151,7 +151,7 @@ void testCallAndReturnUsePersistentExecutionStack()
     const auto run = runner.run(state, "one", 5);
     require(run.status == ScenarioRunStatus::Completed);
     require(run.instructionsProcessed == 3);
-    require(run.trace.size() == 4
+    require(run.trace.size() == 3
                 && run.trace[0].kind == ScenarioTraceEventKind::Call
                 && run.trace[1].kind == ScenarioTraceEventKind::Return
                 && run.trace[2].kind == ScenarioTraceEventKind::Complete,
