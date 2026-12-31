@@ -1,7 +1,14 @@
 #include "GameApplication.h"
 
+#include "../Engine/Persistence/WorldSaveSerializer.h"
+#include "../Engine/Persistence/TimeSaveSerializer.h"
+#include "../Engine/Persistence/CharactersSaveSerializer.h"
+#include "../Engine/Persistence/CharacterRelationshipsSaveSerializer.h"
+
 #include <SDL3/SDL.h>
+
 #include <iostream>
+#include <memory>
 
 GameApplication::GameApplication()
     : m_worldService(m_gameState.world)
@@ -22,11 +29,54 @@ GameApplication::GameApplication()
         m_characterNeedsSystem,
         m_characterRelationshipsSystem,
         m_characterRestSystem)
+    , m_saveSystem(m_saveManager, m_saveCodec, m_saveStorage)
 {
+}
+
+bool GameApplication::configurePersistence()
+{
+    if (m_persistenceReady)
+        return true;
+
+    const auto registerResult = [this](
+        std::unique_ptr<ISaveSectionSerializer> serializer)
+    {
+        const auto result = m_saveManager.registerSerializer(std::move(serializer));
+        if (!result.succeeded())
+        {
+            for (const auto& error : result.errors())
+                std::cerr << "Save serializer registration failed: "
+                          << error.message << '\n';
+            return false;
+        }
+        return true;
+    };
+
+    if (!registerResult(std::make_unique<WorldSaveSerializer>())
+        || !registerResult(std::make_unique<TimeSaveSerializer>())
+        || !registerResult(std::make_unique<CharactersSaveSerializer>())
+        || !registerResult(
+            std::make_unique<CharacterRelationshipsSaveSerializer>()))
+        return false;
+
+    const auto finalizeResult = m_saveManager.finalizeRegistration();
+    if (!finalizeResult.succeeded())
+    {
+        for (const auto& error : finalizeResult.errors())
+            std::cerr << "Save registry finalization failed: "
+                      << error.message << '\n';
+        return false;
+    }
+
+    m_persistenceReady = true;
+    return true;
 }
 
 bool GameApplication::initialize()
 {
+    if (!configurePersistence())
+        return false;
+
     if (!m_platform.initialize(
         "Province Engine",
         1280,
@@ -39,6 +89,38 @@ bool GameApplication::initialize()
     }
 
     return true;
+}
+
+SaveOperationResult GameApplication::saveGame(
+    const std::filesystem::path& path)
+{
+    if (!m_persistenceReady)
+    {
+        return SaveOperationResult({
+            SaveError{
+                SaveErrorCode::InvalidArgument, {}, {},
+                "Persistence has not been initialized"
+            }
+        });
+    }
+
+    return m_saveSystem.save(path, m_gameState);
+}
+
+SaveOperationResult GameApplication::loadGame(
+    const std::filesystem::path& path)
+{
+    if (!m_persistenceReady)
+    {
+        return SaveOperationResult({
+            SaveError{
+                SaveErrorCode::InvalidArgument, {}, {},
+                "Persistence has not been initialized"
+            }
+        });
+    }
+
+    return m_saveSystem.load(path, m_gameState);
 }
 
 void GameApplication::run()
