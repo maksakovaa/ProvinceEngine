@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ScenarioRunner.h"
+#include "ScenarioExecutionTrace.h"
 #include "ScenarioScheduler.h"
 #include "ScenarioWaitResolver.h"
 
@@ -24,6 +25,7 @@ struct ScenarioExecutionResult
     std::vector<ScenarioRunResult> runs;
     std::vector<std::string> deferredRunnableInstanceIds;
     std::size_t instructionsProcessed = 0;
+    ScenarioExecutionTrace trace;
 };
 
 // Joins wait resolution, bounded resume dispatch and bounded script execution.
