@@ -669,6 +669,79 @@ void testGameApplicationQueuesPlayerChoices()
             "scenario continues after player choice");
 }
 
+
+void testGameApplicationLoadsScenarioContentAtomically()
+{
+    TemporaryDirectory directory;
+    const auto definitions = directory.path() / "scenarios.json";
+    std::ofstream(definitions) << R"({
+        "schemaVersion": 1,
+        "scenarios": [
+            {"id": "loaded-scenario", "version": 1,
+             "fragments": ["start", "finish"]}
+        ]
+    })";
+
+    GameApplication application(directory.path());
+    require(application.configureScenarioContent(
+                definitions,
+                [](ScenarioRegistry& registry)
+                {
+                    require(registry.registerFragmentFactory(
+                                "loaded-scenario", 1, "start",
+                                &waitForDoorFragment)
+                                == ScenarioFragmentRegistrationStatus::Registered,
+                            "bind start factory to loaded definition");
+                    require(registry.registerFragmentFactory(
+                                "loaded-scenario", 1, "finish",
+                                &completeScenarioFragment)
+                                == ScenarioFragmentRegistrationStatus::Registered,
+                            "bind finish factory to loaded definition");
+                }),
+            "configure scenario content source");
+    require(application.initializeScenarioContent(),
+            "initialize scenario content without SDL");
+    require(application.scenarioRegistry().hasCompleteFactoryCoverage(),
+            "all JSON fragments have C++ factories");
+    require(application.startScenario(
+                "loaded-instance", "loaded-scenario", 1, "start").succeeded(),
+            "start scenario loaded from JSON");
+}
+
+void testGameApplicationRejectsIncompleteScenarioContent()
+{
+    TemporaryDirectory directory;
+    const auto definitions = directory.path() / "scenarios.json";
+    std::ofstream(definitions) << R"({
+        "schemaVersion": 1,
+        "scenarios": [
+            {"id": "incomplete", "version": 1,
+             "fragments": ["start", "missing"]}
+        ]
+    })";
+
+    GameApplication application(directory.path());
+    require(application.configureScenarioContent(
+                definitions,
+                [](ScenarioRegistry& registry)
+                {
+                    require(registry.registerFragmentFactory(
+                                "incomplete", 1, "start",
+                                &completeScenarioFragment)
+                                == ScenarioFragmentRegistrationStatus::Registered,
+                            "register partial scenario factory set");
+                }),
+            "configure incomplete scenario content");
+    require(!application.initializeScenarioContent(),
+            "incomplete factory binding prevents content initialization");
+    require(application.scenarioRegistry().empty(),
+            "failed content initialization does not mutate live registry");
+    require(application.startScenario(
+                "blocked", "incomplete", 1, "start").status
+                == ScenarioStartStatus::ScenarioContentNotReady,
+            "scenario execution is blocked until content is ready");
+}
+
 int main()
 {
     testGameApplicationFullSaveLoadCycle();
@@ -679,6 +752,8 @@ int main()
     testGameApplicationQueuesStartedScenariosAndRetainsBudgetWork();
     testGameApplicationQueuesEventsForWaitingScenarios();
     testGameApplicationQueuesPlayerChoices();
+    testGameApplicationLoadsScenarioContentAtomically();
+    testGameApplicationRejectsIncompleteScenarioContent();
     std::cout << "All GameApplication persistence tests passed.\n";
     return 0;
 }
