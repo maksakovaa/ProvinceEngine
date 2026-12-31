@@ -27,7 +27,7 @@ void testObservedAndMissingTransitionsAreCompared()
          "story", 1, "finish", "door_opened"}
     };
     const auto comparison = ScenarioTraceAnalyzer{}.compare(definition, trace);
-    require(comparison.ordinaryTransitionsObserved == 2,
+    require(comparison.transitionsObserved == 2,
             "continue and wait continuation are ordinary graph edges");
     require(comparison.waitsObserved == 1, "wait counted separately");
     require(comparison.diagnostics.empty(),
@@ -68,7 +68,7 @@ void testCallReturnAndCompletionAreNotOrdinaryEdges()
         {ScenarioTraceEventKind::Complete, "one", "story", 1, "after_call"}
     };
     const auto comparison = ScenarioTraceAnalyzer{}.compare(definition, trace);
-    require(comparison.ordinaryTransitionsObserved == 0,
+    require(comparison.transitionsObserved == 0,
             "calls and returns are excluded from ordinary edges");
     require(comparison.callsObserved == 1 && comparison.returnsObserved == 1,
             "only events originating in this scenario count for it");
@@ -85,7 +85,7 @@ void testTraceForOtherScenarioVersionIsIgnored()
          "story", 2, "finish"}
     };
     const auto comparison = ScenarioTraceAnalyzer{}.compare(definition, trace);
-    require(comparison.ordinaryTransitionsObserved == 0,
+    require(comparison.transitionsObserved == 0,
             "different scenario version is ignored");
     require(comparison.diagnostics.size() == 1
                 && comparison.diagnostics.front().code
