@@ -47,7 +47,7 @@ inline void swap(GameState& lhs, GameState& rhs) noexcept
     static_assert(noexcept(lhs.characters.byId.swap(rhs.characters.byId)));
     static_assert(noexcept(lhs.characterRelationships.byCharacterId.swap(
         rhs.characterRelationships.byCharacterId)));
-    static_assert(noexcept(lhs.scenarios.globalVariables = std::move(rhs.scenarios.globalVariables)));
+    static_assert(std::is_nothrow_swappable_v<ScenarioRuntimeState>);
 
     lhs.world.currentLocationId.swap(rhs.world.currentLocationId);
     std::swap(lhs.time.dayNumber, rhs.time.dayNumber);
