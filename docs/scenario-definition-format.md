@@ -72,3 +72,16 @@ setup remains available for compatibility.
 registration. Invalid JSON, unsupported schema versions, invalid definitions,
 duplicate IDs, and conflicts with existing registry definitions are reported
 separately. A failed batch does not partially modify the registry.
+
+
+## Runtime reference validation
+
+JSON metadata declares the allowed fragment IDs, while C++ fragment factories
+produce typed instructions. Before an instruction changes persistent execution
+state, the runner verifies every referenced continuation against the exact
+scenario ID and version and confirms that the destination fragment has a
+registered factory. This applies to `Continue`, all wait resume points, and
+both the target and return point of `Call`. Invalid links produce
+`ScenarioRunStatus::InvalidInstructionReference` and leave the current frame
+unchanged. This check is performed when the instruction is produced; the engine
+does not execute factories speculatively during content loading.
