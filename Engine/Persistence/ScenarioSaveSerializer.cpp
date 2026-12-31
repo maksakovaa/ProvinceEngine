@@ -300,12 +300,72 @@ bool decodeWaitState(
     return fail(error, path, "Unknown scenario wait kind");
 }
 
+bool encodeResumeInput(const std::optional<ScenarioResumeInput>& input, Json& output)
+{
+    if (!input)
+    {
+        output = nullptr;
+        return true;
+    }
+
+    const char* reason = nullptr;
+    switch (input->reason)
+    {
+    case ScenarioResumeReason::PlayerChoice: reason = "player_choice"; break;
+    case ScenarioResumeReason::GameTime: reason = "game_time"; break;
+    case ScenarioResumeReason::Event: reason = "event"; break;
+    }
+    if (!reason)
+        return false;
+
+    if ((input->reason == ScenarioResumeReason::GameTime && !input->payload.empty())
+        || (input->reason != ScenarioResumeReason::GameTime && input->payload.empty()))
+        return false;
+
+    output = {{"reason", reason}, {"payload", input->payload}};
+    return true;
+}
+
+bool decodeResumeInput(
+    const Json& input,
+    std::optional<ScenarioResumeInput>& output,
+    const std::string& path,
+    SaveError& error)
+{
+    if (input.is_null())
+    {
+        output.reset();
+        return true;
+    }
+    if (!input.is_object() || !input.contains("reason")
+        || !input.at("reason").is_string() || !input.contains("payload")
+        || !input.at("payload").is_string())
+        return fail(error, path, "Invalid pending scenario resume input");
+
+    const auto reasonText = input.at("reason").get<std::string>();
+    ScenarioResumeReason reason;
+    if (reasonText == "player_choice") reason = ScenarioResumeReason::PlayerChoice;
+    else if (reasonText == "game_time") reason = ScenarioResumeReason::GameTime;
+    else if (reasonText == "event") reason = ScenarioResumeReason::Event;
+    else return fail(error, path + ".reason", "Unknown scenario resume reason");
+
+    auto payload = input.at("payload").get<std::string>();
+    if ((reason == ScenarioResumeReason::GameTime && !payload.empty())
+        || (reason != ScenarioResumeReason::GameTime && payload.empty()))
+        return fail(error, path, "Scenario resume payload is inconsistent with its reason");
+
+    output = ScenarioResumeInput{reason, std::move(payload)};
+    return true;
+}
+
 bool encodeInstance(const ScenarioInstanceState& instance, Json& output)
 {
     Json variables;
     Json waitState;
+    Json resumeInput;
     if (!encodeVariables(instance.variables, variables)
-        || !encodeWaitState(instance.waitState, waitState))
+        || !encodeWaitState(instance.waitState, waitState)
+        || !encodeResumeInput(instance.pendingResumeInput, resumeInput))
         return false;
 
     Json frames = Json::array();
@@ -323,7 +383,8 @@ bool encodeInstance(const ScenarioInstanceState& instance, Json& output)
         {"scenarioVersion", instance.scenarioVersion},
         {"variables", std::move(variables)},
         {"frames", std::move(frames)},
-        {"waitState", std::move(waitState)}
+        {"waitState", std::move(waitState)},
+        {"pendingResumeInput", std::move(resumeInput)}
     };
     return true;
 }
@@ -386,6 +447,17 @@ bool decodeInstance(
         && !decodeWaitState(input.at("waitState"), instance.waitState,
                             path + ".waitState", error))
         return false;
+
+    if (input.contains("pendingResumeInput")
+        && !decodeResumeInput(input.at("pendingResumeInput"),
+                              instance.pendingResumeInput,
+                              path + ".pendingResumeInput", error))
+        return false;
+
+    if (instance.pendingResumeInput
+        && !std::holds_alternative<NoScenarioWait>(instance.waitState))
+        return fail(error, path + ".pendingResumeInput",
+                    "A resumed scenario cannot also be waiting");
 
     output = std::move(instance);
     return true;
