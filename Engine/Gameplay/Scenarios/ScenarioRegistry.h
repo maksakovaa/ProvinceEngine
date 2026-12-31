@@ -30,12 +30,12 @@ public:
 
     const ScenarioDefinition* find(
         std::string_view scenarioId,
-        std::uint32_t version) const noexcept;
+        std::uint32_t version) const;
 
     bool containsFragment(
         std::string_view scenarioId,
         std::uint32_t version,
-        std::string_view fragmentId) const noexcept;
+        std::string_view fragmentId) const;
 
     std::size_t size() const noexcept { return m_definitions.size(); }
     bool empty() const noexcept { return m_definitions.empty(); }
