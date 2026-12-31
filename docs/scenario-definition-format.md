@@ -162,3 +162,16 @@ The comparison is based only on the supplied trace window. An unobserved
 declared edge is not proof that the edge is unreachable; a finite playthrough
 may simply not have selected the relevant branch. Likewise, the trace does not
 prove that every possible runtime path has been exercised.
+
+
+### External-signal requirements on transitions
+
+A transition may optionally declare `"requiresSignal": true`:
+
+```json
+{"from": "decision", "to": "accepted", "requiresSignal": true}
+```
+
+This means the transition is gated by an external wait input (for example, a player choice or event) and automated test plans must provide at least one matching signal binding. The field defaults to `false`, so existing scenario JSON remains compatible. The loader accepts only a boolean value.
+
+The declaration is metadata for test-plan analysis; runtime instructions and `ScenarioRunner` remain authoritative. The analyzer cannot infer the actual event ID, choice-set ID, or option ID, so those must be provided explicitly in `ScenarioTransitionSignal` bindings.
