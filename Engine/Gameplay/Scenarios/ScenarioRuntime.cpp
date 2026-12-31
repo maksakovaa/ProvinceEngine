@@ -68,7 +68,8 @@ ScenarioResumeResult ScenarioRuntime::resume(
         std::move(payload)
     };
 
-    frame->m_fragmentId = request.resumePointId;
+    std::string nextFragmentId = request.resumePointId;
+    frame->m_fragmentId.swap(nextFragmentId);
     target->waitState.emplace<NoScenarioWait>();
     return result;
 }
