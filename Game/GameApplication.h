@@ -67,6 +67,7 @@ public:
     bool initializePersistence();
 
     bool initialize();
+    bool initializeScenarioContent();
 
     // Configure before initialize(); JSON metadata and C++ factories are staged
     // and committed together only when every declared fragment is bound.
@@ -140,7 +141,6 @@ public:
 
 private:
     bool configurePersistence();
-    bool initializeScenarioContent();
     void processEvents();
     void update(double deltaTime);
     void render();
