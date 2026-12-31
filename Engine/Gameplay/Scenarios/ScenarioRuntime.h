@@ -42,9 +42,6 @@ public:
         GameState& state,
         const ScenarioResumeRequest& request) const;
 
-    // The returned context references GameState storage. Discard it before
-    // loading/swapping GameState or structurally modifying scenario instances
-    // or the current execution stack.
     // Reads or consumes the input produced by the most recent successful resume.
     // Duplicate or unknown instance IDs are treated as not found.
     std::optional<ScenarioResumeInput> pendingResumeInput(
@@ -55,6 +52,9 @@ public:
         GameState& state,
         std::string_view instanceId) const;
 
+    // The returned context references GameState storage. Discard it before
+    // loading/swapping GameState or structurally modifying scenario instances
+    // or the current execution stack.
     std::optional<ScriptExecutionContext> executionContext(
         GameState& state,
         std::string_view instanceId) const;
