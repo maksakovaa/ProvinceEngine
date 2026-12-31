@@ -62,6 +62,7 @@ ScenarioExecutionResult ScenarioExecutionCoordinator::process(
         auto run = m_runner.run(state, id, remainingInstructions);
         result.instructionsProcessed += run.instructionsProcessed;
         remainingInstructions -= run.instructionsProcessed;
+        result.trace.insert(result.trace.end(), run.trace.begin(), run.trace.end());
 
         if (run.status == ScenarioRunStatus::InstructionBudgetExhausted)
             result.deferredRunnableInstanceIds.push_back(id);
