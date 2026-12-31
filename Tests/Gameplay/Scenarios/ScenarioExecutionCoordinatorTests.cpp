@@ -55,6 +55,9 @@ void testSignalWakesAndRunsScenarioInOneCycle()
     const auto first = coordinator.process(state, initial, 4, 4);
     require(first.runs.size() == 1);
     require(first.runs.front().status == ScenarioRunStatus::Waiting);
+    require(first.trace.size() == 1
+                && first.trace.front().kind == ScenarioTraceEventKind::WaitForEvent,
+            "coordinator aggregates first wait trace");
 
     ScenarioExecutionInput input;
     input.signals.events.push_back("door_opened");
@@ -63,6 +66,9 @@ void testSignalWakesAndRunsScenarioInOneCycle()
     require(resumed.scheduling.processed.front().status == ScenarioResumeStatus::Resumed);
     require(resumed.runs.size() == 1);
     require(resumed.runs.front().status == ScenarioRunStatus::Completed);
+    require(resumed.trace.size() == 1
+                && resumed.trace.front().kind == ScenarioTraceEventKind::Complete,
+            "coordinator aggregates resumed completion trace");
     require(state.scenarios.instances.empty());
 }
 
