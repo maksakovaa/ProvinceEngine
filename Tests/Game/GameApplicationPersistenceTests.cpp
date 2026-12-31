@@ -24,6 +24,11 @@ ScenarioTask waitForDoorFragment(ScriptExecutionContext)
     co_yield WaitForEventInstruction{"door_opened", "after-door"};
 }
 
+ScenarioTask waitForSuiteDoorFragment(ScriptExecutionContext)
+{
+    co_yield WaitForEventInstruction{"door_opened", "finish"};
+}
+
 ScenarioTask waitForChoiceFragment(ScriptExecutionContext)
 {
     co_yield WaitForChoiceInstruction{"main-choice", "after-choice"};
@@ -889,7 +894,7 @@ void testGameApplicationRunsScenarioValidationSuite()
                 == ScenarioRegistrationStatus::Registered,
             "register suite scenario graph");
     require(registry.registerFragmentFactory(
-                "suite-scenario", 1, "wait", &waitForDoorFragment)
+                "suite-scenario", 1, "wait", &waitForSuiteDoorFragment)
                 == ScenarioFragmentRegistrationStatus::Registered,
             "register suite wait factory");
     require(registry.registerFragmentFactory(
