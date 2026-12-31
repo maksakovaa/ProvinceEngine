@@ -7,6 +7,8 @@
 #include "../Engine/Persistence/ScenarioSaveSerializer.h"
 #include "../Engine/Gameplay/Scenarios/ScenarioDefinitionJsonLoader.h"
 #include "../Engine/Gameplay/Scenarios/ScenarioCoverageReportFileStorage.h"
+#include "../Engine/Gameplay/Scenarios/ScenarioGraphPathGenerator.h"
+#include "../Engine/Gameplay/Scenarios/ScenarioTestReadinessAnalyzer.h"
 
 #include <SDL3/SDL.h>
 
@@ -430,6 +432,67 @@ ScenarioExecutionResult GameApplication::processScenarios(
         m_scenarioExecutionTrace.end(), result.trace.begin(), result.trace.end());
 
     return result;
+}
+
+bool GameApplication::configureScenarioTestSignals(
+    std::string_view scenarioId,
+    std::uint32_t scenarioVersion,
+    std::vector<ScenarioTransitionSignal> signals)
+{
+    const auto* definition = m_scenarioRegistry.find(scenarioId, scenarioVersion);
+    if (!definition || !definition->graph)
+        return false;
+
+    for (const auto& binding : signals)
+    {
+        if (binding.fromFragmentId.empty() || binding.toFragmentId.empty()
+            || (binding.signal.choices.empty() && binding.signal.events.empty()))
+            return false;
+
+        const auto edge = std::find_if(
+            definition->graph->transitions.begin(),
+            definition->graph->transitions.end(),
+            [&](const ScenarioTransition& transition)
+            {
+                return transition.fromFragmentId == binding.fromFragmentId
+                    && transition.toFragmentId == binding.toFragmentId
+                    && transition.requiresSignal;
+            });
+        if (edge == definition->graph->transitions.end())
+            return false;
+    }
+
+    m_scenarioTestSignals.insert_or_assign(
+        {std::string(scenarioId), scenarioVersion}, std::move(signals));
+    return true;
+}
+
+std::vector<ScenarioTestReadinessReport>
+GameApplication::scenarioTestReadinessReports(std::size_t maxPathsPerScenario) const
+{
+    std::vector<ScenarioTestReadinessReport> reports;
+    if (maxPathsPerScenario == 0)
+        return reports;
+
+    const ScenarioGraphPathGenerator generator;
+    const ScenarioTestReadinessAnalyzer analyzer;
+    reports.reserve(m_scenarioRegistry.size());
+
+    for (const auto& [key, definition] : m_scenarioRegistry.definitions())
+    {
+        if (!definition.graph)
+            continue;
+
+        const auto configured = m_scenarioTestSignals.find(key);
+        const std::vector<ScenarioTransitionSignal> emptySignals;
+        const auto& signals = configured == m_scenarioTestSignals.end()
+            ? emptySignals : configured->second;
+        const auto generation = generator.generate(
+            definition, signals, maxPathsPerScenario);
+        reports.push_back(analyzer.analyze(
+            definition, m_scenarioRegistry, signals, generation));
+    }
+    return reports;
 }
 
 ScenarioCoverageFileResult GameApplication::exportScenarioCoverageReport(
