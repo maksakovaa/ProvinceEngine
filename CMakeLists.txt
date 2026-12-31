@@ -30,6 +30,7 @@ include(CTest)
 
 add_executable(ProvinceEngine
     Engine/Core/GameLoop/GameLoop.cpp
+    Engine/Gameplay/Scenarios/ScenarioRuntime.cpp
     Engine/Gameplay/Characters/CharacterRepository.cpp
     Engine/Gameplay/Characters/CharacterRelationshipsRepository.cpp
     Engine/Gameplay/Characters/CharacterCoordinator.cpp
@@ -94,6 +95,21 @@ if(BUILD_TESTING)
     add_test(
         NAME ProvinceEngineScenarioSaveSerializerTests
         COMMAND ProvinceEngineScenarioSaveSerializerTests
+    )
+
+    add_executable(ProvinceEngineScenarioRuntimeTests
+        Tests/Gameplay/Scenarios/ScenarioRuntimeTests.cpp
+        Engine/Gameplay/Scenarios/ScenarioRuntime.cpp
+    )
+
+    target_include_directories(ProvinceEngineScenarioRuntimeTests
+        PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}
+    )
+
+    add_test(
+        NAME ProvinceEngineScenarioRuntimeTests
+        COMMAND ProvinceEngineScenarioRuntimeTests
     )
 
     add_executable(ProvinceEngineScenarioWaitResolverTests
