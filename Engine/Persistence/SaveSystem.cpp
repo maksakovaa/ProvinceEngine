@@ -74,15 +74,22 @@ SaveOperationResult decodeMetadata(
                              "Save metadata is missing required fields or has invalid types.");
     }
 
-    const int metadataVersion = version->get<int>();
-    if (metadataVersion != SaveMetadata::CurrentVersion)
-        return metadataError(SaveErrorCode::UnsupportedFormatVersion, path,
+    std::int64_t metadataVersionValue = 0;
+    if (!readInt64(*version, metadataVersionValue)
+        || metadataVersionValue != SaveMetadata::CurrentVersion)
+        return metadataError(SaveErrorCode::UnsupportedMetadataVersion, path,
                              "Unsupported save metadata version.");
+
+    const int metadataVersion = static_cast<int>(metadataVersionValue);
 
     SaveMetadata parsed;
     parsed.metadataVersion = metadataVersion;
     parsed.title = title->get<std::string>();
     parsed.gameVersion = gameVersion->get<std::string>();
+    if (parsed.title.empty())
+        return metadataError(SaveErrorCode::InvalidSaveStructure, path,
+                             "Save metadata title must not be empty.");
+
     if (!readInt64(*createdAt, parsed.createdAt)
         || !readInt64(*updatedAt, parsed.updatedAt)
         || parsed.createdAt < 0 || parsed.updatedAt < 0)
@@ -255,10 +262,14 @@ SaveOperationResult SaveSystem::writeMetadata(
     result = decodeMetadata(document, path, existing, found);
     if (!result.succeeded())
         return result;
+    (void)existing;
+    (void)found;
 
-    if (!document.is_object() || document.find("sections") == document.end())
+    if (!document.is_object()
+        || document.find("sections") == document.end()
+        || !document.at("sections").is_object())
         return metadataError(SaveErrorCode::InvalidSaveStructure, path,
-                             "Save document has no sections object.");
+                             "Save document has no valid sections object.");
 
     document["metadata"] = encodeMetadata(metadata);
 
