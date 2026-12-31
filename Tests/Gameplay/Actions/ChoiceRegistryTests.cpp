@@ -47,6 +47,13 @@ void testRejectsInvalidAndDuplicateChoiceSets()
                 "missing-text", {{"option", ""}}})
                 == ChoiceRegistrationStatus::InvalidChoiceSet,
             "reject option without text");
+    ChoiceCondition invalidCondition;
+    invalidCondition.kind = ChoiceConditionKind::Not;
+    require(registry.registerChoiceSet({
+                "invalid-condition",
+                {{"option", "Option", true, invalidCondition}}})
+                == ChoiceRegistrationStatus::InvalidChoiceSet,
+            "reject malformed condition tree");
     require(registry.registerChoiceSet({
                 "valid", {{"one", "One"}}})
                 == ChoiceRegistrationStatus::Registered,
