@@ -86,11 +86,11 @@ void testInstructionBudgetDefersRunnableInstance()
     require(first.instructionsProcessed == 1);
     require(first.runs.size() == 1);
     require(first.runs.front().status == ScenarioRunStatus::InstructionBudgetExhausted);
-    require(first.runnableInstanceIds.size() == 1);
-    require(first.runnableInstanceIds.front() == "one");
+    require(first.deferredRunnableInstanceIds.size() == 1);
+    require(first.deferredRunnableInstanceIds.front() == "one");
 
     ScenarioExecutionInput next;
-    next.runnableInstanceIds = first.runnableInstanceIds;
+    next.runnableInstanceIds = first.deferredRunnableInstanceIds;
     const auto second = coordinator.process(state, next, 0, 1);
     require(second.instructionsProcessed == 1);
     require(second.runs.size() == 1);
