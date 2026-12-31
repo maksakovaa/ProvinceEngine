@@ -49,9 +49,9 @@ SaveOperationResult SaveSlotManager::save(
     std::string_view slotId,
     const GameState& state)
 {
-    if (!isValidSlotId(slotId))
+    if (m_saveDirectory.empty() || !isValidSlotId(slotId))
         return slotError(SaveErrorCode::InvalidArgument, {},
-                         "Save slot ID must contain 1-64 ASCII letters, digits, '_' or '-'.");
+                         "A save directory and a valid slot ID are required.");
 
     return m_saveSystem.save(pathFor(slotId), state);
 }
@@ -60,16 +60,16 @@ SaveOperationResult SaveSlotManager::load(
     std::string_view slotId,
     GameState& state)
 {
-    if (!isValidSlotId(slotId))
+    if (m_saveDirectory.empty() || !isValidSlotId(slotId))
         return slotError(SaveErrorCode::InvalidArgument, {},
-                         "Save slot ID must contain 1-64 ASCII letters, digits, '_' or '-'.");
+                         "A save directory and a valid slot ID are required.");
 
     return m_saveSystem.load(pathFor(slotId), state);
 }
 
 bool SaveSlotManager::exists(std::string_view slotId) const
 {
-    if (!isValidSlotId(slotId))
+    if (m_saveDirectory.empty() || !isValidSlotId(slotId))
         return false;
 
     std::error_code error;
@@ -79,6 +79,10 @@ bool SaveSlotManager::exists(std::string_view slotId) const
 
 SaveSlotListResult SaveSlotManager::list() const
 {
+    if (m_saveDirectory.empty())
+        return SaveSlotListResult(slotError(
+            SaveErrorCode::InvalidArgument, {}, "A save directory is required."));
+
     std::error_code error;
     if (!std::filesystem::exists(m_saveDirectory, error))
     {
@@ -107,7 +111,11 @@ SaveSlotListResult SaveSlotManager::list() const
     {
         const auto& entry = *iterator;
         std::error_code entryError;
-        if (entry.is_regular_file(entryError) && !entryError
+        const auto status = entry.symlink_status(entryError);
+        if (entryError)
+            break;
+
+        if (std::filesystem::is_regular_file(status)
             && entry.path().extension() == ".sav")
         {
             const std::string id = entry.path().stem().string();
