@@ -12,6 +12,7 @@
 #include <iostream>
 #include <memory>
 #include <utility>
+#include <variant>
 
 GameApplication::GameApplication(std::filesystem::path saveDirectory)
     : m_worldService(m_gameState.world)
@@ -147,7 +148,50 @@ ScenarioStartResult GameApplication::startScenario(
         return {ScenarioStartStatus::InvalidRequest, std::move(instanceId)};
 
     m_gameState.scenarios.instances.push_back(std::move(instance));
+    m_pendingScenarioRunnableInstanceIds.push_back(instanceId);
     return {ScenarioStartStatus::Started, std::move(instanceId)};
+}
+
+bool GameApplication::queueScenarioEvent(std::string eventId)
+{
+    if (eventId.empty())
+        return false;
+
+    if (std::find(
+            m_pendingScenarioEvents.begin(),
+            m_pendingScenarioEvents.end(),
+            eventId) == m_pendingScenarioEvents.end())
+        m_pendingScenarioEvents.push_back(std::move(eventId));
+
+    return true;
+}
+
+bool GameApplication::submitScenarioChoice(
+    std::string instanceId,
+    std::string choiceSetId,
+    std::string optionId)
+{
+    if (instanceId.empty() || choiceSetId.empty() || optionId.empty())
+        return false;
+
+    const auto existing = std::find_if(
+        m_pendingScenarioChoices.begin(),
+        m_pendingScenarioChoices.end(),
+        [&](const ScenarioChoiceSelection& choice)
+        {
+            return choice.instanceId == instanceId
+                && choice.choiceSetId == choiceSetId;
+        });
+
+    ScenarioChoiceSelection selection{
+        std::move(instanceId), std::move(choiceSetId), std::move(optionId)};
+
+    if (existing == m_pendingScenarioChoices.end())
+        m_pendingScenarioChoices.push_back(std::move(selection));
+    else
+        *existing = std::move(selection);
+
+    return true;
 }
 
 ScenarioExecutionResult GameApplication::processScenarios(
@@ -155,8 +199,43 @@ ScenarioExecutionResult GameApplication::processScenarios(
     std::size_t dispatchBudget,
     std::size_t instructionBudget)
 {
-    return m_scenarioExecution.process(
-        m_gameState, input, dispatchBudget, instructionBudget);
+    ScenarioExecutionInput combined = input;
+
+    combined.signals.choices.insert(
+        combined.signals.choices.end(),
+        m_pendingScenarioChoices.begin(),
+        m_pendingScenarioChoices.end());
+    combined.signals.events.insert(
+        combined.signals.events.end(),
+        m_pendingScenarioEvents.begin(),
+        m_pendingScenarioEvents.end());
+
+    combined.deferredResumeRequests.insert(
+        combined.deferredResumeRequests.end(),
+        m_deferredScenarioResumeRequests.begin(),
+        m_deferredScenarioResumeRequests.end());
+
+    combined.runnableInstanceIds.insert(
+        combined.runnableInstanceIds.end(),
+        m_pendingScenarioRunnableInstanceIds.begin(),
+        m_pendingScenarioRunnableInstanceIds.end());
+    combined.runnableInstanceIds.insert(
+        combined.runnableInstanceIds.end(),
+        m_deferredScenarioRunnableInstanceIds.begin(),
+        m_deferredScenarioRunnableInstanceIds.end());
+
+    m_pendingScenarioChoices.clear();
+    m_pendingScenarioEvents.clear();
+    m_pendingScenarioRunnableInstanceIds.clear();
+
+    auto result = m_scenarioExecution.process(
+        m_gameState, combined, dispatchBudget, instructionBudget);
+
+    m_deferredScenarioResumeRequests = result.scheduling.deferred;
+    m_deferredScenarioRunnableInstanceIds =
+        result.deferredRunnableInstanceIds;
+
+    return result;
 }
 
 SaveOperationResult GameApplication::saveGame(
@@ -188,7 +267,10 @@ SaveOperationResult GameApplication::loadGame(
         });
     }
 
-    return m_saveSystem.load(path, m_gameState);
+    auto result = m_saveSystem.load(path, m_gameState);
+    if (result.succeeded())
+        resetScenarioDispatchStateAfterLoad();
+    return result;
 }
 
 
@@ -236,7 +318,10 @@ SaveOperationResult GameApplication::loadSlot(std::string_view slotId)
         });
     }
 
-    return m_saveSlots.load(slotId, m_gameState);
+    auto result = m_saveSlots.load(slotId, m_gameState);
+    if (result.succeeded())
+        resetScenarioDispatchStateAfterLoad();
+    return result;
 }
 
 bool GameApplication::saveSlotExists(std::string_view slotId) const
@@ -331,7 +416,25 @@ void GameApplication::processEvents()
 
 void GameApplication::update(double deltaTime)
 {
+    // Real-time frame duration is deliberately not converted into game time.
+    // Time waits are resolved against GameState after gameplay advances time.
     (void)deltaTime;
+    processScenarios();
+}
+
+void GameApplication::resetScenarioDispatchStateAfterLoad()
+{
+    m_pendingScenarioChoices.clear();
+    m_pendingScenarioEvents.clear();
+    m_deferredScenarioResumeRequests.clear();
+    m_pendingScenarioRunnableInstanceIds.clear();
+    m_deferredScenarioRunnableInstanceIds.clear();
+
+    for (const auto& instance : m_gameState.scenarios.instances)
+    {
+        if (std::holds_alternative<NoScenarioWait>(instance.waitState))
+            m_pendingScenarioRunnableInstanceIds.push_back(instance.instanceId);
+    }
 }
 
 void GameApplication::render()
