@@ -4,6 +4,8 @@
 #include "SaveOperationResult.h"
 #include "GameState/GameStateIntegrityValidator.h"
 
+#include <nlohmann/json.hpp>
+
 #include <map>
 #include <memory>
 #include <string>
