@@ -1,6 +1,7 @@
 #include "SaveSlotManager.h"
 
 #include <algorithm>
+#include <chrono>
 #include <system_error>
 #include <utility>
 
@@ -23,13 +24,29 @@ bool isSlotCharacter(char ch) noexcept
         || (ch >= '0' && ch <= '9')
         || ch == '_' || ch == '-';
 }
+
+std::int64_t currentUnixTime()
+{
+    return std::chrono::duration_cast<std::chrono::seconds>(
+        std::chrono::system_clock::now().time_since_epoch()).count();
+}
+
+std::int64_t toUnixTime(std::filesystem::file_time_type fileTime)
+{
+    const auto systemTime = std::chrono::time_point_cast<std::chrono::seconds>(
+        fileTime - decltype(fileTime)::clock::now()
+        + std::chrono::system_clock::now());
+    return systemTime.time_since_epoch().count();
+}
 }
 
 SaveSlotManager::SaveSlotManager(
     SaveSystem& saveSystem,
-    std::filesystem::path saveDirectory)
+    std::filesystem::path saveDirectory,
+    std::string gameVersion)
     : m_saveSystem(saveSystem)
     , m_saveDirectory(std::move(saveDirectory))
+    , m_gameVersion(std::move(gameVersion))
 {
 }
 
@@ -45,6 +62,22 @@ std::filesystem::path SaveSlotManager::pathFor(
     return m_saveDirectory / (std::string(slotId) + ".sav");
 }
 
+SaveMetadata SaveSlotManager::legacyMetadata(
+    std::string_view slotId,
+    const std::filesystem::path& path) const
+{
+    SaveMetadata metadata;
+    metadata.title = std::string(slotId);
+    metadata.gameVersion.clear();
+
+    std::error_code error;
+    const auto modified = std::filesystem::last_write_time(path, error);
+    const auto fallbackTime = error ? currentUnixTime() : toUnixTime(modified);
+    metadata.createdAt = fallbackTime < 0 ? 0 : fallbackTime;
+    metadata.updatedAt = metadata.createdAt;
+    return metadata;
+}
+
 SaveOperationResult SaveSlotManager::save(
     std::string_view slotId,
     const GameState& state)
@@ -53,7 +86,31 @@ SaveOperationResult SaveSlotManager::save(
         return slotError(SaveErrorCode::InvalidArgument, {},
                          "A save directory and a valid slot ID are required.");
 
-    return m_saveSystem.save(pathFor(slotId), state);
+    const auto path = pathFor(slotId);
+    SaveMetadata metadata;
+    bool metadataFound = false;
+
+    if (exists(slotId))
+    {
+        const auto readResult = m_saveSystem.readMetadata(
+            path, metadata, metadataFound);
+        if (!readResult.succeeded())
+        {
+            // A corrupt slot can still be deliberately replaced by a new save.
+            metadataFound = false;
+        }
+    }
+
+    if (!metadataFound)
+    {
+        metadata = SaveMetadata{};
+        metadata.title = std::string(slotId);
+        metadata.createdAt = currentUnixTime();
+    }
+
+    metadata.gameVersion = m_gameVersion;
+    metadata.updatedAt = currentUnixTime();
+    return m_saveSystem.save(path, state, metadata);
 }
 
 SaveOperationResult SaveSlotManager::load(
@@ -65,6 +122,46 @@ SaveOperationResult SaveSlotManager::load(
                          "A save directory and a valid slot ID are required.");
 
     return m_saveSystem.load(pathFor(slotId), state);
+}
+
+SaveOperationResult SaveSlotManager::readMetadata(
+    std::string_view slotId,
+    SaveMetadata& metadata) const
+{
+    if (m_saveDirectory.empty() || !isValidSlotId(slotId))
+        return slotError(SaveErrorCode::InvalidArgument, {},
+                         "A save directory and a valid slot ID are required.");
+
+    const auto path = pathFor(slotId);
+    SaveMetadata parsed;
+    bool found = false;
+    auto result = m_saveSystem.readMetadata(path, parsed, found);
+    if (!result.succeeded())
+        return result;
+
+    if (!found)
+        parsed = legacyMetadata(slotId, path);
+
+    metadata = std::move(parsed);
+    return {};
+}
+
+SaveOperationResult SaveSlotManager::rename(
+    std::string_view slotId,
+    std::string_view newTitle)
+{
+    if (m_saveDirectory.empty() || !isValidSlotId(slotId)
+        || newTitle.empty())
+        return slotError(SaveErrorCode::InvalidArgument, {},
+                         "A valid slot ID and a non-empty title are required.");
+
+    SaveMetadata metadata;
+    auto result = readMetadata(slotId, metadata);
+    if (!result.succeeded())
+        return result;
+
+    metadata.title = std::string(newTitle);
+    return m_saveSystem.writeMetadata(pathFor(slotId), metadata);
 }
 
 bool SaveSlotManager::exists(std::string_view slotId) const
@@ -129,7 +226,23 @@ SaveSlotListResult SaveSlotManager::list() const
                 if (entryError)
                     break;
 
-                slots.push_back({id, size, modified});
+                SaveMetadata metadata;
+                bool metadataFound = false;
+                const auto metadataResult = m_saveSystem.readMetadata(
+                    entry.path(), metadata, metadataFound);
+
+                if (!metadataResult.succeeded() || !metadataFound)
+                    metadata = legacyMetadata(id, entry.path());
+
+                slots.push_back({
+                    id,
+                    metadata.title,
+                    metadata.gameVersion,
+                    metadata.createdAt,
+                    metadata.updatedAt,
+                    size,
+                    modified
+                });
             }
         }
 
