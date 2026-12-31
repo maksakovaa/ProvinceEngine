@@ -20,11 +20,13 @@ public:
         std::string scenarioId,
         std::string fragmentId,
         std::string returnPointId = {},
-        VariableStore arguments = {})
+        VariableStore arguments = {},
+        VariableStore locals = {})
         : m_scenarioId(std::move(scenarioId))
         , m_fragmentId(std::move(fragmentId))
         , m_returnPointId(std::move(returnPointId))
         , m_arguments(std::move(arguments))
+        , m_locals(std::move(locals))
     {
     }
 
