@@ -71,7 +71,7 @@ void testCallReturnAndCompletionAreNotOrdinaryEdges()
     require(comparison.transitionsObserved == 0,
             "calls and returns are excluded from ordinary edges");
     require(comparison.callsObserved == 1 && comparison.returnsObserved == 1,
-            "only events originating in this scenario count for it");
+            "calls and returns are attributed to their caller/callee scenarios");
     require(comparison.completionsObserved == 1,
             "completion is counted separately");
 }
