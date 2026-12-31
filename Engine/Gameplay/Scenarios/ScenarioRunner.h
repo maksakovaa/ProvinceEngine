@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ScenarioRegistry.h"
+#include "ScenarioExecutionTrace.h"
 #include "../../Core/GameState/GameState.h"
 
 #include <cstddef>
@@ -28,6 +29,7 @@ struct ScenarioRunResult
     std::string instanceId;
     std::size_t instructionsProcessed = 0;
     std::exception_ptr exception;
+    ScenarioExecutionTrace trace;
 
     bool succeeded() const noexcept
     {
