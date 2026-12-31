@@ -165,6 +165,44 @@ void testNumericAndFlagConditions()
             "leaf condition results preserve option order");
 }
 
+void testAllNumericComparisons()
+{
+    ChoiceRegistry registry;
+    const auto makeCondition = [](ChoiceNumericComparison comparison)
+    {
+        ChoiceCondition condition;
+        condition.kind = ChoiceConditionKind::NumericComparison;
+        condition.valueId = "credits";
+        condition.comparison = comparison;
+        condition.number = 15.0;
+        return condition;
+    };
+
+    require(registry.registerChoiceSet({
+                "main",
+                {{"eq", "Equal", true, makeCondition(ChoiceNumericComparison::Equal)},
+                 {"ne", "Not equal", true, makeCondition(ChoiceNumericComparison::NotEqual)},
+                 {"lt", "Less", true, makeCondition(ChoiceNumericComparison::Less)},
+                 {"le", "Less or equal", true, makeCondition(ChoiceNumericComparison::LessOrEqual)},
+                 {"gt", "Greater", true, makeCondition(ChoiceNumericComparison::Greater)},
+                 {"ge", "Greater or equal", true, makeCondition(ChoiceNumericComparison::GreaterOrEqual)}})
+                == ChoiceRegistrationStatus::Registered,
+            "register numeric comparison variants");
+
+    TestValues values;
+    ChoiceConditionEvaluator evaluator(values);
+    ChoiceAvailabilityService service;
+    const auto result = service.availableOptions(
+        registry, makeWaitingInstance(), "main", evaluator);
+
+    require(result.options.size() == 3,
+            "all numeric operators produce expected outcomes");
+    require(result.options[0].optionId == "eq"
+                && result.options[1].optionId == "ne"
+                && result.options[2].optionId == "ge",
+            "equal, not-equal and greater-or-equal comparisons");
+}
+
 void testCompositeConditions()
 {
     ChoiceRegistry registry;
@@ -258,6 +296,7 @@ int main()
     testEvaluatorReceivesScenarioContext();
     testRejectsWrongWaitAndUnknownChoiceSet();
     testNumericAndFlagConditions();
+    testAllNumericComparisons();
     testCompositeConditions();
     testInvalidAndDeepConditionsFailClosed();
     testInvalidRequest();
