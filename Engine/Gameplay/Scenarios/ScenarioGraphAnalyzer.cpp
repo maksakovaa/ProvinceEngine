@@ -166,3 +166,16 @@ ScenarioGraphAnalysis ScenarioGraphAnalyzer::analyze(
 
     return result;
 }
+
+std::vector<ScenarioGraphAnalysis> ScenarioGraphAnalyzer::analyzeAll(
+    const ScenarioRegistry& registry) const
+{
+    std::vector<ScenarioGraphAnalysis> results;
+    results.reserve(registry.size());
+    for (const auto& [key, definition] : registry.definitions())
+    {
+        (void)key;
+        results.push_back(analyze(definition));
+    }
+    return results;
+}
