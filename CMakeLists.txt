@@ -177,4 +177,23 @@ if(BUILD_TESTING)
         NAME ProvinceEngineSaveResultTests
         COMMAND ProvinceEngineSaveResultTests
     )
+
+    add_executable(ProvinceEngineSaveSectionSerializerTests
+        Tests/Persistence/SaveSectionSerializerTests.cpp
+    )
+
+    target_include_directories(ProvinceEngineSaveSectionSerializerTests
+        PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}
+    )
+
+    target_link_libraries(ProvinceEngineSaveSectionSerializerTests
+        PRIVATE
+            nlohmann_json::nlohmann_json
+    )
+
+    add_test(
+        NAME ProvinceEngineSaveSectionSerializerTests
+        COMMAND ProvinceEngineSaveSectionSerializerTests
+    )
 endif()
