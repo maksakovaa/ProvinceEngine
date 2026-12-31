@@ -58,6 +58,11 @@ add_executable(ProvinceEngine
     Engine/Platform/SDL/SdlApplication.cpp
 )
 
+target_compile_definitions(ProvinceEngine
+    PRIVATE
+        PROVINCE_GAME_VERSION="${PROJECT_VERSION}"
+)
+
 target_include_directories(ProvinceEngine
     PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}
