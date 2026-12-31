@@ -481,7 +481,20 @@ GameApplication::scenarioTestReadinessReports(std::size_t maxPathsPerScenario) c
     for (const auto& [key, definition] : m_scenarioRegistry.definitions())
     {
         if (!definition.graph)
+        {
+            ScenarioTestReadinessReport report;
+            report.status = ScenarioTestReadinessStatus::Incomplete;
+            report.scenarioId = definition.scenarioId;
+            report.version = definition.version;
+            report.declaredFragmentCount = definition.fragmentIds.size();
+            report.issues.push_back({
+                ScenarioTestReadinessIssueCode::GraphDiagnostic,
+                {},
+                "Scenario has no graph metadata; test paths cannot be generated",
+                true});
+            reports.push_back(std::move(report));
             continue;
+        }
 
         const auto configured = m_scenarioTestSignals.find(key);
         const std::vector<ScenarioTransitionSignal> emptySignals;
