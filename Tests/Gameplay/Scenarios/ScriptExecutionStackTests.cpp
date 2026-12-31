@@ -63,12 +63,6 @@ void testArgumentsAndLocalsBelongToTheirFrame()
 
     require(std::get<std::string>(*stack.current()->arguments().find("NPC")) == "anna");
 
-    VariableStore globals;
-    VariableStore instance;
-    ScriptExecutionContext* unused = nullptr;
-    (void)globals;
-    (void)instance;
-    (void)unused;
     // Each frame owns its local store; a popped frame retains it for checkpointing.
     auto popped = stack.pop();
     require(popped.has_value());
