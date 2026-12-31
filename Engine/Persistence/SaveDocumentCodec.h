@@ -1,13 +1,12 @@
 #pragma once
 
 #include "SaveOperationResult.h"
+#include "SaveValue.h"
 
-#include <nlohmann/json_fwd.hpp>
 
 #include <string>
 #include <string_view>
 
-using SaveValue = nlohmann::json;
 
 // Converts an in-memory JSON value to and from its UTF-8 text representation.
 // This class does not perform file I/O or interpret save-game structure.
