@@ -33,6 +33,7 @@ add_executable(ProvinceEngine
     Engine/Gameplay/Scenarios/ScenarioRuntime.cpp
     Engine/Gameplay/Scenarios/ScenarioRunner.cpp
     Engine/Gameplay/Scenarios/ScenarioRegistry.cpp
+    Engine/Gameplay/Scenarios/ScenarioDefinitionJsonLoader.cpp
     Engine/Gameplay/Scenarios/ScenarioScheduler.cpp
     Engine/Gameplay/Scenarios/ScenarioWaitResolver.cpp
     Engine/Gameplay/Scenarios/ScenarioWakeupCoordinator.cpp
@@ -249,6 +250,27 @@ if(BUILD_TESTING)
     add_executable(ProvinceEngineScenarioRegistryTests
         Tests/Gameplay/Scenarios/ScenarioRegistryTests.cpp
         Engine/Gameplay/Scenarios/ScenarioRegistry.cpp
+    )
+
+    add_executable(ProvinceEngineScenarioDefinitionJsonLoaderTests
+        Tests/Gameplay/Scenarios/ScenarioDefinitionJsonLoaderTests.cpp
+        Engine/Gameplay/Scenarios/ScenarioDefinitionJsonLoader.cpp
+        Engine/Gameplay/Scenarios/ScenarioRegistry.cpp
+    )
+
+    target_include_directories(ProvinceEngineScenarioDefinitionJsonLoaderTests
+        PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}
+    )
+
+    target_link_libraries(ProvinceEngineScenarioDefinitionJsonLoaderTests
+        PRIVATE
+            nlohmann_json::nlohmann_json
+    )
+
+    add_test(
+        NAME ProvinceEngineScenarioDefinitionJsonLoaderTests
+        COMMAND ProvinceEngineScenarioDefinitionJsonLoaderTests
     )
 
     add_executable(ProvinceEngineScenarioTaskTests
