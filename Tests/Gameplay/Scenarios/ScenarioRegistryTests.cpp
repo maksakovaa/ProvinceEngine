@@ -12,6 +12,18 @@ void require(bool condition)
         std::abort();
 }
 
+ScenarioTask startFragment(ScriptExecutionContext context)
+{
+    (void)context;
+    co_yield ContinueInstruction{"after_start"};
+}
+
+ScenarioTask alternateFragment(ScriptExecutionContext context)
+{
+    (void)context;
+    co_yield CompleteInstruction{};
+}
+
 void testRegisterAndFindExactVersion()
 {
     ScenarioRegistry registry;
@@ -81,6 +93,67 @@ void testFragmentLookupRejectsInvalidIds()
     require(!registry.containsFragment("story", 0, "start"));
     require(!registry.containsFragment("story", 1, "missing"));
 }
+
+void testRegisterFactoryAndCreateOwnedTask()
+{
+    ScenarioRegistry registry;
+    require(registry.registerScenario({"story", 1, {"start", "alternate"}})
+        == ScenarioRegistrationStatus::Registered);
+    require(registry.registerFragmentFactory("story", 1, "start", startFragment)
+        == ScenarioFragmentRegistrationStatus::Registered);
+    require(registry.registerFragmentFactory(
+        "story", 1, "alternate", alternateFragment)
+        == ScenarioFragmentRegistrationStatus::Registered);
+    require(registry.factoryCount() == 2);
+    require(registry.hasFactory("story", 1, "start"));
+
+    VariableStore globals;
+    VariableStore instanceVariables;
+    ScriptFrame frame{"story", "start"};
+    ScriptExecutionContext context{globals, instanceVariables, frame};
+    auto task = registry.createTask("story", 1, "start", context);
+
+    require(task.valid());
+    require(task.resume() == ScenarioTaskResumeStatus::Suspended);
+    const auto* instruction = task.currentInstruction();
+    require(instruction != nullptr);
+    require(std::holds_alternative<ContinueInstruction>(*instruction));
+    require(std::get<ContinueInstruction>(*instruction).nextPointId
+        == "after_start");
+}
+
+void testFactoryRegistrationRejectsUnknownAndDuplicateEntries()
+{
+    ScenarioRegistry registry;
+    require(registry.registerFragmentFactory("story", 1, "start", startFragment)
+        == ScenarioFragmentRegistrationStatus::ScenarioNotFound);
+    require(registry.registerScenario({"story", 1, {"start"}})
+        == ScenarioRegistrationStatus::Registered);
+    require(registry.registerFragmentFactory("story", 1, "missing", startFragment)
+        == ScenarioFragmentRegistrationStatus::FragmentNotFound);
+    require(registry.registerFragmentFactory("story", 1, "start", nullptr)
+        == ScenarioFragmentRegistrationStatus::InvalidFactory);
+    require(registry.registerFragmentFactory("story", 1, "start", startFragment)
+        == ScenarioFragmentRegistrationStatus::Registered);
+    require(registry.registerFragmentFactory("story", 1, "start", startFragment)
+        == ScenarioFragmentRegistrationStatus::AlreadyRegistered);
+}
+
+void testCreateTaskWithoutFactoryReturnsInvalidTask()
+{
+    ScenarioRegistry registry;
+    require(registry.registerScenario({"story", 1, {"start"}})
+        == ScenarioRegistrationStatus::Registered);
+
+    VariableStore globals;
+    VariableStore instanceVariables;
+    ScriptFrame frame{"story", "start"};
+    ScriptExecutionContext context{globals, instanceVariables, frame};
+    auto task = registry.createTask("story", 1, "start", context);
+
+    require(!task.valid());
+    require(!registry.hasFactory("story", 1, "start"));
+}
 }
 
 int main()
@@ -90,4 +163,7 @@ int main()
     testRejectInvalidDefinitionsWithoutMutation();
     testDuplicateScenarioVersionIsRejected();
     testFragmentLookupRejectsInvalidIds();
+    testRegisterFactoryAndCreateOwnedTask();
+    testFactoryRegistrationRejectsUnknownAndDuplicateEntries();
+    testCreateTaskWithoutFactoryReturnsInvalidTask();
 }
