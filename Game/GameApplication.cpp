@@ -153,6 +153,38 @@ ScenarioStartResult GameApplication::startScenario(
     return {ScenarioStartStatus::Started, std::move(instanceId)};
 }
 
+void GameApplication::setChoiceAvailabilityEvaluator(
+    std::shared_ptr<const IChoiceAvailabilityEvaluator> evaluator)
+{
+    if (evaluator)
+        m_choiceAvailabilityEvaluator = std::move(evaluator);
+    else
+        m_choiceAvailabilityEvaluator =
+            std::make_shared<AllowAllChoiceAvailabilityEvaluator>();
+}
+
+ChoiceAvailabilityResult GameApplication::availableChoiceOptions(
+    std::string_view instanceId,
+    std::string_view choiceSetId) const
+{
+    const auto instance = std::find_if(
+        m_gameState.scenarios.instances.begin(),
+        m_gameState.scenarios.instances.end(),
+        [&](const ScenarioInstanceState& candidate)
+        {
+            return candidate.instanceId == instanceId;
+        });
+
+    if (instance == m_gameState.scenarios.instances.end())
+        return {ChoiceAvailabilityStatus::InvalidRequest, {}};
+
+    return m_choiceAvailabilityService.availableOptions(
+        m_choiceRegistry,
+        *instance,
+        choiceSetId,
+        *m_choiceAvailabilityEvaluator);
+}
+
 bool GameApplication::queueScenarioEvent(std::string eventId)
 {
     if (eventId.empty())
@@ -204,9 +236,19 @@ PlayerActionResult GameApplication::dispatchPlayerAction(
                     return {PlayerActionStatus::ScenarioNotWaiting};
                 }
 
-                const ChoiceOption* option = m_choiceRegistry.findOption(
-                    value.choiceSetId, value.optionId);
-                if (!option || !option->enabled)
+                const auto availability = m_choiceAvailabilityService.availableOptions(
+                    m_choiceRegistry,
+                    *instance,
+                    value.choiceSetId,
+                    *m_choiceAvailabilityEvaluator);
+                const bool optionAvailable = std::any_of(
+                    availability.options.begin(),
+                    availability.options.end(),
+                    [&](const ChoiceOption& option)
+                    {
+                        return option.optionId == value.optionId;
+                    });
+                if (!availability.succeeded() || !optionAvailable)
                     return {PlayerActionStatus::InvalidOption};
 
                 const auto existing = std::find_if(
