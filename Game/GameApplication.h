@@ -20,6 +20,7 @@
 #include "../Engine/Gameplay/Scenarios/ScenarioRegistry.h"
 #include "../Engine/Gameplay/Scenarios/ScenarioGraphAnalyzer.h"
 #include "../Engine/Gameplay/Scenarios/ScenarioCoverageAnalyzer.h"
+#include "../Engine/Gameplay/Scenarios/ScenarioCoverageReportFileStorage.h"
 #include "../Engine/Gameplay/Time/GameTimeCoordinator.h"
 #include "../Engine/Gameplay/Time/TimeSystem.h"
 #include "../Engine/Gameplay/World/WorldService.h"
@@ -114,6 +115,11 @@ public:
             m_scenarioRegistry, m_scenarioExecutionTrace);
         return m_scenarioCoverageReports;
     }
+
+    // Exports a fresh snapshot of the current trace; this is diagnostic data,
+    // independent from the game's save files and slots.
+    ScenarioCoverageFileResult exportScenarioCoverageReport(
+        const std::filesystem::path& path) const;
 
     ScenarioStartResult startScenario(
         std::string instanceId,
