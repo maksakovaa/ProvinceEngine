@@ -139,7 +139,7 @@ SaveSlotListResult SaveSlotManager::list() const
     if (error || iterator != end)
     {
         return SaveSlotListResult(slotError(
-            SaveErrorCode.FileReadFailed, m_saveDirectory.string(),
+            SaveErrorCode::FileReadFailed, m_saveDirectory.string(),
             "Save directory could not be enumerated: "
                 + (error ? error.message() : std::string("unknown error"))));
     }
