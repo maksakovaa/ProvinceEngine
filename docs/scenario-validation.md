@@ -11,7 +11,7 @@
 
 ## Testing alternative branches
 
-Use `ScenarioValidationOptions::paths` to define named, independent test paths. Every path is run against every declared entry fragment, with a fresh state copy for each run. Each path supplies its own ordered signal batches, so different choices can drive different branches.
+Use `ScenarioValidationOptions::paths` to define named, independent test paths. A path with an empty `entryFragmentId` is run from every declared entry; an entry-scoped path is run only from its selected entry. Every run receives a fresh state copy. Each path supplies its own ordered signal batches, so different choices can drive different branches.
 
 For player-choice signals, leave `ScenarioChoiceSelection::instanceId` empty to target the generated validation instance automatically. The choice-set and option IDs remain explicit.
 
@@ -63,7 +63,7 @@ Game-time waits are not advanced automatically; tests that need time progression
 - Unreachable transitions and terminals are returned separately.
 - `maxPaths` limits the generated list; check `truncated` before using it as a complete coverage suite.
 
-The generator cannot infer which event or player option should release a wait from graph topology alone. Supply bindings for transitions that suspend on external input. Ordinary `Continue` transitions do not need a binding.
+The generator cannot infer which event or player option should release a wait from graph topology alone. Supply bindings for transitions that suspend on external input. Multiple bindings for one transition represent alternative inputs and produce separate path variants. Ordinary `Continue` transitions do not need a binding.
 
 ```cpp
 ScenarioWaitResolutionInput accept;
