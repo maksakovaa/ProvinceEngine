@@ -30,7 +30,7 @@ ScenarioExecutionResult ScenarioExecutionCoordinator::process(
     result.scheduling = m_scheduler.processReady(state, ready, dispatchBudget);
 
     std::vector<std::string> runnable;
-    runnable.reserve(input.deferredRunnableInstanceIds.size()
+    runnable.reserve(input.runnableInstanceIds.size()
         + result.scheduling.processed.size());
 
     const auto appendUnique = [&](const std::string& id)
@@ -41,7 +41,7 @@ ScenarioExecutionResult ScenarioExecutionCoordinator::process(
             runnable.push_back(id);
     };
 
-    for (const auto& id : input.deferredRunnableInstanceIds)
+    for (const auto& id : input.runnableInstanceIds)
         appendUnique(id);
 
     for (const auto& resumed : result.scheduling.processed)
@@ -55,7 +55,7 @@ ScenarioExecutionResult ScenarioExecutionCoordinator::process(
     {
         if (remainingInstructions == 0)
         {
-            result.deferredRunnableInstanceIds.push_back(id);
+            result.runnableInstanceIds.push_back(id);
             continue;
         }
 
@@ -64,7 +64,7 @@ ScenarioExecutionResult ScenarioExecutionCoordinator::process(
         remainingInstructions -= run.instructionsProcessed;
 
         if (run.status == ScenarioRunStatus::InstructionBudgetExhausted)
-            result.deferredRunnableInstanceIds.push_back(id);
+            result.runnableInstanceIds.push_back(id);
 
         result.runs.push_back(std::move(run));
     }
