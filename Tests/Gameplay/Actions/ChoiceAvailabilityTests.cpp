@@ -185,7 +185,7 @@ void testAllNumericComparisons()
                  {"lt", "Less", true, makeCondition(ChoiceNumericComparison::Less)},
                  {"le", "Less or equal", true, makeCondition(ChoiceNumericComparison::LessOrEqual)},
                  {"gt", "Greater", true, makeCondition(ChoiceNumericComparison::Greater)},
-                 {"ge", "Greater or equal", true, makeCondition(ChoiceNumericComparison::GreaterOrEqual)}})
+                 {"ge", "Greater or equal", true, makeCondition(ChoiceNumericComparison::GreaterOrEqual)}}})
                 == ChoiceRegistrationStatus::Registered,
             "register numeric comparison variants");
 
