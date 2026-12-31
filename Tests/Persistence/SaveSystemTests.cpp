@@ -1,4 +1,8 @@
 #include "Engine/Persistence/SaveSystem.h"
+#include "Engine/Persistence/WorldSaveSerializer.h"
+#include "Engine/Persistence/TimeSaveSerializer.h"
+#include "Engine/Persistence/CharactersSaveSerializer.h"
+#include "Engine/Persistence/CharacterRelationshipsSaveSerializer.h"
 
 #include <atomic>
 #include <chrono>
@@ -49,37 +53,6 @@ private:
     std::filesystem::path m_path;
 };
 
-class WorldSerializer final : public ISaveSectionSerializer
-{
-public:
-    std::string_view sectionId() const noexcept override { return "world"; }
-    std::uint32_t schemaVersion() const noexcept override { return 1; }
-    bool required() const noexcept override { return true; }
-
-    bool serialize(const GameState& state, SaveValue& value, SaveError& error) const override
-    {
-        value = {{"currentLocationId", state.world.currentLocationId}};
-        error = {};
-        return true;
-    }
-
-    bool deserialize(const SaveValue& value, GameState& state, SaveError& error) const override
-    {
-        if (!value.is_object() || !value.contains("currentLocationId")
-            || !value.at("currentLocationId").is_string())
-        {
-            error = {SaveErrorCode::SectionDeserializationFailed, "world", {},
-                     "Invalid world section"};
-            return false;
-        }
-
-        state.world.currentLocationId =
-            value.at("currentLocationId").get<std::string>();
-        error = {};
-        return true;
-    }
-};
-
 class Fixture final
 {
 public:
@@ -87,8 +60,19 @@ public:
         : system(manager, codec, storage)
     {
         require(manager.registerSerializer(
-                    std::make_unique<WorldSerializer>()).succeeded(),
+                    std::make_unique<WorldSaveSerializer>()).succeeded(),
                 "register world serializer");
+        require(manager.registerSerializer(
+                    std::make_unique<TimeSaveSerializer>()).succeeded(),
+                "register time serializer");
+        require(manager.registerSerializer(
+                    std::make_unique<CharactersSaveSerializer>()).succeeded(),
+                "register characters serializer");
+        require(manager.registerSerializer(
+                    std::make_unique<CharacterRelationshipsSaveSerializer>()).succeeded(),
+                "register relationships serializer");
+        require(manager.finalizeRegistration().succeeded(),
+                "finalize serializer registry");
     }
 
     SaveManager manager;
@@ -117,6 +101,70 @@ void testSaveAndLoadRoundTrip()
             "world data restored");
     require(loaded.time.dayNumber == 1 && loaded.time.minuteOfDay == 0,
             "unregistered time section remains default-initialized");
+}
+
+void testFullGameStateRoundTrip()
+{
+    TemporaryDirectory directory;
+    Fixture fixture;
+    const auto path = directory.path() / "complete-state.sav";
+
+    GameState source;
+    source.world.currentLocationId = "beach";
+    source.time.dayNumber = 23;
+    source.time.minuteOfDay = 735;
+
+    CharacterData character;
+    character.identity.id = "npc-1";
+    character.identity.displayName = "Test NPC";
+    character.attributes.values = {{"strength", 12}, {"charm", 8}};
+    character.needs = {14, 11, 20};
+    character.needsProgress = {2, 1};
+    character.rest.isSleeping = true;
+    character.condition = {91, 77};
+    source.characters.byId.emplace(character.identity.id, character);
+
+    CharacterRelationshipData relationship;
+    relationship.values = {{"trust", 65}, {"affection", -3}};
+    source.characterRelationships.byCharacterId.emplace(
+        character.identity.id, relationship);
+
+    require(fixture.system.save(path, source).succeeded(),
+            "complete GameState save succeeds");
+
+    GameState loaded;
+    loaded.world.currentLocationId = "old";
+    require(fixture.system.load(path, loaded).succeeded(),
+            "complete GameState load succeeds");
+
+    require(loaded.world.currentLocationId == "beach",
+            "world section restored");
+    require(loaded.time.dayNumber == 23 && loaded.time.minuteOfDay == 735,
+            "time section restored");
+
+    const auto& restoredCharacter = loaded.characters.byId.at("npc-1");
+    require(restoredCharacter.identity.displayName == "Test NPC",
+            "character identity restored");
+    require(restoredCharacter.attributes.values.at("strength") == 12,
+            "character attributes restored");
+    require(restoredCharacter.needs.food == 14
+            && restoredCharacter.needs.water == 11
+            && restoredCharacter.needs.energy == 20,
+            "character needs restored");
+    require(restoredCharacter.needsProgress.hungryTime == 2
+            && restoredCharacter.needsProgress.noSleepTime == 1,
+            "character needs progress restored");
+    require(restoredCharacter.rest.isSleeping,
+            "character rest state restored");
+    require(restoredCharacter.condition.health == 91
+            && restoredCharacter.condition.mood == 77,
+            "character condition restored");
+
+    const auto& restoredRelationship =
+        loaded.characterRelationships.byCharacterId.at("npc-1");
+    require(restoredRelationship.values.at("trust") == 65
+            && restoredRelationship.values.at("affection") == -3,
+            "NPC-to-player relationship metrics restored");
 }
 
 void testMissingFilePreservesLiveState()
@@ -187,6 +235,7 @@ void testInvalidStateDoesNotOverwriteExistingSave()
 int main()
 {
     testSaveAndLoadRoundTrip();
+    testFullGameStateRoundTrip();
     testMissingFilePreservesLiveState();
     testMalformedJsonPreservesLiveState();
     testInvalidStateDoesNotOverwriteExistingSave();
