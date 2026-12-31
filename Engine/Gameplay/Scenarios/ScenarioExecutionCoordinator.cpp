@@ -55,7 +55,7 @@ ScenarioExecutionResult ScenarioExecutionCoordinator::process(
     {
         if (remainingInstructions == 0)
         {
-            result.runnableInstanceIds.push_back(id);
+            result.deferredRunnableInstanceIds.push_back(id);
             continue;
         }
 
@@ -64,7 +64,7 @@ ScenarioExecutionResult ScenarioExecutionCoordinator::process(
         remainingInstructions -= run.instructionsProcessed;
 
         if (run.status == ScenarioRunStatus::InstructionBudgetExhausted)
-            result.runnableInstanceIds.push_back(id);
+            result.deferredRunnableInstanceIds.push_back(id);
 
         result.runs.push_back(std::move(run));
     }
