@@ -135,6 +135,11 @@ public:
         std::vector<ScenarioTransitionSignal> signals);
     std::vector<ScenarioTestReadinessReport> scenarioTestReadinessReports(
         std::size_t maxPathsPerScenario = 256) const;
+    // Runs generated validation paths against isolated snapshots of current state.
+    ScenarioValidationSuiteReport validateRegisteredScenarios(
+        std::size_t instructionBudgetPerEntry = 256,
+        std::size_t maxPathsPerScenario = 256,
+        bool requireCompleteCoverage = false) const;
 
     const ScenarioExecutionTrace& scenarioExecutionTrace() const noexcept
     {
