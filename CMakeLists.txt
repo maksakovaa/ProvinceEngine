@@ -36,6 +36,7 @@ add_executable(ProvinceEngine
     Engine/Gameplay/Characters/CharacterRelationshipsSystem.cpp
     Engine/Gameplay/Characters/CharacterStateIntegrityValidator.cpp
     Engine/Persistence/GameState/GameStateIntegrityValidator.cpp
+    Engine/Persistence/SaveManager.cpp
     Engine/Gameplay/Characters/CharacterNeedsSystem.cpp
     Engine/Gameplay/Characters/NeedsTimeProcessor.cpp
     Engine/Gameplay/Characters/ProvinceNeedsRules.cpp
