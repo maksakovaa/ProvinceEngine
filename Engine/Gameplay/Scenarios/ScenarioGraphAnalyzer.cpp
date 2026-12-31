@@ -8,6 +8,18 @@
 #include <utility>
 #include <vector>
 
+bool ScenarioGraphAnalysis::hasWarnings() const noexcept
+{
+    return std::any_of(diagnostics.begin(), diagnostics.end(),
+        [](const ScenarioGraphDiagnostic& diagnostic)
+        {
+            return diagnostic.code == ScenarioGraphDiagnosticCode::GraphMetadataMissing
+                || diagnostic.code == ScenarioGraphDiagnosticCode::UnreachableFragment
+                || diagnostic.code == ScenarioGraphDiagnosticCode::CycleDetected
+                || diagnostic.code == ScenarioGraphDiagnosticCode::NoReachableTerminal;
+        });
+}
+
 bool ScenarioGraphAnalysis::hasErrors() const noexcept
 {
     return std::any_of(diagnostics.begin(), diagnostics.end(),
