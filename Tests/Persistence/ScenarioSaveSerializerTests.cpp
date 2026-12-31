@@ -135,6 +135,44 @@ void testWaitStatesRoundTrip()
     require(std::get<EventWait>(restoredEvent).resumePointId == "after_event");
 }
 
+void testPendingResumeInputRoundTrips()
+{
+    GameState source;
+    auto choice = makeInstance("choice-resumed", "main", "after_choice", "");
+    choice.pendingResumeInput = ScenarioResumeInput{
+        ScenarioResumeReason::PlayerChoice, "accept"};
+    source.scenarios.instances.push_back(std::move(choice));
+
+    auto timer = makeInstance("timer-resumed", "clock", "after_time", "");
+    timer.pendingResumeInput = ScenarioResumeInput{ScenarioResumeReason::GameTime, {}};
+    source.scenarios.instances.push_back(std::move(timer));
+
+    auto event = makeInstance("event-resumed", "events", "after_event", "");
+    event.pendingResumeInput = ScenarioResumeInput{ScenarioResumeReason::Event, "npc_arrived"};
+    source.scenarios.instances.push_back(std::move(event));
+
+    ScenarioSaveSerializer serializer;
+    SaveValue encoded;
+    SaveError error;
+    require(serializer.serialize(source, encoded, error));
+
+    GameState restored;
+    require(serializer.deserialize(encoded, restored, error));
+    require(restored.scenarios.instances.size() == 3);
+    const auto& choiceInput = restored.scenarios.instances[0].pendingResumeInput;
+    require(choiceInput.has_value());
+    require(choiceInput->reason == ScenarioResumeReason::PlayerChoice);
+    require(choiceInput->payload == "accept");
+    const auto& timeInput = restored.scenarios.instances[1].pendingResumeInput;
+    require(timeInput.has_value());
+    require(timeInput->reason == ScenarioResumeReason::GameTime);
+    require(timeInput->payload.empty());
+    const auto& eventInput = restored.scenarios.instances[2].pendingResumeInput;
+    require(eventInput.has_value());
+    require(eventInput->reason == ScenarioResumeReason::Event);
+    require(eventInput->payload == "npc_arrived");
+}
+
 void testOldScenarioSectionWithoutWaitStateRemainsLoadable()
 {
     auto instance = makeInstance("legacy", "main", "entry", "");
@@ -175,6 +213,25 @@ void testMalformedWaitStateIsRejectedAtomically()
     require(!serializer.deserialize(encoded, target, error));
     require(target.scenarios.instances.empty());
     require(std::get<double>(*target.scenarios.globalVariables.find("preserve")) == 5.0);
+}
+
+void testInvalidPendingResumeInputIsRejectedAtomically()
+{
+    auto instance = makeInstance("invalid-input", "main", "entry", "");
+    instance.pendingResumeInput = ScenarioResumeInput{ScenarioResumeReason::Event, "event"};
+    ScenarioSaveSerializer serializer;
+    GameState source;
+    source.scenarios.instances.push_back(std::move(instance));
+    SaveValue encoded;
+    SaveError error;
+    require(serializer.serialize(source, encoded, error));
+    encoded["instances"][0]["pendingResumeInput"]["payload"] = "";
+
+    GameState target;
+    target.scenarios.globalVariables.set("preserve", 11.0);
+    require(!serializer.deserialize(encoded, target, error));
+    require(target.scenarios.instances.empty());
+    require(std::get<double>(*target.scenarios.globalVariables.find("preserve")) == 11.0);
 }
 
 void testScenarioSectionIsOptional()
@@ -277,6 +334,8 @@ int main()
     testRoundTripGlobalsInstancesAndNestedFrames();
     testWaitStatesRoundTrip();
     testOldScenarioSectionWithoutWaitStateRemainsLoadable();
+    testPendingResumeInputRoundTrips();
+    testInvalidPendingResumeInputIsRejectedAtomically();
     testMalformedWaitStateIsRejectedAtomically();
     testScenarioSectionIsOptional();
     testInvalidActiveInstanceIsRejectedOnSave();
