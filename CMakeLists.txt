@@ -129,6 +129,26 @@ if(BUILD_TESTING)
         Engine/Gameplay/Scenarios/ScenarioRuntime.cpp
     )
 
+    add_executable(ProvinceEngineScenarioExecutionCoordinatorTests
+        Tests/Gameplay/Scenarios/ScenarioExecutionCoordinatorTests.cpp
+        Engine/Gameplay/Scenarios/ScenarioExecutionCoordinator.cpp
+        Engine/Gameplay/Scenarios/ScenarioRunner.cpp
+        Engine/Gameplay/Scenarios/ScenarioWaitResolver.cpp
+        Engine/Gameplay/Scenarios/ScenarioScheduler.cpp
+        Engine/Gameplay/Scenarios/ScenarioRuntime.cpp
+        Engine/Gameplay/Scenarios/ScenarioRegistry.cpp
+    )
+
+    target_include_directories(ProvinceEngineScenarioExecutionCoordinatorTests
+        PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}
+    )
+
+    add_test(
+        NAME ProvinceEngineScenarioExecutionCoordinatorTests
+        COMMAND ProvinceEngineScenarioExecutionCoordinatorTests
+    )
+
     add_executable(ProvinceEngineScenarioWakeupCoordinatorTests
         Tests/Gameplay/Scenarios/ScenarioWakeupCoordinatorTests.cpp
         Engine/Gameplay/Scenarios/ScenarioWakeupCoordinator.cpp
