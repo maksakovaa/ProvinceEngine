@@ -87,6 +87,13 @@ void testContinueThenComplete()
     const auto run = runner.run(state, "one", 4);
     require(run.status == ScenarioRunStatus::Completed);
     require(run.instructionsProcessed == 2);
+    require(run.trace.size() == 2);
+    require(run.trace[0].kind == ScenarioTraceEventKind::Continue
+                && run.trace[0].sourceFragmentId == "start"
+                && run.trace[0].targetFragmentId == "finish",
+            "continue transition recorded");
+    require(run.trace[1].kind == ScenarioTraceEventKind::Complete,
+            "completion recorded separately");
     require(state.scenarios.instances.empty());
 }
 
@@ -107,6 +114,10 @@ void testWaitPersistsResumePointAndBlocksExecution()
     const auto run = runner.run(state, "one", 3);
     require(run.status == ScenarioRunStatus::Waiting);
     require(run.instructionsProcessed == 1);
+    require(run.trace.size() == 1
+                && run.trace.front().kind == ScenarioTraceEventKind::WaitForEvent
+                && run.trace.front().signalId == "door_opened",
+            "event wait and signal recorded");
     require(std::holds_alternative<EventWait>(
         state.scenarios.instances.front().waitState));
     require(state.scenarios.instances.front().execution.current()->fragmentId()
@@ -140,6 +151,11 @@ void testCallAndReturnUsePersistentExecutionStack()
     const auto run = runner.run(state, "one", 5);
     require(run.status == ScenarioRunStatus::Completed);
     require(run.instructionsProcessed == 3);
+    require(run.trace.size() == 4
+                && run.trace[0].kind == ScenarioTraceEventKind::Call
+                && run.trace[1].kind == ScenarioTraceEventKind::Return
+                && run.trace[2].kind == ScenarioTraceEventKind::Complete,
+            "call and return remain distinct from normal transitions");
     require(state.scenarios.instances.empty());
 }
 
