@@ -1,5 +1,6 @@
 #include "Engine/Gameplay/Scenarios/ScenarioValidationRunner.h"
 #include "Engine/Gameplay/Scenarios/ScenarioInstruction.h"
+#include "Engine/Gameplay/Scenarios/ScenarioGraphPathGenerator.h"
 
 #include <cstdlib>
 #include <stdexcept>
@@ -215,6 +216,60 @@ void testMultiplePathsCoverEveryBranchAndTerminal()
     require(result.observedTerminalFragmentIds.size() == 2);
 }
 
+void testGeneratedPathsExecuteBothChoiceBranches()
+{
+    ScenarioRegistry registry;
+    require(registry.registerScenario({
+        "generated_branching", 1,
+        {"start", "decision", "accepted", "declined"},
+        ScenarioGraphMetadata{
+            {"start"},
+            {{"start", "decision"}, {"decision", "accepted"},
+             {"decision", "declined"}},
+            {"accepted", "declined"}}
+    }) == ScenarioRegistrationStatus::Registered);
+    require(registry.registerFragmentFactory(
+        "generated_branching", 1, "start", waitForBranchChoice)
+        == ScenarioFragmentRegistrationStatus::Registered);
+    require(registry.registerFragmentFactory(
+        "generated_branching", 1, "decision", branchAfterChoice)
+        == ScenarioFragmentRegistrationStatus::Registered);
+    require(registry.registerFragmentFactory(
+        "generated_branching", 1, "accepted", finishAccepted)
+        == ScenarioFragmentRegistrationStatus::Registered);
+    require(registry.registerFragmentFactory(
+        "generated_branching", 1, "declined", finishDeclined)
+        == ScenarioFragmentRegistrationStatus::Registered);
+
+    ScenarioWaitResolutionInput accept;
+    accept.choices.push_back({"", "main_choice", "accept"});
+    ScenarioWaitResolutionInput decline;
+    decline.choices.push_back({"", "main_choice", "decline"});
+
+    const auto* definition = registry.find("generated_branching", 1);
+    const auto generated = ScenarioGraphPathGenerator{}.generate(
+        *definition,
+        {{"start", "decision", accept},
+         {"start", "decision", decline}});
+
+    require(generated.succeeded());
+    require(!generated.truncated);
+    require(generated.paths.size() == 10);
+
+    ScenarioValidationOptions options;
+    options.paths = generated.paths;
+    options.requireCompleteCoverage = true;
+    const auto result = ScenarioValidationRunner{}.validate(
+        *definition, registry, {}, options);
+
+    require(result.status == ScenarioValidationStatus::Passed);
+    require(result.entries.size() == generated.paths.size());
+    for (const auto& entry : result.entries)
+        require(entry.runStatus == ScenarioRunStatus::Completed);
+    require(result.coverageComplete());
+    require(result.observedTerminalFragmentIds.size() == 2);
+}
+
 void testIncompleteCoverageCanBeRequired()
 {
     ScenarioRegistry registry;
@@ -337,6 +392,7 @@ int main()
     testScriptedEventResumesAndCompletesScenario();
     testScriptedChoiceResumesAndCompletesScenario();
     testMultiplePathsCoverEveryBranchAndTerminal();
+    testGeneratedPathsExecuteBothChoiceBranches();
     testIncompleteCoverageCanBeRequired();
     testDuplicatePathIdsAreRejected();
     testUndeclaredRuntimeTransitionFailsValidation();
