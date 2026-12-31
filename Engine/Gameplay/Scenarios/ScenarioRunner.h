@@ -18,6 +18,7 @@ enum class ScenarioRunStatus
     MissingScenario,
     MissingFragmentFactory,
     InvalidInstruction,
+    InvalidInstructionReference,
     Failed
 };
 
