@@ -39,6 +39,8 @@ add_executable(ProvinceEngine
     Engine/Gameplay/Scenarios/ScenarioExecutionCoordinator.cpp
     Engine/Gameplay/Actions/ChoiceRegistry.cpp
     Engine/Gameplay/Actions/ChoiceAvailabilityService.cpp
+    Engine/Gameplay/Actions/ChoiceCondition.cpp
+    Engine/Gameplay/Actions/ChoiceConditionEvaluator.cpp
     Engine/Gameplay/Characters/CharacterRepository.cpp
     Engine/Gameplay/Characters/CharacterRelationshipsRepository.cpp
     Engine/Gameplay/Characters/CharacterCoordinator.cpp
@@ -88,6 +90,8 @@ if(BUILD_TESTING)
     add_executable(ProvinceEngineChoiceAvailabilityTests
         Tests/Gameplay/Actions/ChoiceAvailabilityTests.cpp
         Engine/Gameplay/Actions/ChoiceAvailabilityService.cpp
+        Engine/Gameplay/Actions/ChoiceCondition.cpp
+        Engine/Gameplay/Actions/ChoiceConditionEvaluator.cpp
         Engine/Gameplay/Actions/ChoiceRegistry.cpp
     )
 
@@ -628,6 +632,8 @@ if(BUILD_TESTING)
         Tests/Game/GameApplicationPersistenceTests.cpp
         Engine/Gameplay/Actions/ChoiceRegistry.cpp
         Engine/Gameplay/Actions/ChoiceAvailabilityService.cpp
+        Engine/Gameplay/Actions/ChoiceCondition.cpp
+        Engine/Gameplay/Actions/ChoiceConditionEvaluator.cpp
         Game/GameApplication.cpp
         Engine/Gameplay/Scenarios/ScenarioExecutionCoordinator.cpp
         Engine/Gameplay/Scenarios/ScenarioRunner.cpp
