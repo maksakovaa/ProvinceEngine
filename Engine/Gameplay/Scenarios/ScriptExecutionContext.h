@@ -4,6 +4,7 @@
 #include "ScenarioWaitState.h"
 
 #include <optional>
+#include <utility>
 
 #include <string_view>
 
