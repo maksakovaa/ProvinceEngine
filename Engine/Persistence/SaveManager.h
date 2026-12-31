@@ -22,6 +22,14 @@ public:
     SaveOperationResult registerSerializer(
         std::unique_ptr<ISaveSectionSerializer> serializer);
 
+    // Prevents further changes to the serializer registry.
+    SaveOperationResult finalizeRegistration();
+
+    bool registrationFinalized() const noexcept
+    {
+        return m_registrationFinalized;
+    }
+
     // On failure, output remains unchanged.
     SaveOperationResult serialize(
         const GameState& state,
@@ -40,4 +48,5 @@ private:
     std::map<std::string, SaveValue> m_unknownOptionalSections;
 
     GameStateIntegrityValidator m_integrityValidator;
+    bool m_registrationFinalized = false;
 };
