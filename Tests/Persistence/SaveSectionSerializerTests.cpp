@@ -86,7 +86,7 @@ void testSerializerRoundTrip()
     SaveError error;
 
     require(serializer.serialize(source, value, error));
-    require(error.code == SaveErrorCode::InvalidArgument);
+    require(error.code == SaveErrorCode::None);
     require(value.is_object());
     require(value.at("currentLocationId").get<std::string>() == "home");
 
@@ -95,7 +95,7 @@ void testSerializerRoundTrip()
 
     require(serializer.deserialize(value, restored, error));
     require(restored.world.currentLocationId == "home");
-    require(error.code == SaveErrorCode::InvalidArgument);
+    require(error.code == SaveErrorCode::None);
 }
 
 void testDeserializeFailureDoesNotChangeOwnedSection()
