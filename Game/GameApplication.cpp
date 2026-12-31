@@ -8,7 +8,8 @@
 
 #include <SDL3/SDL.h>
 
-#include <algorithm>\n#include <iostream>
+#include <algorithm>
+#include <iostream>
 #include <memory>
 #include <utility>
 
@@ -31,6 +32,7 @@ GameApplication::GameApplication(std::filesystem::path saveDirectory)
         m_characterNeedsSystem,
         m_characterRelationshipsSystem,
         m_characterRestSystem)
+    , m_scenarioExecution(m_scenarioRegistry)
     , m_saveSystem(m_saveManager, m_saveCodec, m_saveStorage)
     , m_saveDirectory(std::move(saveDirectory))
     , m_saveSlots(m_saveSystem, m_saveDirectory, PROVINCE_GAME_VERSION)
