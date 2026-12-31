@@ -1,5 +1,7 @@
 #include "Engine/Persistence/ISaveSectionSerializer.h"
 
+#include <nlohmann/json.hpp>
+
 #include <cstdlib>
 #include <string_view>
 #include <type_traits>
