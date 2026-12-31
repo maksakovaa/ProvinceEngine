@@ -196,4 +196,26 @@ if(BUILD_TESTING)
         NAME ProvinceEngineSaveSectionSerializerTests
         COMMAND ProvinceEngineSaveSectionSerializerTests
     )
+
+    add_executable(ProvinceEngineSaveManagerTests
+        Tests/Persistence/SaveManagerTests.cpp
+        Engine/Persistence/SaveManager.cpp
+        Engine/Persistence/GameState/GameStateIntegrityValidator.cpp
+        Engine/Gameplay/Characters/CharacterStateIntegrityValidator.cpp
+    )
+
+    target_include_directories(ProvinceEngineSaveManagerTests
+        PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}
+    )
+
+    target_link_libraries(ProvinceEngineSaveManagerTests
+        PRIVATE
+            nlohmann_json::nlohmann_json
+    )
+
+    add_test(
+        NAME ProvinceEngineSaveManagerTests
+        COMMAND ProvinceEngineSaveManagerTests
+    )
 endif()
