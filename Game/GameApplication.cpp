@@ -32,7 +32,7 @@ GameApplication::GameApplication(std::filesystem::path saveDirectory)
         m_characterRestSystem)
     , m_saveSystem(m_saveManager, m_saveCodec, m_saveStorage)
     , m_saveDirectory(std::move(saveDirectory))
-    , m_saveSlots(m_saveSystem, m_saveDirectory)
+    , m_saveSlots(m_saveSystem, m_saveDirectory, PROVINCE_GAME_VERSION)
 {
 }
 
@@ -196,6 +196,23 @@ SaveOperationResult GameApplication::removeSaveSlot(std::string_view slotId)
     }
 
     return m_saveSlots.remove(slotId);
+}
+
+SaveOperationResult GameApplication::renameSaveSlot(
+    std::string_view slotId,
+    std::string_view newTitle)
+{
+    if (!m_persistenceReady)
+    {
+        return SaveOperationResult({
+            SaveError{
+                SaveErrorCode::InvalidArgument, {}, {},
+                "Persistence has not been initialized"
+            }
+        });
+    }
+
+    return m_saveSlots.rename(slotId, newTitle);
 }
 
 void GameApplication::run()
