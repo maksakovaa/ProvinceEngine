@@ -10,6 +10,22 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 find_package(SDL3 CONFIG REQUIRED)
+
+include(FetchContent)
+
+# Save data is represented by nlohmann::json. Keep the dependency pinned
+# so builds use a reproducible JSON implementation.
+set(JSON_BuildTests OFF CACHE INTERNAL "")
+set(JSON_Install OFF CACHE INTERNAL "")
+
+FetchContent_Declare(
+    nlohmann_json
+    URL https://github.com/nlohmann/json/releases/download/v3.12.0/json.tar.xz
+    URL_HASH SHA256=42f6e95cad6ec532fd372391373363b62a14af6d771056dbfc86160e6dfff7aa
+    DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+)
+FetchContent_MakeAvailable(nlohmann_json)
+
 include(CTest)
 
 add_executable(ProvinceEngine
@@ -41,6 +57,7 @@ target_include_directories(ProvinceEngine
 target_link_libraries(ProvinceEngine
     PRIVATE
         SDL3::SDL3
+        nlohmann_json::nlohmann_json
 )
 
 if(BUILD_TESTING)
@@ -126,5 +143,24 @@ if(BUILD_TESTING)
     add_test(
         NAME ProvinceEngineGameStateIntegrityTests
         COMMAND ProvinceEngineGameStateIntegrityTests
+    )
+
+    add_executable(ProvinceEngineSaveValueTests
+        Tests/Persistence/SaveValueTests.cpp
+    )
+
+    target_include_directories(ProvinceEngineSaveValueTests
+        PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}
+    )
+
+    target_link_libraries(ProvinceEngineSaveValueTests
+        PRIVATE
+            nlohmann_json::nlohmann_json
+    )
+
+    add_test(
+        NAME ProvinceEngineSaveValueTests
+        COMMAND ProvinceEngineSaveValueTests
     )
 endif()
