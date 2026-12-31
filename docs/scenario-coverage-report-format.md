@@ -47,3 +47,11 @@ Each report is identified by `scenarioId` and `version`. It contains aggregate c
 `readReports` accepts only format version 1. It rejects malformed JSON, unknown fields, duplicate scenario/version pairs, duplicate fragment IDs or edges, invalid numeric values, and aggregate counts or observation flags inconsistent with the detailed entries. The reader returns all reports only when the complete document is valid.
 
 A fragment or transition with `observed: false` was not seen in the supplied execution trace. This is not proof that it is unreachable.
+
+## File storage
+
+`ScenarioCoverageReportFileStorage` writes and reads this diagnostic document at an explicit filesystem path. It is independent of `SaveSystem` and never modifies game state or save slots.
+
+Writes reuse the engine's atomic file-storage implementation: the complete JSON document is written to a temporary file beside the target, then renamed over the target. A failed write does not replace the previous report. The service creates missing parent directories.
+
+Read results distinguish file access failures, malformed JSON, and structurally invalid report documents. A failed read returns no partial reports.
