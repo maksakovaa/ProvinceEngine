@@ -39,6 +39,7 @@ add_executable(ProvinceEngine
     Engine/Persistence/SaveManager.cpp
     Engine/Persistence/SaveDocumentCodec.cpp
     Engine/Persistence/SaveFileStorage.cpp
+    Engine/Persistence/SaveSystem.cpp
     Engine/Gameplay/Characters/CharacterNeedsSystem.cpp
     Engine/Gameplay/Characters/NeedsTimeProcessor.cpp
     Engine/Gameplay/Characters/ProvinceNeedsRules.cpp
@@ -233,6 +234,31 @@ if(BUILD_TESTING)
     add_test(
         NAME ProvinceEngineSaveFileStorageTests
         COMMAND ProvinceEngineSaveFileStorageTests
+    )
+
+    add_executable(ProvinceEngineSaveSystemTests
+        Tests/Persistence/SaveSystemTests.cpp
+        Engine/Persistence/SaveSystem.cpp
+        Engine/Persistence/SaveManager.cpp
+        Engine/Persistence/SaveDocumentCodec.cpp
+        Engine/Persistence/SaveFileStorage.cpp
+        Engine/Persistence/GameState/GameStateIntegrityValidator.cpp
+        Engine/Gameplay/Characters/CharacterStateIntegrityValidator.cpp
+    )
+
+    target_include_directories(ProvinceEngineSaveSystemTests
+        PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}
+    )
+
+    target_link_libraries(ProvinceEngineSaveSystemTests
+        PRIVATE
+            nlohmann_json::nlohmann_json
+    )
+
+    add_test(
+        NAME ProvinceEngineSaveSystemTests
+        COMMAND ProvinceEngineSaveSystemTests
     )
 
     add_executable(ProvinceEngineSaveManagerTests
