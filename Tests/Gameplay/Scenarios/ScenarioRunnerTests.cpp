@@ -5,7 +5,7 @@
 
 namespace
 {
-void require(bool condition)
+void require(bool condition, const char* = "")
 {
     if (!condition)
         std::abort();
