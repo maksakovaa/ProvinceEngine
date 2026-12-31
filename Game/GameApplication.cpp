@@ -187,7 +187,20 @@ bool GameApplication::initializeScenarioContent()
         return false;
     }
 
+    auto graphDiagnostics = ScenarioGraphAnalyzer{}.analyzeAll(stagedRegistry);
+    for (const auto& analysis : graphDiagnostics)
+    {
+        for (const auto& diagnostic : analysis.diagnostics)
+        {
+            std::cerr << "Scenario graph [" << analysis.scenarioId << " v"
+                      << analysis.version << "]: " << diagnostic.message << '\\n';
+        }
+        if (analysis.hasErrors())
+            return false;
+    }
+
     m_scenarioRegistry = std::move(stagedRegistry);
+    m_scenarioGraphDiagnostics = std::move(graphDiagnostics);
     m_scenarioContentReady = true;
     return true;
 }
