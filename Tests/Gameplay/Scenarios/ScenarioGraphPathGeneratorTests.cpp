@@ -31,11 +31,11 @@ void testGeneratesDeterministicPathForEveryEdgeAndTerminal()
     require(result.paths.size() == 5);
     require(result.unreachableTransitions.empty());
     require(result.unreachableTerminalFragmentIds.empty());
-    require(result.paths[0].pathId == "auto/start/0/edge/0");
-    require(result.paths[1].pathId == "auto/start/0/edge/1");
-    require(result.paths[2].pathId == "auto/start/0/edge/2");
-    require(result.paths[3].pathId == "auto/start/0/terminal/0");
-    require(result.paths[4].pathId == "auto/start/0/terminal/1");
+    require(result.paths[0].pathId == "auto/start/0/edge/0/variant/0");
+    require(result.paths[1].pathId == "auto/start/0/edge/1/variant/0");
+    require(result.paths[2].pathId == "auto/start/0/edge/2/variant/0");
+    require(result.paths[3].pathId == "auto/start/0/terminal/0/variant/0");
+    require(result.paths[4].pathId == "auto/start/0/terminal/1/variant/0");
 }
 
 void testTransitionBindingsBecomeOrderedResumeSignals()
@@ -90,17 +90,25 @@ void testReportsUnreachableEdgesAndTerminals()
     require(result.unreachableTerminalFragmentIds.front() == "orphan");
 }
 
-void testRejectsInvalidOrDuplicateSignalBindings()
+void testRejectsUnknownSignalBindingsAndGeneratesAlternatives()
 {
     ScenarioWaitResolutionInput signal;
     signal.events.push_back("event");
     const auto unknown = ScenarioGraphPathGenerator{}.generate(
         branchingDefinition(), {{"missing", "edge", signal}});
     require(!unknown.succeeded());
-    const auto duplicate = ScenarioGraphPathGenerator{}.generate(
-        branchingDefinition(), {{"start", "decision", signal},
-                                {"start", "decision", signal}});
-    require(!duplicate.succeeded());
+
+    ScenarioWaitResolutionInput accept;
+    accept.choices.push_back({"", "main_choice", "accept"});
+    ScenarioWaitResolutionInput decline;
+    decline.choices.push_back({"", "main_choice", "decline"});
+    const auto alternatives = ScenarioGraphPathGenerator{}.generate(
+        branchingDefinition(),
+        {{"start", "decision", accept}, {"start", "decision", decline}});
+    require(alternatives.succeeded());
+    require(alternatives.paths.size() == 10);
+    require(alternatives.paths[0].resumeSignals.front().choices.front().optionId == "accept");
+    require(alternatives.paths[1].resumeSignals.front().choices.front().optionId == "decline");
 }
 
 void testPathLimitIsExplicit()
@@ -129,7 +137,7 @@ int main()
     testTransitionBindingsBecomeOrderedResumeSignals();
     testPathsAreScopedToTheirEntryFragment();
     testReportsUnreachableEdgesAndTerminals();
-    testRejectsInvalidOrDuplicateSignalBindings();
+    testRejectsUnknownSignalBindingsAndGeneratesAlternatives();
     testPathLimitIsExplicit();
     testRejectsZeroPathLimitAndInvalidGraph();
 }
