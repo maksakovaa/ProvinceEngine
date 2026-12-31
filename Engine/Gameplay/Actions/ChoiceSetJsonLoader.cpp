@@ -3,6 +3,7 @@
 #include <nlohmann/json.hpp>
 
 #include <cmath>
+#include <initializer_list>
 #include <set>
 #include <string>
 #include <utility>
@@ -293,8 +294,13 @@ ChoiceSetJsonLoadResult ChoiceSetJsonLoader::load(
                 "Expected schemaVersion and choiceSets fields"};
     }
 
-    const auto version = root.at("schemaVersion").get<std::int64_t>();
-    if (version != 1)
+    const auto& rawVersion = root.at("schemaVersion");
+    const bool supportedVersion =
+        rawVersion.is_number_unsigned()
+            ? rawVersion.get<std::uint64_t>() == 1
+            : rawVersion.is_number_integer()
+                && rawVersion.get<std::int64_t>() == 1;
+    if (!supportedVersion)
     {
         return {ChoiceSetJsonLoadStatus::InvalidDocument, 0,
                 "$.schemaVersion", "Unsupported choice content schema version"};
