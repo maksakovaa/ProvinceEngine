@@ -38,6 +38,7 @@ add_executable(ProvinceEngine
     Engine/Gameplay/Scenarios/ScenarioTraceAnalyzer.cpp
     Engine/Gameplay/Scenarios/ScenarioCoverageAnalyzer.cpp
     Engine/Gameplay/Scenarios/ScenarioCoverageJsonExporter.cpp
+    Engine/Gameplay/Scenarios/ScenarioCoverageReportFileStorage.cpp
     Engine/Gameplay/Scenarios/ScenarioScheduler.cpp
     Engine/Gameplay/Scenarios/ScenarioWaitResolver.cpp
     Engine/Gameplay/Scenarios/ScenarioWakeupCoordinator.cpp
@@ -313,6 +314,29 @@ if(BUILD_TESTING)
     add_executable(ProvinceEngineScenarioCoverageJsonExporterTests
         Tests/Gameplay/Scenarios/ScenarioCoverageJsonExporterTests.cpp
         Engine/Gameplay/Scenarios/ScenarioCoverageJsonExporter.cpp
+        Engine/Gameplay/Scenarios/ScenarioCoverageReportFileStorage.cpp
+    )
+
+    add_executable(ProvinceEngineScenarioCoverageReportFileStorageTests
+        Tests/Gameplay/Scenarios/ScenarioCoverageReportFileStorageTests.cpp
+        Engine/Gameplay/Scenarios/ScenarioCoverageReportFileStorage.cpp
+        Engine/Gameplay/Scenarios/ScenarioCoverageJsonExporter.cpp
+        Engine/Persistence/SaveFileStorage.cpp
+    )
+
+    target_include_directories(ProvinceEngineScenarioCoverageReportFileStorageTests
+        PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}
+    )
+
+    target_link_libraries(ProvinceEngineScenarioCoverageReportFileStorageTests
+        PRIVATE
+            nlohmann_json::nlohmann_json
+    )
+
+    add_test(
+        NAME ProvinceEngineScenarioCoverageReportFileStorageTests
+        COMMAND ProvinceEngineScenarioCoverageReportFileStorageTests
     )
 
     target_include_directories(ProvinceEngineScenarioCoverageJsonExporterTests
