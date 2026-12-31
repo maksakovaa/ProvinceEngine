@@ -26,7 +26,7 @@ int main(int argc, char* argv[])
         if (preferencePath == nullptr)
         {
             std::cerr << "Could not determine the user save directory: "
-                      << SDL_GetError() << '\\n';
+                      << SDL_GetError() << '\n';
             return 1;
         }
 
