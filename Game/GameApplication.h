@@ -24,8 +24,11 @@
 #include "../Engine/Persistence/SaveSlotSortOrder.h"
 #include "../Engine/Platform/SDL/SdlApplication.h"
 
+#include <cstddef>
+#include <cstdint>
 #include <filesystem>
-#include <cstddef>\n#include <cstdint>\n#include <string_view>
+#include <string>
+#include <string_view>
 
 enum class ScenarioStartStatus
 {
