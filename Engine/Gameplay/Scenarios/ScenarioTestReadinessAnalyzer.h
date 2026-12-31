@@ -3,6 +3,8 @@
 #include "ScenarioGraphPathGenerator.h"
 #include "ScenarioGraphAnalyzer.h"
 
+#include <cstddef>
+#include <cstdint>
 #include <string>
 #include <vector>
 
