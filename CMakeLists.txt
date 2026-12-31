@@ -42,6 +42,7 @@ add_executable(ProvinceEngine
     Engine/Persistence/SaveSystem.cpp
     Engine/Persistence/WorldSaveSerializer.cpp
     Engine/Persistence/TimeSaveSerializer.cpp
+    Engine/Persistence/CharactersSaveSerializer.cpp
     Engine/Gameplay/Characters/CharacterNeedsSystem.cpp
     Engine/Gameplay/Characters/NeedsTimeProcessor.cpp
     Engine/Gameplay/Characters/ProvinceNeedsRules.cpp
@@ -282,6 +283,26 @@ if(BUILD_TESTING)
     add_test(
         NAME ProvinceEngineGameStateSectionSerializersTests
         COMMAND ProvinceEngineGameStateSectionSerializersTests
+    )
+
+    add_executable(ProvinceEngineCharactersSaveSerializerTests
+        Tests/Persistence/CharactersSaveSerializerTests.cpp
+        Engine/Persistence/CharactersSaveSerializer.cpp
+    )
+
+    target_include_directories(ProvinceEngineCharactersSaveSerializerTests
+        PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}
+    )
+
+    target_link_libraries(ProvinceEngineCharactersSaveSerializerTests
+        PRIVATE
+            nlohmann_json::nlohmann_json
+    )
+
+    add_test(
+        NAME ProvinceEngineCharactersSaveSerializerTests
+        COMMAND ProvinceEngineCharactersSaveSerializerTests
     )
 
     add_executable(ProvinceEngineSaveManagerTests
