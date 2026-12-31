@@ -193,7 +193,7 @@ bool GameApplication::initializeScenarioContent()
         for (const auto& diagnostic : analysis.diagnostics)
         {
             std::cerr << "Scenario graph [" << analysis.scenarioId << " v"
-                      << analysis.version << "]: " << diagnostic.message << '\\n';
+                      << analysis.version << "]: " << diagnostic.message << '\n';
         }
         if (analysis.hasErrors())
             return false;
