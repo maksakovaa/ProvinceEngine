@@ -759,6 +759,7 @@ if(BUILD_TESTING)
         Engine/Gameplay/Scenarios/ScenarioRegistry.cpp
         Engine/Gameplay/Scenarios/ScenarioDefinitionJsonLoader.cpp
         Engine/Gameplay/Scenarios/ScenarioGraphAnalyzer.cpp
+        Engine/Gameplay/Scenarios/ScenarioCoverageAnalyzer.cpp
         Engine/Core/GameLoop/GameLoop.cpp
         Engine/Gameplay/Characters/CharacterRepository.cpp
         Engine/Gameplay/Characters/CharacterRelationshipsRepository.cpp
