@@ -118,6 +118,7 @@ bool encodeFrame(const ScriptFrame& frame, Json& output)
 
     output = {
         {"scenarioId", frame.scenarioId()},
+        {"scenarioVersion", frame.scenarioVersion()},
         {"fragmentId", frame.fragmentId()},
         {"returnPointId", frame.returnPointId()},
         {"arguments", std::move(arguments)},
@@ -135,6 +136,8 @@ bool decodeFrame(
     if (!input.is_object()
         || !input.contains("scenarioId") || !input.at("scenarioId").is_string()
         || !input.contains("fragmentId") || !input.at("fragmentId").is_string()
+        || (input.contains("scenarioVersion")
+            && !input.at("scenarioVersion").is_number_unsigned())
         || !input.contains("returnPointId") || !input.at("returnPointId").is_string()
         || !input.contains("arguments") || !input.contains("locals"))
         return fail(error, path, "Invalid execution frame");
@@ -151,7 +154,9 @@ bool decodeFrame(
         input.at("fragmentId").get<std::string>(),
         input.at("returnPointId").get<std::string>(),
         std::move(arguments),
-        std::move(locals));
+        std::move(locals),
+        input.contains("scenarioVersion")
+            ? input.at("scenarioVersion").get<std::uint32_t>() : 1);
 
     if (!frame.isValid())
         return fail(error, path, "Frame scenarioId and fragmentId must not be empty");
