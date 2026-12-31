@@ -33,7 +33,8 @@ ChoiceAvailabilityResult ChoiceAvailabilityService::availableOptions(
             instance.instanceId,
             instance.scenarioId,
             choiceSetId,
-            option.optionId};
+            option.optionId,
+            option.condition ? &*option.condition : nullptr};
 
         if (evaluator.isAvailable(query))
             result.options.push_back(option);
