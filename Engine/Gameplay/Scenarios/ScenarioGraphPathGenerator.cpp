@@ -203,16 +203,27 @@ ScenarioGraphPathGenerationResult ScenarioGraphPathGenerator::generate(
             const auto& terminal = definition.graph->terminalFragmentIds[terminalIndex];
             auto path = shortestPath(adjacency, entry, terminal);
             if (entry != terminal && path.empty())
-            {
-                result.unreachableTerminalFragmentIds.push_back(terminal);
                 continue;
-            }
             appendPath(entry, entrySuffix + "/terminal/" + std::to_string(terminalIndex), path);
             if (result.truncated)
                 break;
         }
         if (result.truncated)
             break;
+    }
+
+    for (const auto& terminal : definition.graph->terminalFragmentIds)
+    {
+        const bool reachable = std::any_of(
+            definition.graph->entryFragmentIds.begin(),
+            definition.graph->entryFragmentIds.end(),
+            [&](const std::string& entry)
+            {
+                return entry == terminal
+                    || !shortestPath(adjacency, entry, terminal).empty();
+            });
+        if (!reachable)
+            result.unreachableTerminalFragmentIds.push_back(terminal);
     }
 
     for (const auto& edge : definition.graph->transitions)
