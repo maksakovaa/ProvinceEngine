@@ -4,6 +4,20 @@
 #include <string>
 #include <variant>
 
+enum class ScenarioResumeReason
+{
+    PlayerChoice,
+    GameTime,
+    Event
+};
+
+// Data delivered to a resumed scenario. It remains in GameState until consumed.
+struct ScenarioResumeInput
+{
+    ScenarioResumeReason reason = ScenarioResumeReason::Event;
+    std::string payload;
+};
+
 // Persistent description of why an instance is suspended.
 // These values are data-only and contain no scheduler/coroutine handles.
 struct NoScenarioWait
