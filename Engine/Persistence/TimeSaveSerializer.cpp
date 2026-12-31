@@ -16,22 +16,22 @@ bool readInt(
         return false;
 
     const SaveValue& value = object.at(key);
-    if (value.is_number_integer())
+    if (value.is_number_unsigned())
     {
-        const auto number = value.get<std::int64_t>();
-        if (number < std::numeric_limits<int>::min()
-            || number > std::numeric_limits<int>::max())
+        const auto number = value.get<std::uint64_t>();
+        if (number > static_cast<std::uint64_t>(
+                std::numeric_limits<int>::max()))
             return false;
 
         output = static_cast<int>(number);
         return true;
     }
 
-    if (value.is_number_unsigned())
+    if (value.is_number_integer())
     {
-        const auto number = value.get<std::uint64_t>();
-        if (number > static_cast<std::uint64_t>(
-                std::numeric_limits<int>::max()))
+        const auto number = value.get<std::int64_t>();
+        if (number < std::numeric_limits<int>::min()
+            || number > std::numeric_limits<int>::max())
             return false;
 
         output = static_cast<int>(number);
