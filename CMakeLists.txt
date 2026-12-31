@@ -130,6 +130,20 @@ if(BUILD_TESTING)
         Engine/Gameplay/Scenarios/ScenarioRegistry.cpp
     )
 
+    add_executable(ProvinceEngineScenarioTaskTests
+        Tests/Gameplay/Scenarios/ScenarioTaskTests.cpp
+    )
+
+    target_include_directories(ProvinceEngineScenarioTaskTests
+        PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}
+    )
+
+    add_test(
+        NAME ProvinceEngineScenarioTaskTests
+        COMMAND ProvinceEngineScenarioTaskTests
+    )
+
     target_include_directories(ProvinceEngineScenarioRegistryTests
         PRIVATE
             ${CMAKE_CURRENT_SOURCE_DIR}
