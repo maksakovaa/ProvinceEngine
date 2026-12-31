@@ -6,6 +6,11 @@
 
 namespace
 {
+ScenarioTask createTestFragment(ScriptExecutionContext)
+{
+    co_return;
+}
+
 void require(bool condition, const char* message)
 {
     if (!condition)
@@ -35,6 +40,12 @@ void testLoadsDefinitionsAndKeepsFactoriesSeparate()
     require(first && first->fragmentIds.size() == 3, "register first version");
     require(second && second->fragmentIds[1] == "alternate", "register second version");
     require(registry.factoryCount() == 0, "JSON does not register executable factories");
+    require(registry.registerFragmentFactory(
+                "intro", 1, "start", &createTestFragment)
+                == ScenarioFragmentRegistrationStatus::Registered,
+            "register C++ factory for JSON-declared fragment");
+    require(registry.hasFactory("intro", 1, "start"),
+            "factory is linked to declared fragment");
 }
 
 void testRejectsMalformedJsonAndUnsupportedSchema()
