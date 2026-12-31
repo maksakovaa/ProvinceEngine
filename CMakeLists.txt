@@ -31,6 +31,7 @@ include(CTest)
 add_executable(ProvinceEngine
     Engine/Core/GameLoop/GameLoop.cpp
     Engine/Gameplay/Scenarios/ScenarioRuntime.cpp
+    Engine/Gameplay/Scenarios/ScenarioRunner.cpp
     Engine/Gameplay/Scenarios/ScenarioRegistry.cpp
     Engine/Gameplay/Scenarios/ScenarioScheduler.cpp
     Engine/Gameplay/Characters/CharacterRepository.cpp
