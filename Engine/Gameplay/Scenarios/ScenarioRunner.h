@@ -10,7 +10,6 @@
 
 enum class ScenarioRunStatus
 {
-    Advanced,
     Waiting,
     Completed,
     InstructionBudgetExhausted,
@@ -31,16 +30,16 @@ struct ScenarioRunResult
 
     bool succeeded() const noexcept
     {
-        return status == ScenarioRunStatus::Advanced
-            || status == ScenarioRunStatus::Waiting
+        return status == ScenarioRunStatus::Waiting
             || status == ScenarioRunStatus::Completed
             || status == ScenarioRunStatus::InstructionBudgetExhausted;
     }
 };
 
-// Executes one instruction boundary at a time. Coroutine frames are created
-// for a single step and destroyed before persistent state is mutated. The
-// saved ScriptFrame fragment ID is therefore the restart point after a load.
+// Executes one instruction boundary at a time. Each registered fragment
+// factory must be restartable from the frame's fragment ID and yield at most
+// one instruction. The temporary coroutine is destroyed before persistent
+// state changes; continuation IDs select the next factory after a load.
 class ScenarioRunner final
 {
 public:
