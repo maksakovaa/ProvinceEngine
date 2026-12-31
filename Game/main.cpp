@@ -17,7 +17,7 @@ int main(int argc, char* argv[])
     }
     else if (argc != 1)
     {
-        std::cerr << "Usage: ProvinceEngine [--save-dir <path>]\\n";
+        std::cerr << "Usage: ProvinceEngine [--save-dir <path>]\n";
         return 2;
     }
     else
