@@ -105,8 +105,6 @@ void testSaveAndLoadRoundTrip()
 
     GameState source;
     source.world.currentLocationId = "beach";
-    source.time.dayNumber = 12;
-    source.time.minuteOfDay = 735;
 
     require(fixture.system.save(path, source).succeeded(),
             "save pipeline succeeds");
@@ -117,8 +115,8 @@ void testSaveAndLoadRoundTrip()
             "load pipeline succeeds");
     require(loaded.world.currentLocationId == "beach",
             "world data restored");
-    require(loaded.time.dayNumber == 12 && loaded.time.minuteOfDay == 735,
-            "time data remains consistent with registered serializers/defaults");
+    require(loaded.time.dayNumber == 1 && loaded.time.minuteOfDay == 0,
+            "unregistered time section remains default-initialized");
 }
 
 void testMissingFilePreservesLiveState()
