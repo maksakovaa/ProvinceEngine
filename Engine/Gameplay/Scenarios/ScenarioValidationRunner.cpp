@@ -102,6 +102,17 @@ ScenarioValidationResult ScenarioValidationRunner::validate(
         || options.instructionBudgetPerEntry == 0
         || !validPaths(options.paths)
         || !std::all_of(
+            options.paths.begin(), options.paths.end(),
+            [&](const ScenarioValidationPath& path)
+            {
+                return path.entryFragmentId.empty()
+                    || std::find(
+                        definition.graph->entryFragmentIds.begin(),
+                        definition.graph->entryFragmentIds.end(),
+                        path.entryFragmentId)
+                        != definition.graph->entryFragmentIds.end();
+            })
+        || !std::all_of(
             definition.fragmentIds.begin(), definition.fragmentIds.end(),
             [&](const std::string& fragmentId)
             {
@@ -127,6 +138,9 @@ ScenarioValidationResult ScenarioValidationRunner::validate(
         for (std::size_t i = 0; i < definition.graph->entryFragmentIds.size(); ++i)
         {
             const auto& entryFragment = definition.graph->entryFragmentIds[i];
+            if (!path.entryFragmentId.empty()
+                && path.entryFragmentId != entryFragment)
+                continue;
             if (!registry.hasFactory(definition.scenarioId, definition.version, entryFragment))
             {
                 result.status = ScenarioValidationStatus::InvalidDefinition;
