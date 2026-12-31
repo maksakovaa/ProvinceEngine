@@ -36,14 +36,7 @@ ScenarioInstanceState* findInstance(
     return found;
 }
 
-ScenarioRunResult result(
-    ScenarioRunStatus status,
-    const std::string& id,
-    std::size_t processed,
-    std::exception_ptr exception = {})
-{
-    return {status, id, processed, std::move(exception)};
-}
+
 }
 
 ScenarioRunResult ScenarioRunner::run(
@@ -261,11 +254,11 @@ ScenarioRunResult ScenarioRunner::run(
         {
             if (instance->execution.depth() < 2)
             {
+                trace.push_back({ScenarioTraceEventKind::Return, id,
+                    frame->scenarioId(), frame->scenarioVersion(), frame->fragmentId()});
                 state.scenarios.instances.erase(
                     state.scenarios.instances.begin()
                     + static_cast<std::ptrdiff_t>(instanceIndex));
-                trace.push_back({ScenarioTraceEventKind::Return, id,
-                    frame->scenarioId(), frame->scenarioVersion(), frame->fragmentId()});
                 return finish(ScenarioRunStatus::Completed);
             }
 
