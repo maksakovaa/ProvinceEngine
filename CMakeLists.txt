@@ -75,6 +75,20 @@ target_link_libraries(ProvinceEngine
 )
 
 if(BUILD_TESTING)
+    add_executable(ProvinceEngineScriptExecutionStackTests
+        Tests/Gameplay/Scenarios/ScriptExecutionStackTests.cpp
+    )
+
+    target_include_directories(ProvinceEngineScriptExecutionStackTests
+        PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}
+    )
+
+    add_test(
+        NAME ProvinceEngineScriptExecutionStackTests
+        COMMAND ProvinceEngineScriptExecutionStackTests
+    )
+
     add_executable(ProvinceEngineScriptExecutionContextTests
         Tests/Gameplay/Scenarios/ScriptExecutionContextTests.cpp
     )
