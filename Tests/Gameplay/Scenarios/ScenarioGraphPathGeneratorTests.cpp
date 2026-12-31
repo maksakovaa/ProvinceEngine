@@ -75,6 +75,7 @@ void testPathsAreScopedToTheirEntryFragment()
         }
     }
     require(foundAcceptedEntry);
+    require(result.unreachableTerminalFragmentIds.empty());
 }
 
 void testReportsUnreachableEdgesAndTerminals()
