@@ -121,6 +121,22 @@ void testInvalidScenarioWaitIsDetected()
         "scenarios.instances"));
 }
 
+void testPendingResumeInputRequiresNoActiveWait()
+{
+    GameState state;
+    ScenarioInstanceState instance;
+    instance.instanceId = "resumed";
+    instance.scenarioId = "main";
+    require(instance.execution.push(ScriptFrame("main", "next")));
+    instance.waitState = EventWait{"event", "resume"};
+    instance.pendingResumeInput = ScenarioResumeInput{ScenarioResumeReason::Event, "event"};
+    state.scenarios.instances.push_back(std::move(instance));
+
+    const GameStateIntegrityValidator validator;
+    require(containsIssue(validator.validate(state),
+        GameStateIntegrityIssueType::ScenarioStateInvalid, "scenarios.instances"));
+}
+
 void testDuplicateScenarioInstanceIdsAreDetected()
 {
     GameState state;
@@ -222,6 +238,7 @@ int main()
     testCharacterIntegrityIssueIsIncluded();
     testInvalidScenarioWaitIsDetected();
     testDuplicateScenarioInstanceIdsAreDetected();
+    testPendingResumeInputRequiresNoActiveWait();
     testWorldMayHaveNoInitialLocation();
     testGameStateSwapIsNoexcept();
     testGameStateSwapExchangesAllSections();
