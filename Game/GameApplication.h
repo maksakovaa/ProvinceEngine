@@ -18,14 +18,16 @@
 #include "../Engine/Persistence/SaveDocumentCodec.h"
 #include "../Engine/Persistence/SaveFileStorage.h"
 #include "../Engine/Persistence/SaveSystem.h"
+#include "../Engine/Persistence/SaveSlotManager.h"
 #include "../Engine/Platform/SDL/SdlApplication.h"
 
 #include <filesystem>
+#include <string_view>
 
 class GameApplication
 {
 public:
-    GameApplication();
+    explicit GameApplication(std::filesystem::path saveDirectory);
 
     bool initialize();
     void run();
@@ -33,6 +35,12 @@ public:
 
     SaveOperationResult saveGame(const std::filesystem::path& path);
     SaveOperationResult loadGame(const std::filesystem::path& path);
+
+    SaveOperationResult saveSlot(std::string_view slotId);
+    SaveOperationResult loadSlot(std::string_view slotId);
+    bool saveSlotExists(std::string_view slotId) const;
+    SaveSlotListResult listSaveSlots() const;
+    SaveOperationResult removeSaveSlot(std::string_view slotId);
 
 private:
     bool configurePersistence();
@@ -61,5 +69,7 @@ private:
     SaveDocumentCodec m_saveCodec;
     SaveFileStorage m_saveStorage;
     SaveSystem m_saveSystem;
+    std::filesystem::path m_saveDirectory;
+    SaveSlotManager m_saveSlots;
     bool m_persistenceReady = false;
 };
