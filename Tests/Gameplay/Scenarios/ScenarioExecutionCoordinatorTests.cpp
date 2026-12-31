@@ -51,7 +51,7 @@ void testSignalWakesAndRunsScenarioInOneCycle()
     ScenarioExecutionCoordinator coordinator{registry};
 
     ScenarioExecutionInput initial;
-    initial.deferredRunnableInstanceIds.push_back("one");
+    initial.runnableInstanceIds.push_back("one");
     const auto first = coordinator.process(state, initial, 4, 4);
     require(first.runs.size() == 1);
     require(first.runs.front().status == ScenarioRunStatus::Waiting);
@@ -81,16 +81,16 @@ void testInstructionBudgetDefersRunnableInstance()
     ScenarioExecutionCoordinator coordinator{registry};
 
     ScenarioExecutionInput initial;
-    initial.deferredRunnableInstanceIds.push_back("one");
+    initial.runnableInstanceIds.push_back("one");
     const auto first = coordinator.process(state, initial, 0, 1);
     require(first.instructionsProcessed == 1);
     require(first.runs.size() == 1);
     require(first.runs.front().status == ScenarioRunStatus::InstructionBudgetExhausted);
-    require(first.deferredRunnableInstanceIds.size() == 1);
-    require(first.deferredRunnableInstanceIds.front() == "one");
+    require(first.runnableInstanceIds.size() == 1);
+    require(first.runnableInstanceIds.front() == "one");
 
     ScenarioExecutionInput next;
-    next.deferredRunnableInstanceIds = first.deferredRunnableInstanceIds;
+    next.runnableInstanceIds = first.runnableInstanceIds;
     const auto second = coordinator.process(state, next, 0, 1);
     require(second.instructionsProcessed == 1);
     require(second.runs.size() == 1);
