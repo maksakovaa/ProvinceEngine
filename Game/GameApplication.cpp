@@ -204,6 +204,11 @@ PlayerActionResult GameApplication::dispatchPlayerAction(
                     return {PlayerActionStatus::ScenarioNotWaiting};
                 }
 
+                const ChoiceOption* option = m_choiceRegistry.findOption(
+                    value.choiceSetId, value.optionId);
+                if (!option || !option->enabled)
+                    return {PlayerActionStatus::InvalidOption};
+
                 const auto existing = std::find_if(
                     m_pendingScenarioChoices.begin(),
                     m_pendingScenarioChoices.end(),
