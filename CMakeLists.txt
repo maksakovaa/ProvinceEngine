@@ -36,6 +36,7 @@ add_executable(ProvinceEngine
     Engine/Gameplay/Scenarios/ScenarioDefinitionJsonLoader.cpp
     Engine/Gameplay/Scenarios/ScenarioGraphAnalyzer.cpp
     Engine/Gameplay/Scenarios/ScenarioTraceAnalyzer.cpp
+    Engine/Gameplay/Scenarios/ScenarioValidationRunner.cpp
     Engine/Gameplay/Scenarios/ScenarioCoverageAnalyzer.cpp
     Engine/Gameplay/Scenarios/ScenarioCoverageJsonExporter.cpp
     Engine/Gameplay/Scenarios/ScenarioCoverageReportFileStorage.cpp
@@ -293,6 +294,29 @@ if(BUILD_TESTING)
     add_test(
         NAME ProvinceEngineScenarioTraceAnalyzerTests
         COMMAND ProvinceEngineScenarioTraceAnalyzerTests
+    )
+
+    add_executable(ProvinceEngineScenarioValidationRunnerTests
+        Tests/Gameplay/Scenarios/ScenarioValidationRunnerTests.cpp
+        Engine/Gameplay/Scenarios/ScenarioValidationRunner.cpp
+        Engine/Gameplay/Scenarios/ScenarioExecutionCoordinator.cpp
+        Engine/Gameplay/Scenarios/ScenarioRunner.cpp
+        Engine/Gameplay/Scenarios/ScenarioWaitResolver.cpp
+        Engine/Gameplay/Scenarios/ScenarioScheduler.cpp
+        Engine/Gameplay/Scenarios/ScenarioRuntime.cpp
+        Engine/Gameplay/Scenarios/ScenarioRegistry.cpp
+        Engine/Gameplay/Scenarios/ScenarioGraphAnalyzer.cpp
+        Engine/Gameplay/Scenarios/ScenarioTraceAnalyzer.cpp
+    )
+
+    target_include_directories(ProvinceEngineScenarioValidationRunnerTests
+        PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}
+    )
+
+    add_test(
+        NAME ProvinceEngineScenarioValidationRunnerTests
+        COMMAND ProvinceEngineScenarioValidationRunnerTests
     )
 
     add_executable(ProvinceEngineScenarioCoverageAnalyzerTests
