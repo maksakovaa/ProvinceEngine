@@ -9,6 +9,7 @@
 
 #include <iostream>
 #include <memory>
+#include <utility>
 
 GameApplication::GameApplication()
     : m_worldService(m_gameState.world)
