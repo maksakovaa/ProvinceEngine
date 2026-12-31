@@ -45,10 +45,13 @@ ChoiceRegistrationStatus ChoiceRegistry::registerChoiceSets(
 
     // Build the replacement map first. If allocation or copying throws,
     // the live registry remains untouched.
-    auto updated = m_choiceSets;
+    std::map<std::string, ChoiceSet, std::less<>> staged;
     for (auto& choiceSet : choiceSets)
-        updated.emplace(choiceSet.choiceSetId, std::move(choiceSet));
-    m_choiceSets.swap(updated);
+        staged.emplace(choiceSet.choiceSetId, std::move(choiceSet));
+
+    // map::merge transfers preallocated nodes and keeps references to existing
+    // registry entries stable.
+    m_choiceSets.merge(staged);
     return ChoiceRegistrationStatus::Registered;
 }
 
