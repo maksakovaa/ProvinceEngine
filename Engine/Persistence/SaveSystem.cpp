@@ -92,10 +92,10 @@ SaveOperationResult decodeMetadata(
 
     if (!readInt64(*createdAt, parsed.createdAt)
         || !readInt64(*updatedAt, parsed.updatedAt)
-        || parsed.createdAt < 0 || parsed.updatedAt < 0)
+        || parsed.createdAt < 0 || parsed.updatedAt < parsed.createdAt)
     {
         return metadataError(SaveErrorCode::InvalidSaveStructure, path,
-                             "Save metadata timestamps must be non-negative integers.");
+                             "Save metadata timestamps must be non-negative and updatedAt must not precede createdAt.");
     }
 
     output = std::move(parsed);
@@ -119,7 +119,7 @@ bool isValidMetadata(const SaveMetadata& metadata)
     return metadata.metadataVersion == SaveMetadata::CurrentVersion
         && !metadata.title.empty()
         && metadata.createdAt >= 0
-        && metadata.updatedAt >= 0;
+        && metadata.updatedAt >= metadata.createdAt;
 }
 }
 
