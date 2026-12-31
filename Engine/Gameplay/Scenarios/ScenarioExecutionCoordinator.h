@@ -14,14 +14,15 @@ struct ScenarioExecutionInput
 {
     ScenarioWaitResolutionInput signals;
     std::vector<ScenarioResumeRequest> deferredResumeRequests;
-    std::vector<std::string> deferredRunnableInstanceIds;
+    // New instances and previously deferred runnable instances to execute.
+    std::vector<std::string> runnableInstanceIds;
 };
 
 struct ScenarioExecutionResult
 {
     ScenarioScheduleResult scheduling;
     std::vector<ScenarioRunResult> runs;
-    std::vector<std::string> deferredRunnableInstanceIds;
+    std::vector<std::string> runnableInstanceIds;
     std::size_t instructionsProcessed = 0;
 };
 
