@@ -3,6 +3,8 @@
 #include "Engine/Persistence/TimeSaveSerializer.h"
 #include "Engine/Persistence/CharactersSaveSerializer.h"
 #include "Engine/Persistence/CharacterRelationshipsSaveSerializer.h"
+#include "Engine/Persistence/SaveSlotSortOrder.h"
+#include "Engine/Persistence/SaveSlotMetadataStatus.h"
 
 #include <atomic>
 #include <chrono>
@@ -158,6 +160,122 @@ void testLegacySaveIsListedAndCanBeRenamed()
             "upgrading legacy slot records current game version");
 }
 
+void testCreateWithTitleAndDuplicateRejection()
+{
+    TemporaryDirectory directory;
+    Fixture fixture(directory.path());
+    GameState state;
+    state.world.currentLocationId = "library";
+
+    require(fixture.slots.create("manual_1", "Моё сохранение", state).succeeded(),
+            "create slot with user title");
+    require(fixture.slots.exists("manual_1"), "created slot exists");
+
+    SaveSlotInfo info;
+    require(fixture.slots.getInfo("manual_1", info).succeeded(),
+            "get info for created slot");
+    require(info.id == "manual_1", "slot info contains ID");
+    require(info.title == "Моё сохранение", "slot info contains custom title");
+    require(info.gameVersion == "0.1.0", "slot info contains game version");
+    require(info.metadataStatus == SaveSlotMetadataStatus::Valid,
+            "created slot metadata is valid");
+
+    const auto duplicate = fixture.slots.create("manual_1", "Другое название", state);
+    require(!duplicate.succeeded(), "duplicate slot creation rejected");
+    require(duplicate.errors().front().code == SaveErrorCode::InvalidArgument,
+            "duplicate creation has InvalidArgument");
+
+    SaveMetadata metadata;
+    require(fixture.slots.readMetadata("manual_1", metadata).succeeded(),
+            "read metadata after duplicate create");
+    require(metadata.title == "Моё сохранение",
+            "duplicate create did not overwrite existing title");
+}
+
+void testGetInfoForMissingSlotDoesNotMutateOutput()
+{
+    TemporaryDirectory directory;
+    Fixture fixture(directory.path());
+    SaveSlotInfo info;
+    info.id = "keep";
+    info.title = "keep title";
+
+    const auto result = fixture.slots.getInfo("missing", info);
+    require(!result.succeeded(), "getInfo fails for missing slot");
+    require(result.errors().front().code == SaveErrorCode::SaveSlotNotFound,
+            "missing getInfo reports SaveSlotNotFound");
+    require(info.id == "keep" && info.title == "keep title",
+            "getInfo leaves output unchanged on failure");
+}
+
+void testLegacyAndInvalidMetadataStatuses()
+{
+    TemporaryDirectory directory;
+    Fixture fixture(directory.path());
+    GameState state;
+    require(fixture.system.save(directory.path() / "legacy.sav", state).succeeded(),
+            "create legacy save");
+
+    std::ofstream(directory.path() / "invalid.sav")
+        << R"({"formatVersion":1,"metadata":{"metadataVersion":99,"title":"bad","gameVersion":"0.1.0","createdAt":1,"updatedAt":1},"sections":{}})";
+
+    const auto result = fixture.slots.list(SaveSlotSortOrder::IdAscending);
+    require(result.succeeded() && result.slots().size() == 2,
+            "legacy and invalid slots remain visible");
+
+    require(result.slots()[0].id == "invalid", "invalid slot first by ID");
+    require(result.slots()[0].metadataStatus == SaveSlotMetadataStatus::Invalid,
+            "corrupt metadata is marked Invalid");
+    require(result.slots()[0].title == "invalid",
+            "invalid metadata uses safe fallback title");
+
+    require(result.slots()[1].id == "legacy", "legacy slot second by ID");
+    require(result.slots()[1].metadataStatus == SaveSlotMetadataStatus::Legacy,
+            "missing metadata is marked Legacy");
+}
+
+void testSortOrders()
+{
+    TemporaryDirectory directory;
+    Fixture fixture(directory.path());
+    GameState state;
+
+    require(fixture.slots.create("older", "Older", state).succeeded(),
+            "create older slot");
+    require(fixture.slots.create("newer", "Newer", state).succeeded(),
+            "create newer slot");
+
+    SaveMetadata older;
+    SaveMetadata newer;
+    require(fixture.slots.readMetadata("older", older).succeeded(),
+            "read older metadata");
+    require(fixture.slots.readMetadata("newer", newer).succeeded(),
+            "read newer metadata");
+
+    older.createdAt = 100;
+    older.updatedAt = 200;
+    newer.createdAt = 300;
+    newer.updatedAt = 400;
+    require(fixture.system.writeMetadata(directory.path() / "older.sav", older).succeeded(),
+            "set older timestamp");
+    require(fixture.system.writeMetadata(directory.path() / "newer.sav", newer).succeeded(),
+            "set newer timestamp");
+
+    const auto newest = fixture.slots.list(SaveSlotSortOrder::NewestFirst);
+    const auto oldest = fixture.slots.list(SaveSlotSortOrder::OldestFirst);
+    const auto ascending = fixture.slots.list(SaveSlotSortOrder::IdAscending);
+    const auto descending = fixture.slots.list(SaveSlotSortOrder::IdDescending);
+
+    require(newest.succeeded() && newest.slots()[0].id == "newer",
+            "NewestFirst sorts by updatedAt descending");
+    require(oldest.succeeded() && oldest.slots()[0].id == "older",
+            "OldestFirst sorts by updatedAt ascending");
+    require(ascending.succeeded() && ascending.slots()[0].id == "newer",
+            "IdAscending sorts IDs ascending");
+    require(descending.succeeded() && descending.slots()[0].id == "older",
+            "IdDescending sorts IDs descending");
+}
+
 void testSlotIdValidationAndPathTraversalRejection()
 {
     TemporaryDirectory directory;
@@ -182,7 +300,7 @@ void testExistsAndSortedList()
     require(fixture.slots.exists("slot_a"), "exists finds regular save");
     require(!fixture.slots.exists("missing"), "exists reports missing slot");
 
-    const auto result = fixture.slots.list();
+    const auto result = fixture.slots.list(SaveSlotSortOrder::IdAscending);
     require(result.succeeded(), "list succeeds");
     require(result.slots().size() == 2, "list includes two slots");
     require(result.slots()[0].id == "slot_a" && result.slots()[1].id == "slot_b", "list sorted by ID");
@@ -269,6 +387,10 @@ int main()
     testSaveLoadAndOverwriteMetadata();
     testRenamePreservesSaveDates();
     testLegacySaveIsListedAndCanBeRenamed();
+    testCreateWithTitleAndDuplicateRejection();
+    testGetInfoForMissingSlotDoesNotMutateOutput();
+    testLegacyAndInvalidMetadataStatuses();
+    testSortOrders();
     testSlotIdValidationAndPathTraversalRejection();
     testExistsAndSortedList();
     testListIgnoresUnrelatedFiles();
