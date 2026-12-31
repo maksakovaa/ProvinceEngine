@@ -73,3 +73,35 @@ ScenarioResumeResult ScenarioRuntime::resume(
     target->waitState.emplace<NoScenarioWait>();
     return result;
 }
+
+std::optional<ScriptExecutionContext> ScenarioRuntime::executionContext(
+    GameState& state,
+    std::string_view instanceId) const
+{
+    if (instanceId.empty())
+        return std::nullopt;
+
+    ScenarioInstanceState* target = nullptr;
+    for (auto& instance : state.scenarios.instances)
+    {
+        if (instance.instanceId != instanceId)
+            continue;
+
+        if (target)
+            return std::nullopt;
+
+        target = &instance;
+    }
+
+    if (!target)
+        return std::nullopt;
+
+    ScriptFrame* frame = target->execution.current();
+    if (!frame || !frame->isValid())
+        return std::nullopt;
+
+    return ScriptExecutionContext(
+        state.scenarios.globalVariables,
+        target->variables,
+        *frame);
+}
