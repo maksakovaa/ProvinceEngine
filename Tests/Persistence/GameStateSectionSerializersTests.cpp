@@ -1,6 +1,8 @@
 #include "Engine/Persistence/TimeSaveSerializer.h"
 #include "Engine/Persistence/WorldSaveSerializer.h"
 
+#include <nlohmann/json.hpp>
+
 #include <cstdlib>
 #include <iostream>
 #include <limits>
