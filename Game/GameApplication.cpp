@@ -142,7 +142,7 @@ bool GameApplication::initializeScenarioContent()
     if (!input)
     {
         std::cerr << "Cannot open scenario definitions: "
-                  << m_scenarioDefinitionFile << '\\n';
+                  << m_scenarioDefinitionFile << '\n';
         return false;
     }
 
@@ -151,7 +151,7 @@ bool GameApplication::initializeScenarioContent()
     if (!input.good() && !input.eof())
     {
         std::cerr << "Cannot read scenario definitions: "
-                  << m_scenarioDefinitionFile << '\\n';
+                  << m_scenarioDefinitionFile << '\n';
         return false;
     }
 
@@ -161,7 +161,7 @@ bool GameApplication::initializeScenarioContent()
     if (!loadResult.succeeded())
     {
         std::cerr << "Scenario definition load failed at "
-                  << loadResult.errorPath << ": " << loadResult.message << '\\n';
+                  << loadResult.errorPath << ": " << loadResult.message << '\n';
         return false;
     }
 
@@ -172,7 +172,7 @@ bool GameApplication::initializeScenarioContent()
     catch (const std::exception& exception)
     {
         std::cerr << "Scenario factory registration failed: "
-                  << exception.what() << '\\n';
+                  << exception.what() << '\n';
         return false;
     }
     catch (...)
