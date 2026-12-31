@@ -206,8 +206,8 @@ SaveOperationResult SaveSystem::load(
     if (!result.succeeded())
         return result;
 
-    if (metadata != nullptr && metadataFound)
-        *metadata = std::move(parsedMetadata);
+    if (metadata != nullptr)
+        *metadata = metadataFound ? std::move(parsedMetadata) : SaveMetadata{};
 
     return {};
 }
