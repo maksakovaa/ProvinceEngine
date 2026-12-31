@@ -11,6 +11,7 @@
 #include "../Engine/Gameplay/Characters/ProvinceNeedsRules.h"
 #include "../Engine/Gameplay/Characters/ProvinceRestSystem.h"
 #include "../Engine/Gameplay/Context/GameContext.h"
+#include "../Engine/Gameplay/Actions/PlayerAction.h"
 #include "../Engine/Gameplay/Scenarios/ScenarioExecutionCoordinator.h"
 #include "../Engine/Gameplay/Scenarios/ScenarioRegistry.h"
 #include "../Engine/Gameplay/Time/GameTimeCoordinator.h"
@@ -76,6 +77,7 @@ public:
 
     // Signals are queued until the next scenario execution cycle.
     bool queueScenarioEvent(std::string eventId);
+    PlayerActionResult dispatchPlayerAction(const PlayerAction& action);
     bool submitScenarioChoice(
         std::string instanceId,
         std::string choiceSetId,
