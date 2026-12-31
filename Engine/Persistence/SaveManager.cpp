@@ -1,6 +1,5 @@
 #include "SaveManager.h"
 
-#include <limits>
 #include <string>
 #include <utility>
 
@@ -242,7 +241,7 @@ SaveOperationResult SaveManager::deserialize(
         {
             errors.push_back({
                 SaveErrorCode::IntegrityValidationFailed,
-                issue.path,
+                {},
                 issue.path,
                 integrityMessage(issue.type)
             });
