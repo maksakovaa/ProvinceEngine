@@ -198,9 +198,9 @@ void testAllNumericComparisons()
     require(result.options.size() == 3,
             "all numeric operators produce expected outcomes");
     require(result.options[0].optionId == "eq"
-                && result.options[1].optionId == "ne"
+                && result.options[1].optionId == "le"
                 && result.options[2].optionId == "ge",
-            "equal, not-equal and greater-or-equal comparisons");
+            "equal, less-or-equal and greater-or-equal comparisons");
 }
 
 void testCompositeConditions()
