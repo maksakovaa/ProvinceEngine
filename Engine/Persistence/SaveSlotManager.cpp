@@ -156,7 +156,7 @@ SaveSlotListResult SaveSlotManager::list() const
 SaveOperationResult SaveSlotManager::remove(std::string_view slotId)
 {
     if (!isValidSlotId(slotId))
-        return slotError(SaveErrorCode.InvalidArgument, {},
+        return slotError(SaveErrorCode::InvalidArgument, {},
                          "Save slot ID must contain 1-64 ASCII letters, digits, '_' or '-'.");
 
     const auto path = pathFor(slotId);
@@ -168,7 +168,7 @@ SaveOperationResult SaveSlotManager::remove(std::string_view slotId)
                          "Save slot could not be removed: " + error.message());
 
     if (!removed)
-        return slotError(SaveErrorCode.SaveSlotNotFound, path.string(),
+        return slotError(SaveErrorCode::SaveSlotNotFound, path.string(),
                          "Save slot does not exist.");
 
     return {};
