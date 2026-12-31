@@ -67,6 +67,21 @@ SaveOperationResult SaveFileStorage::read(
             "A non-empty file path is required.");
     }
 
+    std::error_code filesystemError;
+    const bool isRegularFile =
+        std::filesystem::is_regular_file(path, filesystemError);
+
+    if (filesystemError || !isRegularFile)
+    {
+        return makeError(
+            SaveErrorCode::FileReadFailed,
+            path,
+            filesystemError
+                ? "The save-file path could not be inspected: "
+                    + filesystemError.message()
+                : "The requested path is not a regular file.");
+    }
+
     std::ifstream input(path, std::ios::binary);
     if (!input.is_open())
     {
