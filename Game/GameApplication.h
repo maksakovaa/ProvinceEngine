@@ -41,6 +41,9 @@ public:
     bool saveSlotExists(std::string_view slotId) const;
     SaveSlotListResult listSaveSlots() const;
     SaveOperationResult removeSaveSlot(std::string_view slotId);
+    SaveOperationResult renameSaveSlot(
+        std::string_view slotId,
+        std::string_view newTitle);
 
 private:
     bool configurePersistence();
