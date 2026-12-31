@@ -13,7 +13,7 @@ void require(bool condition, const char* message)
 {
     if (!condition)
     {
-        std::cerr << "FAILED: " << message << '\\n';
+        std::cerr << "FAILED: " << message << '\n';
         std::exit(1);
     }
 }
@@ -35,7 +35,7 @@ void testEncodeDecodeRoundTrip()
     std::string encoded;
     const auto encodeResult = codec.encode(source, encoded);
     require(encodeResult.succeeded(), "encode succeeds");
-    require(encoded.find('\\n') != std::string::npos,
+    require(encoded.find('\n') != std::string::npos,
             "encoded JSON is formatted across multiple lines");
 
     SaveValue decoded;
@@ -119,6 +119,6 @@ int main()
     testEmptyInputRejected();
     testEncodeFailureDoesNotChangeOutput();
 
-    std::cout << "All SaveDocumentCodec tests passed.\\n";
+    std::cout << "All SaveDocumentCodec tests passed.\n";
     return 0;
 }
