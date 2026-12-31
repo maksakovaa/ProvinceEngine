@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ScriptExecutionStack.h"
+#include "ScenarioWaitState.h"
 #include "VariableStore.h"
 
 #include <cstdint>
@@ -15,6 +16,7 @@ struct ScenarioInstanceState
     std::uint32_t scenarioVersion = 1;
     VariableStore variables;
     ScriptExecutionStack execution;
+    ScenarioWaitState waitState;
 };
 
 // Persistent script globals and active scenario instances.
