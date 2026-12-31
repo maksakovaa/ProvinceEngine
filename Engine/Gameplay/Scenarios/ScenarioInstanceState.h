@@ -5,6 +5,7 @@
 
 #include <cstdint>
 #include <string>
+#include <vector>
 
 // Persistent data for one active scenario invocation.
 struct ScenarioInstanceState
