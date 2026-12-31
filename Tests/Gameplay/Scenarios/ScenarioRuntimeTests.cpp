@@ -162,6 +162,29 @@ void testExecutionContextRejectsMissingAmbiguousAndInvalidInstances()
     require(!runtime.executionContext(state, "invalid").has_value());
 }
 
+void testExecutionContextCanReadAndConsumePendingResumeInput()
+{
+    GameState state;
+    auto instance = makeInstance(
+        "context-input", NoScenarioWait{});
+    instance.pendingResumeInput = ScenarioResumeInput{
+        ScenarioResumeReason::PlayerChoice, "continue"};
+    state.scenarios.instances.push_back(std::move(instance));
+
+    auto context = ScenarioRuntime{}.executionContext(state, "context-input");
+    require(context.has_value());
+    const auto* pending = context->resumeInput();
+    require(pending != nullptr);
+    require(pending->reason == ScenarioResumeReason::PlayerChoice);
+    require(pending->payload == "continue");
+
+    const auto consumed = context->takeResumeInput();
+    require(consumed.has_value());
+    require(consumed->payload == "continue");
+    require(context->resumeInput() == nullptr);
+    require(!state.scenarios.instances.front().pendingResumeInput.has_value());
+}
+
 void testResumeInputCanBeConsumedExactlyOnce()
 {
     GameState state;
@@ -205,4 +228,5 @@ int main()
     testExecutionContextRejectsMissingAmbiguousAndInvalidInstances();
     testInvalidExecutionStackDoesNotConsumeWait();
     testResumeInputCanBeConsumedExactlyOnce();
+    testExecutionContextCanReadAndConsumePendingResumeInput();
 }
