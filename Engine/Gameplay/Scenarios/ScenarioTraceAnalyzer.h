@@ -10,11 +10,7 @@
 enum class ScenarioTraceDiagnosticCode
 {
     ObservedTransitionNotDeclared,
-    DeclaredTransitionNotObserved,
-    ObservedCall,
-    ObservedReturn,
-    ObservedWait,
-    ObservedCompletion
+    DeclaredTransitionNotObserved
 };
 
 struct ScenarioTraceDiagnostic
@@ -31,7 +27,7 @@ struct ScenarioTraceComparison
 {
     std::string scenarioId;
     std::uint32_t version = 0;
-    std::size_t ordinaryTransitionsObserved = 0;
+    std::size_t transitionsObserved = 0;
     std::size_t callsObserved = 0;
     std::size_t returnsObserved = 0;
     std::size_t waitsObserved = 0;
