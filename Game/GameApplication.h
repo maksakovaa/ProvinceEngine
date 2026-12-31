@@ -72,7 +72,8 @@ public:
     const ChoiceRegistry& choiceRegistry() const noexcept { return m_choiceRegistry; }
 
     // The evaluator is shared-owned by the application. Passing nullptr restores
-    // the default policy, which only respects ChoiceOption::enabled.
+    // the safe default: unconditional options are allowed, conditional ones are
+    // hidden until a condition-aware evaluator is configured.
     void setChoiceAvailabilityEvaluator(
         std::shared_ptr<const IChoiceAvailabilityEvaluator> evaluator);
 
