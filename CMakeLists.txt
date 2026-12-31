@@ -163,4 +163,18 @@ if(BUILD_TESTING)
         NAME ProvinceEngineSaveValueTests
         COMMAND ProvinceEngineSaveValueTests
     )
+
+    add_executable(ProvinceEngineSaveResultTests
+        Tests/Persistence/SaveResultTests.cpp
+    )
+
+    target_include_directories(ProvinceEngineSaveResultTests
+        PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}
+    )
+
+    add_test(
+        NAME ProvinceEngineSaveResultTests
+        COMMAND ProvinceEngineSaveResultTests
+    )
 endif()
