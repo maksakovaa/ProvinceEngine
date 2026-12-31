@@ -30,7 +30,12 @@ class GameApplication
 public:
     explicit GameApplication(std::filesystem::path saveDirectory);
 
+    // Initializes persistence without creating an SDL window.
+    bool initializePersistence();
+
     bool initialize();
+
+    GameContext& context() noexcept { return m_gameContext; }
     void run();
     void shutdown();
 
