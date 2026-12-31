@@ -55,10 +55,12 @@ application.initialize();
 
 During `initialize()`, the application reads the JSON file, registers metadata
 in a staging registry, invokes the C++ factory registrar, and checks that every
-declared fragment has a factory. Only then is the staging registry committed to
-the live application registry. Scenario execution remains unavailable if any
-step fails. Content loading happens before SDL initialization and does not start
-any scenario automatically.
+declared fragment has a factory. It then analyzes all declared control-flow
+graphs. Unknown graph references reject initialization; reachability, cycle, and
+terminal warnings are retained and exposed by
+`GameApplication::scenarioGraphDiagnostics()`. Only then is the staging registry
+committed to the live application registry. Content loading happens before SDL
+initialization and does not start any scenario automatically.
 
 JSON declares which fragment IDs exist; it cannot provide or replace a factory.
 This keeps executable behavior type-checked and under engine control. For
