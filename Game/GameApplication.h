@@ -98,6 +98,14 @@ public:
     {
         return m_scenarioGraphDiagnostics;
     }
+    const ScenarioExecutionTrace& scenarioExecutionTrace() const noexcept
+    {
+        return m_scenarioExecutionTrace;
+    }
+    void clearScenarioExecutionTrace() noexcept
+    {
+        m_scenarioExecutionTrace.clear();
+    }
 
     ScenarioStartResult startScenario(
         std::string instanceId,
@@ -174,6 +182,7 @@ private:
     ChoiceAvailabilityService m_choiceAvailabilityService;
     ScenarioRegistry m_scenarioRegistry;
     std::vector<ScenarioGraphAnalysis> m_scenarioGraphDiagnostics;
+    ScenarioExecutionTrace m_scenarioExecutionTrace;
     std::filesystem::path m_scenarioDefinitionFile;
     ScenarioFactoryRegistrar m_registerScenarioFactories;
     bool m_scenarioContentConfigured = false;
