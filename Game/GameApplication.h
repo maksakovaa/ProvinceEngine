@@ -20,6 +20,7 @@
 #include "../Engine/Gameplay/Scenarios/ScenarioRegistry.h"
 #include "../Engine/Gameplay/Scenarios/ScenarioGraphAnalyzer.h"
 #include "../Engine/Gameplay/Scenarios/ScenarioCoverageAnalyzer.h"
+#include "../Engine/Gameplay/Scenarios/ScenarioTestReadinessAnalyzer.h"
 #include "../Engine/Gameplay/Scenarios/ScenarioCoverageReportFileStorage.h"
 #include "../Engine/Gameplay/Time/GameTimeCoordinator.h"
 #include "../Engine/Gameplay/Time/TimeSystem.h"
@@ -37,6 +38,7 @@
 #include <filesystem>
 #include <functional>
 #include <memory>
+#include <map>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -101,6 +103,14 @@ public:
     {
         return m_scenarioGraphDiagnostics;
     }
+    // Test signal bindings are diagnostic configuration; they never affect runtime execution.
+    bool configureScenarioTestSignals(
+        std::string_view scenarioId,
+        std::uint32_t scenarioVersion,
+        std::vector<ScenarioTransitionSignal> signals);
+    std::vector<ScenarioTestReadinessReport> scenarioTestReadinessReports(
+        std::size_t maxPathsPerScenario = 256) const;
+
     const ScenarioExecutionTrace& scenarioExecutionTrace() const noexcept
     {
         return m_scenarioExecutionTrace;
@@ -196,6 +206,8 @@ private:
     ChoiceAvailabilityService m_choiceAvailabilityService;
     ScenarioRegistry m_scenarioRegistry;
     std::vector<ScenarioGraphAnalysis> m_scenarioGraphDiagnostics;
+    std::map<std::pair<std::string, std::uint32_t>,
+             std::vector<ScenarioTransitionSignal>> m_scenarioTestSignals;
     ScenarioExecutionTrace m_scenarioExecutionTrace;
     mutable std::vector<ScenarioCoverageReport> m_scenarioCoverageReports;
     std::filesystem::path m_scenarioDefinitionFile;
