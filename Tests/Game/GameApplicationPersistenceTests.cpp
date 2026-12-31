@@ -23,6 +23,11 @@ ScenarioTask waitForDoorFragment(ScriptExecutionContext)
     co_yield WaitForEventInstruction{"door_opened", "after-door"};
 }
 
+ScenarioTask waitForChoiceFragment(ScriptExecutionContext)
+{
+    co_yield WaitForChoiceInstruction{"main-choice", "after-choice"};
+}
+
 void require(bool condition, const char* message)
 {
     if (!condition)
@@ -559,6 +564,48 @@ void testGameApplicationQueuesEventsForWaitingScenarios()
             "resumed scenario continues during same execution cycle");
 }
 
+void testGameApplicationQueuesPlayerChoices()
+{
+    TemporaryDirectory directory;
+    GameApplication application(directory.path());
+
+    auto& registry = application.scenarioRegistry();
+    require(registry.registerScenario(
+                {"choice-scenario", 1, {"wait-for-choice", "after-choice"}})
+                == ScenarioRegistrationStatus::Registered,
+            "register choice scenario");
+    require(registry.registerFragmentFactory(
+                "choice-scenario", 1, "wait-for-choice", &waitForChoiceFragment)
+                == ScenarioFragmentRegistrationStatus::Registered,
+            "register choice wait fragment");
+    require(registry.registerFragmentFactory(
+                "choice-scenario", 1, "after-choice", &completeScenarioFragment)
+                == ScenarioFragmentRegistrationStatus::Registered,
+            "register choice continuation fragment");
+
+    require(application.startScenario(
+                "choice-instance", "choice-scenario", 1, "wait-for-choice")
+                .succeeded(),
+            "start choice scenario");
+
+    const auto waiting = application.processScenarios();
+    require(waiting.runs.size() == 1
+                && waiting.runs.front().status == ScenarioRunStatus::Waiting,
+            "scenario enters player-choice wait");
+
+    require(application.submitScenarioChoice(
+                "choice-instance", "main-choice", "accept"),
+            "submit player choice");
+    const auto resumed = application.processScenarios();
+    require(resumed.scheduling.processed.size() == 1
+                && resumed.scheduling.processed.front().status
+                    == ScenarioResumeStatus::Resumed,
+            "player choice resumes waiting scenario");
+    require(resumed.runs.size() == 1
+                && resumed.runs.front().status == ScenarioRunStatus::Completed,
+            "scenario continues after player choice");
+}
+
 int main()
 {
     testGameApplicationFullSaveLoadCycle();
@@ -568,6 +615,7 @@ int main()
     testGameApplicationScenarioIntegration();
     testGameApplicationQueuesStartedScenariosAndRetainsBudgetWork();
     testGameApplicationQueuesEventsForWaitingScenarios();
+    testGameApplicationQueuesPlayerChoices();
     std::cout << "All GameApplication persistence tests passed.\n";
     return 0;
 }
