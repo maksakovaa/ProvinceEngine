@@ -124,14 +124,14 @@ void testGameStateSwapExchangesAllSections()
     current.time.dayNumber = 3;
     current.time.minuteOfDay = 120;
     current.characters.byId.emplace("old_npc", makeCharacter("old_npc"));
-    current.characterRelationships.byCharacterId.emplace("old_npc");
+    current.characterRelationships.byCharacterId.try_emplace("old_npc");
 
     GameState loaded;
     loaded.world.currentLocationId = "new_location";
     loaded.time.dayNumber = 8;
     loaded.time.minuteOfDay = 900;
     loaded.characters.byId.emplace("new_npc", makeCharacter("new_npc"));
-    loaded.characterRelationships.byCharacterId.emplace("new_npc");
+    loaded.characterRelationships.byCharacterId.try_emplace("new_npc");
 
     using std::swap;
     swap(current, loaded);
