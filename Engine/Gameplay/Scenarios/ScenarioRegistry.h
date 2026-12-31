@@ -75,7 +75,7 @@ public:
         ScriptExecutionContext context) const;
 
     // True only when every fragment declared by every definition has a C++ factory.
-    bool hasCompleteFactoryCoverage() const noexcept;
+    bool hasCompleteFactoryCoverage() const;
 
     std::size_t size() const noexcept { return m_definitions.size(); }
     std::size_t factoryCount() const noexcept { return m_factories.size(); }
