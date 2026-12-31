@@ -55,3 +55,7 @@ A fragment or transition with `observed: false` was not seen in the supplied exe
 Writes reuse the engine's atomic file-storage implementation: the complete JSON document is written to a temporary file beside the target, then renamed over the target. A failed write does not replace the previous report. The service creates missing parent directories.
 
 Read results distinguish file access failures, malformed JSON, and structurally invalid report documents. A failed read returns no partial reports.
+
+## GameApplication integration
+
+`GameApplication::exportScenarioCoverageReport(path)` calculates a fresh coverage snapshot from the application's registered scenario definitions and cumulative execution trace, then writes it to the supplied path. The operation returns `ScenarioCoverageFileResult`, so callers can inspect `succeeded()`, `status`, and `message`. It does not require save-system initialization and does not create or modify game save slots.
