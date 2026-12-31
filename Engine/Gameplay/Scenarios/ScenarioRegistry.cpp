@@ -28,7 +28,7 @@ ScenarioRegistrationStatus ScenarioRegistry::registerScenario(
 
 const ScenarioDefinition* ScenarioRegistry::find(
     std::string_view scenarioId,
-    std::uint32_t version) const noexcept
+    std::uint32_t version) const
 {
     if (scenarioId.empty() || version == 0)
         return nullptr;
@@ -40,7 +40,7 @@ const ScenarioDefinition* ScenarioRegistry::find(
 bool ScenarioRegistry::containsFragment(
     std::string_view scenarioId,
     std::uint32_t version,
-    std::string_view fragmentId) const noexcept
+    std::string_view fragmentId) const
 {
     if (fragmentId.empty())
         return false;
