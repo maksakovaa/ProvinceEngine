@@ -37,6 +37,7 @@ add_executable(ProvinceEngine
     Engine/Gameplay/Scenarios/ScenarioGraphAnalyzer.cpp
     Engine/Gameplay/Scenarios/ScenarioTraceAnalyzer.cpp
     Engine/Gameplay/Scenarios/ScenarioCoverageAnalyzer.cpp
+    Engine/Gameplay/Scenarios/ScenarioCoverageJsonExporter.cpp
     Engine/Gameplay/Scenarios/ScenarioScheduler.cpp
     Engine/Gameplay/Scenarios/ScenarioWaitResolver.cpp
     Engine/Gameplay/Scenarios/ScenarioWakeupCoordinator.cpp
@@ -307,6 +308,26 @@ if(BUILD_TESTING)
     add_test(
         NAME ProvinceEngineScenarioCoverageAnalyzerTests
         COMMAND ProvinceEngineScenarioCoverageAnalyzerTests
+    )
+
+    add_executable(ProvinceEngineScenarioCoverageJsonExporterTests
+        Tests/Gameplay/Scenarios/ScenarioCoverageJsonExporterTests.cpp
+        Engine/Gameplay/Scenarios/ScenarioCoverageJsonExporter.cpp
+    )
+
+    target_include_directories(ProvinceEngineScenarioCoverageJsonExporterTests
+        PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}
+    )
+
+    target_link_libraries(ProvinceEngineScenarioCoverageJsonExporterTests
+        PRIVATE
+            nlohmann_json::nlohmann_json
+    )
+
+    add_test(
+        NAME ProvinceEngineScenarioCoverageJsonExporterTests
+        COMMAND ProvinceEngineScenarioCoverageJsonExporterTests
     )
 
     add_executable(ProvinceEngineScenarioGraphAnalyzerTests
@@ -760,6 +781,7 @@ if(BUILD_TESTING)
         Engine/Gameplay/Scenarios/ScenarioDefinitionJsonLoader.cpp
         Engine/Gameplay/Scenarios/ScenarioGraphAnalyzer.cpp
         Engine/Gameplay/Scenarios/ScenarioCoverageAnalyzer.cpp
+        Engine/Gameplay/Scenarios/ScenarioCoverageJsonExporter.cpp
         Engine/Core/GameLoop/GameLoop.cpp
         Engine/Gameplay/Characters/CharacterRepository.cpp
         Engine/Gameplay/Characters/CharacterRelationshipsRepository.cpp
