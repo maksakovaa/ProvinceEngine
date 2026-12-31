@@ -124,6 +124,9 @@ private:
     CharacterRelationshipsSystem m_characterRelationshipsSystem;
     GameContext m_gameContext;
 
+    ScenarioRegistry m_scenarioRegistry;
+    ScenarioExecutionCoordinator m_scenarioExecution;
+
     SaveManager m_saveManager;
     SaveDocumentCodec m_saveCodec;
     SaveFileStorage m_saveStorage;
