@@ -314,7 +314,6 @@ if(BUILD_TESTING)
     add_executable(ProvinceEngineScenarioCoverageJsonExporterTests
         Tests/Gameplay/Scenarios/ScenarioCoverageJsonExporterTests.cpp
         Engine/Gameplay/Scenarios/ScenarioCoverageJsonExporter.cpp
-        Engine/Gameplay/Scenarios/ScenarioCoverageReportFileStorage.cpp
     )
 
     add_executable(ProvinceEngineScenarioCoverageReportFileStorageTests
@@ -806,6 +805,7 @@ if(BUILD_TESTING)
         Engine/Gameplay/Scenarios/ScenarioGraphAnalyzer.cpp
         Engine/Gameplay/Scenarios/ScenarioCoverageAnalyzer.cpp
         Engine/Gameplay/Scenarios/ScenarioCoverageJsonExporter.cpp
+        Engine/Gameplay/Scenarios/ScenarioCoverageReportFileStorage.cpp
         Engine/Core/GameLoop/GameLoop.cpp
         Engine/Gameplay/Characters/CharacterRepository.cpp
         Engine/Gameplay/Characters/CharacterRelationshipsRepository.cpp
