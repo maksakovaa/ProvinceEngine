@@ -143,6 +143,64 @@ void testFullGameStateRoundTrip()
             "NPC-to-player relationship metrics restored");
 }
 
+void testScenarioStateRoundTripThroughFileStorage()
+{
+    TemporaryDirectory directory;
+    Fixture fixture;
+    const auto path = directory.path() / "scenario-state.sav";
+
+    GameState source;
+    source.scenarios.globalVariables.set("score", 18.0);
+    source.scenarios.globalVariables.set("player$", std::string("Alex"));
+
+    ScenarioInstanceState instance;
+    instance.instanceId = "active-1";
+    instance.scenarioId = "main";
+    instance.scenarioVersion = 2;
+    instance.variables.set("stage", 4.0);
+
+    VariableStore arguments;
+    arguments.set("npc$", std::string("anna"));
+    VariableStore locals;
+    locals.set("temporary", 99.0);
+    require(instance.execution.push(ScriptFrame(
+        "main", "start", "", std::move(arguments), std::move(locals))),
+        "push root scenario frame");
+    require(instance.execution.push(ScriptFrame(
+        "dialogue", "question", "resume_main")),
+        "push nested scenario frame");
+    source.scenarios.instances.push_back(std::move(instance));
+
+    require(fixture.system.save(path, source).succeeded(),
+            "save active scenario state");
+
+    GameState restored;
+    require(fixture.system.load(path, restored).succeeded(),
+            "load active scenario state");
+
+    require(std::get<double>(*restored.scenarios.globalVariables.find("score")) == 18.0,
+            "restore global numeric variable");
+    require(std::get<std::string>(*restored.scenarios.globalVariables.find("player$")) == "Alex",
+            "restore global string variable");
+    require(restored.scenarios.instances.size() == 1,
+            "restore active scenario instance");
+    const auto& restoredInstance = restored.scenarios.instances.front();
+    require(restoredInstance.instanceId == "active-1",
+            "restore scenario instance ID");
+    require(restoredInstance.scenarioVersion == 2,
+            "restore scenario version");
+    require(restoredInstance.execution.depth() == 2,
+            "restore nested execution stack");
+    require(restoredInstance.execution.current()->scenarioId() == "dialogue",
+            "restore current nested scenario");
+    require(restoredInstance.execution.frames().front().returnPointId().empty(),
+            "restore root frame continuation");
+    require(std::get<double>(*restoredInstance.execution.frames().front().locals().find("temporary")) == 99.0,
+            "restore frame-local variable");
+    require(std::get<std::string>(*restoredInstance.execution.frames().front().arguments().find("npc$")) == "anna",
+            "restore frame argument");
+}
+
 void testMetadataRoundTrip()
 {
     TemporaryDirectory directory;
@@ -262,6 +320,7 @@ int main()
 {
     testSaveAndLoadRoundTrip();
     testFullGameStateRoundTrip();
+    testScenarioStateRoundTripThroughFileStorage();
     testMetadataRoundTrip();
     testLegacySaveHasNoMetadata();
     testInvalidMetadataDoesNotMutateOutputs();
