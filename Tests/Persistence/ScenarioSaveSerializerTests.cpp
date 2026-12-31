@@ -1,0 +1,201 @@
+#include "Engine/Persistence/ScenarioSaveSerializer.h"
+
+#include <nlohmann/json.hpp>
+
+#include <cstdlib>
+#include <string>
+#include <utility>
+
+namespace
+{
+void require(bool condition)
+{
+    if (!condition)
+        std::abort();
+}
+
+ScenarioInstanceState makeInstance(
+    std::string instanceId,
+    std::string scenarioId,
+    std::string fragmentId,
+    std::string returnPointId)
+{
+    ScenarioInstanceState instance;
+    instance.instanceId = std::move(instanceId);
+    instance.scenarioId = std::move(scenarioId);
+    instance.scenarioVersion = 3;
+    instance.variables.set("counter", 12.5);
+
+    VariableStore arguments;
+    arguments.set("npc", std::string("anna"));
+
+    ScriptFrame frame(
+        instance.scenarioId,
+        std::move(fragmentId),
+        std::move(returnPointId),
+        std::move(arguments));
+
+    // Local variables are part of the frame checkpoint.
+    ScriptFrame frameWithLocals(
+        frame.scenarioId(),
+        frame.fragmentId(),
+        frame.returnPointId(),
+        frame.arguments(),
+        [] {
+            VariableStore locals;
+            locals.set("temporary", std::string("kept"));
+            return locals;
+        }());
+
+    require(instance.execution.push(std::move(frameWithLocals)));
+    return instance;
+}
+
+void testRoundTripGlobalsInstancesAndNestedFrames()
+{
+    GameState source;
+    source.scenarios.globalVariables.set("score", 42.0);
+    source.scenarios.globalVariables.set("player_name", std::string("Alex"));
+
+    auto root = makeInstance("instance-1", "main", "start", "");
+    require(root.execution.push(ScriptFrame(
+        "dialogue", "greeting", "after_dialogue")));
+    require(root.execution.push(ScriptFrame(
+        "question", "ask", "after_question")));
+
+    source.scenarios.instances.push_back(std::move(root));
+    source.scenarios.instances.push_back(
+        makeInstance("instance-2", "side_event", "entry", ""));
+
+    ScenarioSaveSerializer serializer;
+    SaveValue encoded;
+    SaveError error;
+
+    require(serializer.serialize(source, encoded, error));
+    require(error.code == SaveErrorCode::None);
+
+    GameState restored;
+    require(serializer.deserialize(encoded, restored, error));
+    require(restored.scenarios.globalVariables.size() == 2);
+    require(std::get<double>(*restored.scenarios.globalVariables.find("SCORE")) == 42.0);
+    require(std::get<std::string>(*restored.scenarios.globalVariables.find("PLAYER_NAME")) == "Alex");
+    require(restored.scenarios.instances.size() == 2);
+
+    const auto& restoredRoot = restored.scenarios.instances[0];
+    require(restoredRoot.instanceId == "instance-1");
+    require(restoredRoot.scenarioId == "main");
+    require(restoredRoot.scenarioVersion == 3);
+    require(std::get<double>(*restoredRoot.variables.find("counter")) == 12.5);
+    require(restoredRoot.execution.depth() == 3);
+    require(restoredRoot.execution.current()->scenarioId() == "question");
+    require(restoredRoot.execution.current()->returnPointId() == "after_question");
+
+    const auto popped = restoredRoot.execution.frames()[0];
+    require(std::get<std::string>(*popped.locals().find("temporary")) == "kept");
+    require(std::get<std::string>(*popped.arguments().find("npc")) == "anna");
+}
+
+void testScenarioSectionIsOptional()
+{
+    ScenarioSaveSerializer serializer;
+    require(!serializer.required());
+    require(serializer.schemaVersion() == 1);
+    require(serializer.sectionId() == "scenarios");
+}
+
+void testInvalidActiveInstanceIsRejectedOnSave()
+{
+    GameState state;
+    ScenarioInstanceState invalid;
+    invalid.instanceId = "empty-stack";
+    invalid.scenarioId = "main";
+    state.scenarios.instances.push_back(std::move(invalid));
+
+    ScenarioSaveSerializer serializer;
+    SaveValue output = {{"keep", true}};
+    SaveError error;
+
+    require(!serializer.serialize(state, output, error));
+    require(output.contains("keep"));
+    require(error.code == SaveErrorCode::SectionSerializationFailed);
+}
+
+void testDuplicateInstanceIdsAreRejectedOnSaveAndLoad()
+{
+    GameState state;
+    state.scenarios.instances.push_back(makeInstance("duplicate", "one", "entry", ""));
+    state.scenarios.instances.push_back(makeInstance("duplicate", "two", "entry", ""));
+
+    ScenarioSaveSerializer serializer;
+    SaveValue output;
+    SaveError error;
+    require(!serializer.serialize(state, output, error));
+
+    GameState valid;
+    valid.scenarios.instances.push_back(makeInstance("one", "one", "entry", ""));
+    require(serializer.serialize(valid, output, error));
+
+    output["instances"].push_back(output["instances"].front());
+    GameState restored;
+    require(!serializer.deserialize(output, restored, error));
+    require(restored.scenarios.instances.empty());
+}
+
+void testMalformedVariableDoesNotMutateState()
+{
+    ScenarioSaveSerializer serializer;
+    GameState source;
+    source.scenarios.globalVariables.set("score", 9.0);
+
+    SaveValue encoded;
+    SaveError error;
+    require(serializer.serialize(source, encoded, error));
+    encoded["globalVariables"]["score"]["type"] = "unknown";
+
+    GameState target;
+    target.scenarios.globalVariables.set("keep", 77.0);
+    require(!serializer.deserialize(encoded, target, error));
+    require(target.scenarios.globalVariables.size() == 1);
+    require(std::get<double>(*target.scenarios.globalVariables.find("keep")) == 77.0);
+}
+
+void testInvalidFrameIsRejected()
+{
+    ScenarioSaveSerializer serializer;
+    SaveValue encoded = {
+        {"globalVariables", nlohmann::json::object()},
+        {"instances", nlohmann::json::array({
+            {
+                {"instanceId", "bad"},
+                {"scenarioId", "main"},
+                {"scenarioVersion", 1u},
+                {"variables", nlohmann::json::object()},
+                {"frames", nlohmann::json::array({
+                    {
+                        {"scenarioId", ""},
+                        {"fragmentId", "entry"},
+                        {"returnPointId", ""},
+                        {"arguments", nlohmann::json::object()},
+                        {"locals", nlohmann::json::object()}
+                    }
+                })}
+            }
+        })}
+    };
+
+    GameState target;
+    SaveError error;
+    require(!serializer.deserialize(encoded, target, error));
+    require(target.scenarios.instances.empty());
+}
+}
+
+int main()
+{
+    testRoundTripGlobalsInstancesAndNestedFrames();
+    testScenarioSectionIsOptional();
+    testInvalidActiveInstanceIsRejectedOnSave();
+    testDuplicateInstanceIdsAreRejectedOnSaveAndLoad();
+    testMalformedVariableDoesNotMutateState();
+    testInvalidFrameIsRejected();
+}
