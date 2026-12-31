@@ -185,6 +185,27 @@ void testUnsupportedVersionsRejected()
             "unsupported section version rejected");
 }
 
+void testFinalizedRegistryRejectsFurtherRegistration()
+{
+    SaveManager manager;
+    require(manager.registerSerializer(
+                std::make_unique<WorldSerializer>()).succeeded(),
+            "serializer registered before finalization");
+    require(manager.finalizeRegistration().succeeded(),
+            "registry finalization succeeds");
+    require(manager.registrationFinalized(),
+            "registry reports finalized");
+
+    const auto result = manager.registerSerializer(
+        std::make_unique<WorldSerializer>());
+    require(!result.succeeded(),
+            "registration after finalization rejected");
+    require(result.errors().front().code == SaveErrorCode::InvalidArgument,
+            "finalized registry error reported");
+    require(!manager.finalizeRegistration().succeeded(),
+            "registry cannot be finalized twice");
+}
+
 void testDuplicateSerializerRejected()
 {
     SaveManager manager;
@@ -220,6 +241,7 @@ int main()
     testMissingRequiredSectionRejected();
     testUnsupportedVersionsRejected();
     testDuplicateSerializerRejected();
+    testFinalizedRegistryRejectsFurtherRegistration();
     testInvalidGameStateCannotBeSerialized();
 
     std::cout << "All SaveManager tests passed.\n";
