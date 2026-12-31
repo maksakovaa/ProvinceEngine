@@ -111,30 +111,58 @@ ScenarioValidationResult ScenarioValidationRunner::validate(
         }
         isolatedState.scenarios.instances.push_back(std::move(instance));
 
-        ScenarioExecutionInput input;
-        input.runnableInstanceIds.push_back(instanceId);
-        const auto execution = coordinator.process(
-            isolatedState, input, 1, options.instructionBudgetPerEntry);
-
         ScenarioValidationEntryResult entryResult;
         entryResult.entryFragmentId = entryFragment;
-        entryResult.trace = execution.trace;
-        entryResult.instructionsProcessed = execution.instructionsProcessed;
-        if (execution.runs.empty())
-            entryResult.runStatus = ScenarioRunStatus::InvalidExecutionState;
-        else
-            entryResult.runStatus = execution.runs.front().status;
+        std::size_t remainingBudget = options.instructionBudgetPerEntry;
+
+        ScenarioExecutionInput startInput;
+        startInput.runnableInstanceIds.push_back(instanceId);
+        auto execution = coordinator.process(
+            isolatedState, startInput, 1, remainingBudget);
+
+        const auto collectExecution = [&](const ScenarioExecutionResult& cycle)
+        {
+            entryResult.instructionsProcessed += cycle.instructionsProcessed;
+            entryResult.trace.insert(
+                entryResult.trace.end(), cycle.trace.begin(), cycle.trace.end());
+            remainingBudget -= std::min(remainingBudget, cycle.instructionsProcessed);
+            if (!cycle.runs.empty())
+                entryResult.runStatus = cycle.runs.back().status;
+        };
+        collectExecution(execution);
+
+        for (const auto& signals : options.resumeSignals)
+        {
+            if (entryResult.runStatus != ScenarioRunStatus::Waiting
+                || remainingBudget == 0)
+                break;
+
+            ScenarioExecutionInput resumeInput;
+            resumeInput.signals = signals;
+            execution = coordinator.process(
+                isolatedState, resumeInput, 1, remainingBudget);
+            collectExecution(execution);
+
+            // An unrelated signal does not release the wait. Keep waiting and
+            // allow the next scripted signal to be tried.
+            if (execution.runs.empty()
+                && entryResult.runStatus != ScenarioRunStatus::Waiting)
+                break;
+        }
+
+        result.trace.insert(
+            result.trace.end(), entryResult.trace.begin(), entryResult.trace.end());
 
         anyWaiting = anyWaiting || entryResult.runStatus == ScenarioRunStatus::Waiting;
         anyBudgetExceeded = anyBudgetExceeded
-            || entryResult.runStatus == ScenarioRunStatus::InstructionBudgetExhausted;
+            || entryResult.runStatus == ScenarioRunStatus::InstructionBudgetExhausted
+            || (entryResult.runStatus == ScenarioRunStatus::Waiting
+                && remainingBudget == 0);
         anyRuntimeFailure = anyRuntimeFailure
             || (entryResult.runStatus != ScenarioRunStatus::Completed
                 && entryResult.runStatus != ScenarioRunStatus::Waiting
                 && entryResult.runStatus != ScenarioRunStatus::InstructionBudgetExhausted);
 
-        result.trace.insert(
-            result.trace.end(), entryResult.trace.begin(), entryResult.trace.end());
         result.entries.push_back(std::move(entryResult));
     }
 
