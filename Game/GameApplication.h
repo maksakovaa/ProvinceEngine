@@ -31,6 +31,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -42,6 +43,7 @@ enum class ScenarioStartStatus
     InvalidRequest,
     ScenarioNotFound,
     FragmentFactoryNotFound,
+    ScenarioContentNotReady,
     InstanceAlreadyExists
 };
 
@@ -65,6 +67,13 @@ public:
     bool initializePersistence();
 
     bool initialize();
+
+    // Configure before initialize(); JSON metadata and C++ factories are staged
+    // and committed together only when every declared fragment is bound.
+    using ScenarioFactoryRegistrar = std::function<void(ScenarioRegistry&)>;
+    bool configureScenarioContent(
+        std::filesystem::path definitionFile,
+        ScenarioFactoryRegistrar registerFactories);
 
     GameContext& context() noexcept { return m_gameContext; }
 
@@ -131,6 +140,7 @@ public:
 
 private:
     bool configurePersistence();
+    bool initializeScenarioContent();
     void processEvents();
     void update(double deltaTime);
     void render();
@@ -158,6 +168,10 @@ private:
     ChoiceRegistry m_choiceRegistry;
     ChoiceAvailabilityService m_choiceAvailabilityService;
     ScenarioRegistry m_scenarioRegistry;
+    std::filesystem::path m_scenarioDefinitionFile;
+    ScenarioFactoryRegistrar m_registerScenarioFactories;
+    bool m_scenarioContentConfigured = false;
+    bool m_scenarioContentReady = false;
     ScenarioExecutionCoordinator m_scenarioExecution;
     std::vector<ScenarioChoiceSelection> m_pendingScenarioChoices;
     std::vector<std::string> m_pendingScenarioEvents;
