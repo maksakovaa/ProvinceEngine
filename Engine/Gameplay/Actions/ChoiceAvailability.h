@@ -1,5 +1,7 @@
 #pragma once
 
+#include "ChoiceCondition.h"
+
 #include <string>
 #include <string_view>
 
@@ -11,6 +13,7 @@ struct ChoiceAvailabilityQuery
     std::string_view scenarioId;
     std::string_view choiceSetId;
     std::string_view optionId;
+    const ChoiceCondition* condition = nullptr;
 };
 
 class IChoiceAvailabilityEvaluator
