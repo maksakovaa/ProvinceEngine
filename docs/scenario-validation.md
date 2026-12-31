@@ -53,3 +53,38 @@ Game-time waits are not advanced automatically; tests that need time progression
 - `RuntimeFailed`: an entry failed during execution.
 - `IncompleteCoverage`: complete fragment, transition, and terminal coverage was required but not achieved.
 - `InvalidDefinition`: the definition, graph metadata, factories, path IDs, or options failed validation.
+
+## Automatic graph-driven path generation
+
+`ScenarioGraphPathGenerator` creates deterministic validation candidates without manually listing every route:
+
+- For each graph entry, it finds a shortest route to every reachable transition and terminal fragment.
+- Every generated path is scoped to its own entry fragment. The validation runner does not replay it from unrelated entries.
+- Unreachable transitions and terminals are returned separately.
+- `maxPaths` limits the generated list; check `truncated` before using it as a complete coverage suite.
+
+The generator cannot infer which event or player option should release a wait from graph topology alone. Supply bindings for transitions that suspend on external input. Ordinary `Continue` transitions do not need a binding.
+
+```cpp
+ScenarioWaitResolutionInput accept;
+accept.choices.push_back({"", "main_choice", "accept"});
+
+ScenarioWaitResolutionInput decline;
+decline.choices.push_back({"", "main_choice", "decline"});
+
+const auto generated = ScenarioGraphPathGenerator{}.generate(
+    definition,
+    {
+        {"decision", "accepted", accept},
+        {"decision", "declined", decline}
+    });
+
+ScenarioValidationOptions options;
+options.paths = generated.paths;
+options.requireCompleteCoverage = true;
+
+const auto result = ScenarioValidationRunner{}.validate(
+    definition, registry, initialState, options);
+```
+
+Generation uses breadth-first shortest paths and preserves declared transition order, making the result deterministic. Each edge-target path and terminal-target path is an independent test run with its own copied game state.
