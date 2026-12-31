@@ -497,6 +497,14 @@ void testGameApplicationScenarioIntegration()
             "application dispatches scenario execution");
     require(execution.runs.front().status == ScenarioRunStatus::Completed,
             "application completes registered scenario");
+    require(execution.trace.size() == 1
+                && execution.trace.front().kind == ScenarioTraceEventKind::Complete,
+            "execution result exposes current trace");
+    require(application.scenarioExecutionTrace().size() == 1,
+            "application retains cumulative execution trace");
+    application.clearScenarioExecutionTrace();
+    require(application.scenarioExecutionTrace().empty(),
+            "application trace can be explicitly cleared");
 }
 
 void testGameApplicationQueuesStartedScenariosAndRetainsBudgetWork()
