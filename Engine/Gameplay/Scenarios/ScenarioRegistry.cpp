@@ -4,25 +4,57 @@
 #include <set>
 #include <utility>
 
-ScenarioRegistrationStatus ScenarioRegistry::registerScenario(
-    ScenarioDefinition definition)
+namespace
+{
+bool isValidScenarioDefinition(const ScenarioDefinition& definition)
 {
     if (definition.scenarioId.empty() || definition.version == 0
         || definition.fragmentIds.empty())
-        return ScenarioRegistrationStatus::InvalidDefinition;
+        return false;
 
     std::set<std::string> uniqueFragments;
     for (const auto& fragmentId : definition.fragmentIds)
     {
         if (fragmentId.empty() || !uniqueFragments.insert(fragmentId).second)
+            return false;
+    }
+    return true;
+}
+}
+
+ScenarioRegistrationStatus ScenarioRegistry::registerScenario(
+    ScenarioDefinition definition)
+{
+    std::vector<ScenarioDefinition> batch;
+    batch.push_back(std::move(definition));
+    return registerScenarios(std::move(batch));
+}
+
+ScenarioRegistrationStatus ScenarioRegistry::registerScenarios(
+    std::vector<ScenarioDefinition> definitions)
+{
+    std::set<Key> incomingKeys;
+    for (const auto& definition : definitions)
+    {
+        if (!isValidScenarioDefinition(definition))
             return ScenarioRegistrationStatus::InvalidDefinition;
+
+        const Key key{definition.scenarioId, definition.version};
+        if (m_definitions.find(key) != m_definitions.end()
+            || !incomingKeys.insert(key).second)
+            return ScenarioRegistrationStatus::AlreadyRegistered;
     }
 
-    const Key key{definition.scenarioId, definition.version};
-    if (m_definitions.find(key) != m_definitions.end())
-        return ScenarioRegistrationStatus::AlreadyRegistered;
+    // Allocate all nodes before mutating the live registry.
+    std::map<Key, ScenarioDefinition> staged;
+    for (auto& definition : definitions)
+    {
+        const Key key{definition.scenarioId, definition.version};
+        staged.emplace(key, std::move(definition));
+    }
 
-    m_definitions.emplace(key, std::move(definition));
+    // Merge preserves pointers/references to existing definitions.
+    m_definitions.merge(staged);
     return ScenarioRegistrationStatus::Registered;
 }
 
