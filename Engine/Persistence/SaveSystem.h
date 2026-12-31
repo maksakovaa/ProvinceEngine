@@ -3,11 +3,10 @@
 #include "SaveDocumentCodec.h"
 #include "SaveFileStorage.h"
 #include "SaveManager.h"
+#include "SaveMetadata.h"
 
 #include <filesystem>
 
-// Coordinates the complete save/load pipeline.
-// The manager, codec and storage remain independently usable components.
 class SaveSystem final
 {
 public:
@@ -16,15 +15,38 @@ public:
         const SaveDocumentCodec& codec,
         const SaveFileStorage& storage) noexcept;
 
-    // On failure, the target save file is preserved.
+    // Legacy overload: writes the game document without slot metadata.
     SaveOperationResult save(
         const std::filesystem::path& path,
         const GameState& state);
 
-    // On failure, the live GameState is unchanged.
+    // Writes game state and root-document metadata in one atomic file write.
+    SaveOperationResult save(
+        const std::filesystem::path& path,
+        const GameState& state,
+        const SaveMetadata& metadata);
+
+    // On failure, the live GameState and metadata output are unchanged.
     SaveOperationResult load(
         const std::filesystem::path& path,
         GameState& state);
+
+    SaveOperationResult load(
+        const std::filesystem::path& path,
+        GameState& state,
+        SaveMetadata* metadata);
+
+    // found is false for a legacy save without metadata.
+    // On failure, metadata and found remain unchanged.
+    SaveOperationResult readMetadata(
+        const std::filesystem::path& path,
+        SaveMetadata& metadata,
+        bool& found) const;
+
+    // Rewrites only the root metadata while preserving all game sections.
+    SaveOperationResult writeMetadata(
+        const std::filesystem::path& path,
+        const SaveMetadata& metadata);
 
 private:
     SaveManager& m_manager;
