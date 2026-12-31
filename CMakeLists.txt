@@ -88,6 +88,7 @@ if(BUILD_TESTING)
     add_executable(ProvinceEngineChoiceAvailabilityTests
         Tests/Gameplay/Actions/ChoiceAvailabilityTests.cpp
         Engine/Gameplay/Actions/ChoiceAvailabilityService.cpp
+        Engine/Gameplay/Actions/ChoiceRegistry.cpp
     )
 
     target_include_directories(ProvinceEngineChoiceAvailabilityTests
