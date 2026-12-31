@@ -73,8 +73,8 @@ bool SaveSlotManager::exists(std::string_view slotId) const
         return false;
 
     std::error_code error;
-    return std::filesystem::is_regular_file(pathFor(slotId), error)
-        && !error;
+    const auto status = std::filesystem::symlink_status(pathFor(slotId), error);
+    return !error && std::filesystem::is_regular_file(status);
 }
 
 SaveSlotListResult SaveSlotManager::list() const
