@@ -113,6 +113,14 @@ void testDispatchBudgetPreservesDeferredResumeRequests()
     addInstance(state, "two", "wait");
     ScenarioExecutionCoordinator coordinator{registry};
 
+    // Both instances must enter EventWait before the event is published.
+    ScenarioExecutionInput start;
+    start.runnableInstanceIds = {"one", "two"};
+    const auto started = coordinator.process(state, start, 0, 4);
+    require(started.runs.size() == 2);
+    require(started.runs[0].status == ScenarioRunStatus::Waiting);
+    require(started.runs[1].status == ScenarioRunStatus::Waiting);
+
     ScenarioExecutionInput initial;
     initial.signals.events.push_back("door_opened");
     const auto first = coordinator.process(state, initial, 1, 4);
