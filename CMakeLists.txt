@@ -117,6 +117,22 @@ if(BUILD_TESTING)
         Engine/Gameplay/Scenarios/ScenarioWaitResolver.cpp
     )
 
+    add_executable(ProvinceEngineScenarioSchedulerTests
+        Tests/Gameplay/Scenarios/ScenarioSchedulerTests.cpp
+        Engine/Gameplay/Scenarios/ScenarioScheduler.cpp
+        Engine/Gameplay/Scenarios/ScenarioRuntime.cpp
+    )
+
+    target_include_directories(ProvinceEngineScenarioSchedulerTests
+        PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}
+    )
+
+    add_test(
+        NAME ProvinceEngineScenarioSchedulerTests
+        COMMAND ProvinceEngineScenarioSchedulerTests
+    )
+
     target_include_directories(ProvinceEngineScenarioWaitResolverTests
         PRIVATE
             ${CMAKE_CURRENT_SOURCE_DIR}
