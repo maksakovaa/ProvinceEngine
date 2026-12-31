@@ -8,7 +8,7 @@
 
 #include <SDL3/SDL.h>
 
-#include <iostream>
+#include <algorithm>\n#include <iostream>
 #include <memory>
 #include <utility>
 
@@ -105,6 +105,56 @@ bool GameApplication::initialize()
     }
 
     return true;
+}
+
+ScenarioStartResult GameApplication::startScenario(
+    std::string instanceId,
+    std::string scenarioId,
+    std::uint32_t scenarioVersion,
+    std::string fragmentId,
+    VariableStore arguments)
+{
+    if (instanceId.empty() || scenarioId.empty() || fragmentId.empty()
+        || scenarioVersion == 0)
+        return {ScenarioStartStatus::InvalidRequest, std::move(instanceId)};
+
+    if (std::any_of(
+            m_gameState.scenarios.instances.begin(),
+            m_gameState.scenarios.instances.end(),
+            [&](const ScenarioInstanceState& instance)
+            {
+                return instance.instanceId == instanceId;
+            }))
+        return {ScenarioStartStatus::InstanceAlreadyExists, std::move(instanceId)};
+
+    if (!m_scenarioRegistry.find(scenarioId, scenarioVersion)
+        || !m_scenarioRegistry.containsFragment(
+            scenarioId, scenarioVersion, fragmentId))
+        return {ScenarioStartStatus::ScenarioNotFound, std::move(instanceId)};
+
+    if (!m_scenarioRegistry.hasFactory(scenarioId, scenarioVersion, fragmentId))
+        return {ScenarioStartStatus::FragmentFactoryNotFound, std::move(instanceId)};
+
+    ScenarioInstanceState instance;
+    instance.instanceId = instanceId;
+    instance.scenarioId = scenarioId;
+    instance.scenarioVersion = scenarioVersion;
+    if (!instance.execution.push(ScriptFrame(
+            std::move(scenarioId), std::move(fragmentId), {},
+            std::move(arguments), {}, scenarioVersion)))
+        return {ScenarioStartStatus::InvalidRequest, std::move(instanceId)};
+
+    m_gameState.scenarios.instances.push_back(std::move(instance));
+    return {ScenarioStartStatus::Started, std::move(instanceId)};
+}
+
+ScenarioExecutionResult GameApplication::processScenarios(
+    const ScenarioExecutionInput& input,
+    std::size_t dispatchBudget,
+    std::size_t instructionBudget)
+{
+    return m_scenarioExecution.process(
+        m_gameState, input, dispatchBudget, instructionBudget);
 }
 
 SaveOperationResult GameApplication::saveGame(
