@@ -40,6 +40,23 @@ public:
         return m_frames.empty() ? nullptr : &m_frames.back();
     }
 
+    const std::vector<ScriptFrame>& frames() const noexcept
+    {
+        return m_frames;
+    }
+
+    bool restore(std::vector<ScriptFrame> frames)
+    {
+        for (const auto& frame : frames)
+        {
+            if (!frame.isValid())
+                return false;
+        }
+
+        m_frames = std::move(frames);
+        return true;
+    }
+
     std::size_t depth() const noexcept
     {
         return m_frames.size();
