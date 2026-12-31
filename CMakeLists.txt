@@ -170,6 +170,7 @@ if(BUILD_TESTING)
     add_executable(ProvinceEngineScenarioExecutionCoordinatorTests
         Tests/Gameplay/Scenarios/ScenarioExecutionCoordinatorTests.cpp
         Engine/Gameplay/Actions/ChoiceRegistry.cpp
+        Engine/Gameplay/Actions/ChoiceCondition.cpp
         Engine/Gameplay/Scenarios/ScenarioExecutionCoordinator.cpp
         Engine/Gameplay/Scenarios/ScenarioRunner.cpp
         Engine/Gameplay/Scenarios/ScenarioWaitResolver.cpp
