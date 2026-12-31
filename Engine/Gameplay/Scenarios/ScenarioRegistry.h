@@ -1,14 +1,20 @@
 #pragma once
 
+#include "ScenarioTask.h"
+#include "ScriptExecutionContext.h"
+
 #include <cstdint>
 #include <map>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <utility>
 #include <vector>
 
-// Immutable metadata describing the fragments available in one scenario
-// version. Executable coroutine factories are registered in a later layer.
+// The coroutine receives its context by value. The context is a reference
+// view, so the execution owner must keep its referenced stores and frame alive.
+using ScenarioFragmentFactory = ScenarioTask (*)(ScriptExecutionContext);
+
 struct ScenarioDefinition
 {
     std::string scenarioId;
@@ -23,10 +29,25 @@ enum class ScenarioRegistrationStatus
     AlreadyRegistered
 };
 
+enum class ScenarioFragmentRegistrationStatus
+{
+    Registered,
+    InvalidFactory,
+    ScenarioNotFound,
+    FragmentNotFound,
+    AlreadyRegistered
+};
+
 class ScenarioRegistry final
 {
 public:
     ScenarioRegistrationStatus registerScenario(ScenarioDefinition definition);
+
+    ScenarioFragmentRegistrationStatus registerFragmentFactory(
+        std::string_view scenarioId,
+        std::uint32_t version,
+        std::string_view fragmentId,
+        ScenarioFragmentFactory factory);
 
     const ScenarioDefinition* find(
         std::string_view scenarioId,
@@ -37,10 +58,27 @@ public:
         std::uint32_t version,
         std::string_view fragmentId) const;
 
+    bool hasFactory(
+        std::string_view scenarioId,
+        std::uint32_t version,
+        std::string_view fragmentId) const;
+
+    // The returned task belongs to the caller, not to the registry.
+    // Returns an invalid task when no factory is registered for this fragment.
+    ScenarioTask createTask(
+        std::string_view scenarioId,
+        std::uint32_t version,
+        std::string_view fragmentId,
+        ScriptExecutionContext context) const;
+
     std::size_t size() const noexcept { return m_definitions.size(); }
+    std::size_t factoryCount() const noexcept { return m_factories.size(); }
     bool empty() const noexcept { return m_definitions.empty(); }
 
 private:
     using Key = std::pair<std::string, std::uint32_t>;
+    using FactoryKey = std::tuple<std::string, std::uint32_t, std::string>;
+
     std::map<Key, ScenarioDefinition> m_definitions;
+    std::map<FactoryKey, ScenarioFragmentFactory> m_factories;
 };
