@@ -246,6 +246,10 @@ if(BUILD_TESTING)
         Engine/Persistence/SaveManager.cpp
         Engine/Persistence/SaveDocumentCodec.cpp
         Engine/Persistence/SaveFileStorage.cpp
+        Engine/Persistence/WorldSaveSerializer.cpp
+        Engine/Persistence/TimeSaveSerializer.cpp
+        Engine/Persistence/CharactersSaveSerializer.cpp
+        Engine/Persistence/CharacterRelationshipsSaveSerializer.cpp
         Engine/Persistence/GameState/GameStateIntegrityValidator.cpp
         Engine/Gameplay/Characters/CharacterStateIntegrityValidator.cpp
     )
