@@ -307,6 +307,7 @@ if(BUILD_TESTING)
         Engine/Gameplay/Scenarios/ScenarioRegistry.cpp
         Engine/Gameplay/Scenarios/ScenarioGraphAnalyzer.cpp
         Engine/Gameplay/Scenarios/ScenarioTraceAnalyzer.cpp
+        Engine/Gameplay/Scenarios/ScenarioCoverageAnalyzer.cpp
     )
 
     target_include_directories(ProvinceEngineScenarioValidationRunnerTests
