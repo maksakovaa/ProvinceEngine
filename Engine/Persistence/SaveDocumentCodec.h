@@ -3,10 +3,8 @@
 #include "SaveOperationResult.h"
 #include "SaveValue.h"
 
-
 #include <string>
 #include <string_view>
-
 
 // Converts an in-memory JSON value to and from its UTF-8 text representation.
 // This class does not perform file I/O or interpret save-game structure.
