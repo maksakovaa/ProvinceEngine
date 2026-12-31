@@ -300,6 +300,7 @@ if(BUILD_TESTING)
     add_executable(ProvinceEngineScenarioValidationRunnerTests
         Tests/Gameplay/Scenarios/ScenarioValidationRunnerTests.cpp
         Engine/Gameplay/Scenarios/ScenarioValidationRunner.cpp
+        Engine/Gameplay/Scenarios/ScenarioGraphPathGenerator.cpp
         Engine/Gameplay/Scenarios/ScenarioExecutionCoordinator.cpp
         Engine/Gameplay/Scenarios/ScenarioRunner.cpp
         Engine/Gameplay/Scenarios/ScenarioWaitResolver.cpp
