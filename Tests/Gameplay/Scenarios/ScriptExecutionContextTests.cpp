@@ -36,12 +36,11 @@ void testLookupShadowingOrder()
 
     globals.set("value", 1.0);
     instance.set("value", 2.0);
-    frame.m_locals.set("value", 4.0);
-
     ScriptExecutionContext context(globals, instance, frame);
+    context.assign(VariableScope::Local, "value", 4.0);
     require(std::get<double>(*context.find("value")) == 4.0);
 
-    frame.m_locals.erase("value");
+    context.erase(VariableScope::Local, "value");
     require(std::get<double>(*context.find("value")) == 2.0);
 
     instance.erase("value");
