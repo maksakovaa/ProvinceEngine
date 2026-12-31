@@ -27,13 +27,26 @@ ScenarioTestReadinessReport ScenarioTestReadinessAnalyzer::analyze(
     report.declaredFragmentCount = definition.fragmentIds.size();
     report.generatedPathCount = generation.paths.size();
 
+    const auto* registered =
+        registry.find(definition.scenarioId, definition.version);
     if (definition.scenarioId.empty() || definition.version == 0
-        || !definition.graph || !generation.succeeded()
-        || registry.find(definition.scenarioId, definition.version) != &definition)
+        || !definition.graph || !generation.succeeded() || !registered
+        || registered->fragmentIds != definition.fragmentIds
+        || !registered->graph
+        || registered->graph->entryFragmentIds != definition.graph->entryFragmentIds
+        || registered->graph->terminalFragmentIds != definition.graph->terminalFragmentIds
+        || registered->graph->transitions.size() != definition.graph->transitions.size())
         return report;
 
-    std::set<std::string> fragments(
-        definition.fragmentIds.begin(), definition.fragmentIds.end());
+    for (std::size_t i = 0; i < definition.graph->transitions.size(); ++i)
+    {
+        const auto& expected = definition.graph->transitions[i];
+        const auto& actual = registered->graph->transitions[i];
+        if (expected.fromFragmentId != actual.fromFragmentId
+            || expected.toFragmentId != actual.toFragmentId
+            || expected.requiresSignal != actual.requiresSignal)
+            return report;
+    }
 
     for (const auto& fragment : definition.fragmentIds)
     {
