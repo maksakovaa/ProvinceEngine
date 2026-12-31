@@ -34,7 +34,7 @@ struct ScenarioDefinition
     std::string scenarioId;
     std::uint32_t version = 1;
     std::vector<std::string> fragmentIds;
-    std::optional<ScenarioGraphMetadata> graph;
+    std::optional<ScenarioGraphMetadata> graph = std::nullopt;
 };
 
 enum class ScenarioRegistrationStatus
