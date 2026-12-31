@@ -569,6 +569,12 @@ void testGameApplicationQueuesPlayerChoices()
     TemporaryDirectory directory;
     GameApplication application(directory.path());
 
+    require(application.choiceRegistry().registerChoiceSet({
+                "main-choice",
+                {{"accept", "Accept"}, {"decline", "Decline"}}})
+                == ChoiceRegistrationStatus::Registered,
+            "register player-visible choice set");
+
     auto& registry = application.scenarioRegistry();
     require(registry.registerScenario(
                 {"choice-scenario", 1, {"wait-for-choice", "after-choice"}})
@@ -603,6 +609,12 @@ void testGameApplicationQueuesPlayerChoices()
             "choice-instance", "different-choice", "accept"});
     require(wrongChoice.status == PlayerActionStatus::ChoiceSetMismatch,
             "reject action for a different choice set");
+
+    const auto unknownOption = application.dispatchPlayerAction(
+        SelectScenarioOptionAction{
+            "choice-instance", "main-choice", "not-registered"});
+    require(unknownOption.status == PlayerActionStatus::InvalidOption,
+            "reject option absent from registered choice set");
 
     const auto acceptedChoice = application.dispatchPlayerAction(
         SelectScenarioOptionAction{
