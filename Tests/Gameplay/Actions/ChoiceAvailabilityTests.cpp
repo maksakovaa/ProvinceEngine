@@ -1,4 +1,5 @@
 #include "Engine/Gameplay/Actions/ChoiceAvailabilityService.h"
+#include "Engine/Gameplay/Actions/ChoiceConditionEvaluator.h"
 
 #include <cstdlib>
 #include <iostream>
@@ -16,6 +17,30 @@ void require(bool condition, const char* message)
         std::exit(1);
     }
 }
+
+class TestValues final : public IChoiceConditionValueProvider
+{
+public:
+    std::optional<double> readNumber(
+        const ChoiceAvailabilityQuery&,
+        std::string_view valueId) const noexcept override
+    {
+        if (valueId == "credits")
+            return 15.0;
+        return std::nullopt;
+    }
+
+    std::optional<bool> readFlag(
+        const ChoiceAvailabilityQuery&,
+        std::string_view valueId) const noexcept override
+    {
+        if (valueId == "has_key")
+            return true;
+        if (valueId == "is_injured")
+            return false;
+        return std::nullopt;
+    }
+};
 
 class TestEvaluator final : public IChoiceAvailabilityEvaluator
 {
@@ -102,6 +127,117 @@ void testRejectsWrongWaitAndUnknownChoiceSet()
             "report missing choice definition after matching wait");
 }
 
+void testNumericAndFlagConditions()
+{
+    ChoiceRegistry registry;
+    ChoiceCondition numeric;
+    numeric.kind = ChoiceConditionKind::NumericComparison;
+    numeric.valueId = "credits";
+    numeric.comparison = ChoiceNumericComparison::GreaterOrEqual;
+    numeric.number = 10.0;
+
+    ChoiceCondition flag;
+    flag.kind = ChoiceConditionKind::Flag;
+    flag.valueId = "has_key";
+
+    ChoiceCondition missing;
+    missing.kind = ChoiceConditionKind::Flag;
+    missing.valueId = "missing_flag";
+
+    require(registry.registerChoiceSet({
+                "main",
+                {{"enough", "Enough", true, numeric},
+                 {"key", "Key", true, flag},
+                 {"missing", "Missing", true, missing}}})
+                == ChoiceRegistrationStatus::Registered,
+            "register leaf conditions");
+
+    TestValues values;
+    ChoiceConditionEvaluator evaluator(values);
+    ChoiceAvailabilityService service;
+    const auto result = service.availableOptions(
+        registry, makeWaitingInstance(), "main", evaluator);
+
+    require(result.options.size() == 2,
+            "numeric and present flag conditions pass; missing flag fails");
+    require(result.options[0].optionId == "enough"
+                && result.options[1].optionId == "key",
+            "leaf condition results preserve option order");
+}
+
+void testCompositeConditions()
+{
+    ChoiceRegistry registry;
+
+    ChoiceCondition credits;
+    credits.kind = ChoiceConditionKind::NumericComparison;
+    credits.valueId = "credits";
+    credits.comparison = ChoiceNumericComparison::Greater;
+    credits.number = 10.0;
+
+    ChoiceCondition key;
+    key.kind = ChoiceConditionKind::Flag;
+    key.valueId = "has_key";
+
+    ChoiceCondition injured;
+    injured.kind = ChoiceConditionKind::Flag;
+    injured.valueId = "is_injured";
+
+    ChoiceCondition any;
+    any.kind = ChoiceConditionKind::Any;
+    any.children = {key, injured};
+
+    ChoiceCondition all;
+    all.kind = ChoiceConditionKind::All;
+    all.children = {credits, any};
+
+    ChoiceCondition notInjured;
+    notInjured.kind = ChoiceConditionKind::Not;
+    notInjured.children = {injured};
+
+    require(registry.registerChoiceSet({
+                "main",
+                {{"all", "All", true, all},
+                 {"not", "Not", true, notInjured}}})
+                == ChoiceRegistrationStatus::Registered,
+            "register composite conditions");
+
+    TestValues values;
+    ChoiceConditionEvaluator evaluator(values);
+    ChoiceAvailabilityService service;
+    const auto result = service.availableOptions(
+        registry, makeWaitingInstance(), "main", evaluator);
+
+    require(result.options.size() == 2,
+            "AND, OR and NOT compose correctly");
+}
+
+void testInvalidAndDeepConditionsFailClosed()
+{
+    ChoiceRegistry registry;
+    ChoiceCondition invalid;
+    invalid.kind = ChoiceConditionKind::Not;
+    invalid.children.clear();
+
+    require(registry.registerChoiceSet({
+                "invalid", {{"option", "Option", true, invalid}}})
+                == ChoiceRegistrationStatus::InvalidChoiceSet,
+            "registry rejects malformed condition");
+
+    ChoiceCondition deep;
+    deep.kind = ChoiceConditionKind::Flag;
+    deep.valueId = "has_key";
+    for (std::size_t i = 0; i < ChoiceConditionLimits::MaxDepth; ++i)
+    {
+        ChoiceCondition parent;
+        parent.kind = ChoiceConditionKind::Not;
+        parent.children.push_back(std::move(deep));
+        deep = std::move(parent);
+    }
+    require(!isValidChoiceCondition(deep),
+            "condition depth limit is enforced");
+}
+
 void testInvalidRequest()
 {
     ChoiceRegistry registry;
@@ -121,6 +257,9 @@ int main()
     testFiltersStaticAndDynamicAvailability();
     testEvaluatorReceivesScenarioContext();
     testRejectsWrongWaitAndUnknownChoiceSet();
+    testNumericAndFlagConditions();
+    testCompositeConditions();
+    testInvalidAndDeepConditionsFailClosed();
     testInvalidRequest();
     std::cout << "All ChoiceAvailability tests passed.\n";
     return 0;
