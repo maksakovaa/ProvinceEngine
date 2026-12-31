@@ -135,6 +135,30 @@ void testLoadsOptionalGraphMetadata()
             "terminal fragment parsed");
 }
 
+void testLoadsRequiredSignalTransitionMetadata()
+{
+    ScenarioRegistry registry;
+    const auto result = ScenarioDefinitionJsonLoader{}.load(
+        R"({"schemaVersion":1,"scenarios":[{"id":"intro","version":1,"fragments":["start","finish"],"graph":{"entries":["start"],"transitions":[{"from":"start","to":"finish","requiresSignal":true}],"terminals":["finish"]}}]})",
+        registry);
+    require(result.succeeded(), "load required signal metadata");
+    const auto* definition = registry.find("intro", 1);
+    require(definition && definition->graph, "graph metadata exists");
+    require(definition->graph->transitions.front().requiresSignal,
+            "requiresSignal is retained");
+}
+
+void testRejectsNonBooleanRequiredSignalMetadata()
+{
+    ScenarioRegistry registry;
+    const auto result = ScenarioDefinitionJsonLoader{}.load(
+        R"({"schemaVersion":1,"scenarios":[{"id":"intro","version":1,"fragments":["start","finish"],"graph":{"entries":["start"],"transitions":[{"from":"start","to":"finish","requiresSignal":"yes"}]}}]})",
+        registry);
+    require(result.status == ScenarioDefinitionJsonLoadStatus::InvalidDocument,
+            "non-boolean requiresSignal rejected");
+    require(registry.empty(), "invalid signal metadata does not mutate registry");
+}
+
 void testRejectsMalformedGraphMetadataAtomically()
 {
     ScenarioRegistry registry;
@@ -171,6 +195,8 @@ int main()
     testRejectsInvalidDefinitionsAndUnknownFields();
     testRejectsInvalidVersionsAndDuplicateScenarioKeys();
     testLoadsOptionalGraphMetadata();
+    testLoadsRequiredSignalTransitionMetadata();
+    testRejectsNonBooleanRequiredSignalMetadata();
     testRejectsMalformedGraphMetadataAtomically();
     testRegistrationIsAtomicOnConflict();
     std::cout << "All ScenarioDefinitionJsonLoader tests passed.\n";
