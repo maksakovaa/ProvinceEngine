@@ -363,7 +363,9 @@ bool encodeInstance(const ScenarioInstanceState& instance, Json& output)
     Json variables;
     Json waitState;
     Json resumeInput;
-    if (!encodeVariables(instance.variables, variables)
+    if ((instance.pendingResumeInput
+            && !std::holds_alternative<NoScenarioWait>(instance.waitState))
+        || !encodeVariables(instance.variables, variables)
         || !encodeWaitState(instance.waitState, waitState)
         || !encodeResumeInput(instance.pendingResumeInput, resumeInput))
         return false;
