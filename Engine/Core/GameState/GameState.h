@@ -2,6 +2,7 @@
 
 #include "CharactersState.h"
 #include "CharacterRelationshipsState.h"
+#include "../../Gameplay/Scenarios/ScenarioInstanceState.h"
 
 #include <string>
 #include <type_traits>
@@ -35,6 +36,7 @@ struct GameState
     TimeState time;
     CharactersState characters;
     CharacterRelationshipsState characterRelationships;
+    ScenarioRuntimeState scenarios;
 };
 
 // Commit operation for loading a fully decoded and validated state.
@@ -45,6 +47,7 @@ inline void swap(GameState& lhs, GameState& rhs) noexcept
     static_assert(noexcept(lhs.characters.byId.swap(rhs.characters.byId)));
     static_assert(noexcept(lhs.characterRelationships.byCharacterId.swap(
         rhs.characterRelationships.byCharacterId)));
+    static_assert(noexcept(lhs.scenarios.globalVariables = std::move(rhs.scenarios.globalVariables)));
 
     lhs.world.currentLocationId.swap(rhs.world.currentLocationId);
     std::swap(lhs.time.dayNumber, rhs.time.dayNumber);
@@ -52,6 +55,7 @@ inline void swap(GameState& lhs, GameState& rhs) noexcept
     lhs.characters.byId.swap(rhs.characters.byId);
     lhs.characterRelationships.byCharacterId.swap(
         rhs.characterRelationships.byCharacterId);
+    std::swap(lhs.scenarios, rhs.scenarios);
 }
 
 static_assert(std::is_nothrow_swappable_v<GameState>);
