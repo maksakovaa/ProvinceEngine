@@ -97,6 +97,8 @@ void testWaitPersistsResumePointAndBlocksExecution()
         == ScenarioRegistrationStatus::Registered);
     require(registry.registerFragmentFactory("story", 1, "wait", waitFragment)
         == ScenarioFragmentRegistrationStatus::Registered);
+    require(registry.registerFragmentFactory("story", 1, "after_door", finishFragment)
+        == ScenarioFragmentRegistrationStatus::Registered);
 
     GameState state;
     addInstance(state, "one", "story", 1, "wait");
