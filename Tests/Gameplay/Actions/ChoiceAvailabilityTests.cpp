@@ -250,6 +250,29 @@ void testCompositeConditions()
             "AND, OR and NOT compose correctly");
 }
 
+void testDefaultEvaluatorHidesConditionalOptions()
+{
+    ChoiceRegistry registry;
+    ChoiceCondition condition;
+    condition.kind = ChoiceConditionKind::Flag;
+    condition.valueId = "has_key";
+    require(registry.registerChoiceSet({
+                "main",
+                {{"unconditional", "Always"},
+                 {"conditional", "Requires key", true, condition}}})
+                == ChoiceRegistrationStatus::Registered,
+            "register conditional and unconditional options");
+
+    AllowAllChoiceAvailabilityEvaluator safeDefault;
+    ChoiceAvailabilityService service;
+    const auto result = service.availableOptions(
+        registry, makeWaitingInstance(), "main", safeDefault);
+
+    require(result.options.size() == 1
+                && result.options.front().optionId == "unconditional",
+            "default evaluator fails closed for conditional option");
+}
+
 void testInvalidAndDeepConditionsFailClosed()
 {
     ChoiceRegistry registry;
@@ -299,6 +322,7 @@ int main()
     testAllNumericComparisons();
     testCompositeConditions();
     testInvalidAndDeepConditionsFailClosed();
+    testDefaultEvaluatorHidesConditionalOptions();
     testInvalidRequest();
     std::cout << "All ChoiceAvailability tests passed.\n";
     return 0;
