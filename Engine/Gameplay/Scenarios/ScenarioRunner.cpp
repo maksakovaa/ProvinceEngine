@@ -53,13 +53,21 @@ ScenarioRunResult ScenarioRunner::run(
 {
     const std::string id(instanceId);
     if (id.empty())
-        return result(ScenarioRunStatus::InvalidInstance, id, 0);
+        return finish(ScenarioRunStatus::InvalidInstance);
 
     if (instructionBudget == 0)
-        return result(ScenarioRunStatus::InstructionBudgetExhausted, id, 0);
+        return finish(ScenarioRunStatus::InstructionBudgetExhausted);
 
     ScenarioRuntime runtime;
     std::size_t processed = 0;
+    ScenarioExecutionTrace trace;
+    const auto finish = [&](ScenarioRunStatus status,
+                            std::exception_ptr exception = {})
+    {
+        ScenarioRunResult output{status, id, processed, std::move(exception)};
+        output.trace = std::move(trace);
+        return output;
+    };
 
     while (processed < instructionBudget)
     {
@@ -69,21 +77,25 @@ ScenarioRunResult ScenarioRunner::run(
             findInstance(state, id, instanceIndex, ambiguous);
 
         if (!instance || ambiguous)
-            return result(ScenarioRunStatus::InvalidInstance, id, processed);
+            return finish(ScenarioRunStatus::InvalidInstance);
 
         if (!std::holds_alternative<NoScenarioWait>(instance->waitState))
-            return result(ScenarioRunStatus::Waiting, id, processed);
+            return finish(ScenarioRunStatus::Waiting);
 
         ScriptFrame* frame = instance->execution.current();
         if (!frame || !frame->isValid())
-            return result(ScenarioRunStatus::InvalidExecutionState, id, processed);
+            return finish(ScenarioRunStatus::InvalidExecutionState);
+
+        const std::string sourceScenarioId = frame->scenarioId();
+        const std::uint32_t sourceVersion = frame->scenarioVersion();
+        const std::string sourceFragmentId = frame->fragmentId();
 
         if (!m_registry.find(frame->scenarioId(), frame->scenarioVersion()))
-            return result(ScenarioRunStatus::MissingScenario, id, processed);
+            return finish(ScenarioRunStatus::MissingScenario);
 
         if (!m_registry.hasFactory(
                 frame->scenarioId(), frame->scenarioVersion(), frame->fragmentId()))
-            return result(ScenarioRunStatus::MissingFragmentFactory, id, processed);
+            return finish(ScenarioRunStatus::MissingFragmentFactory);
 
         std::optional<ScenarioInstruction> instruction;
         ScenarioTaskResumeStatus taskStatus = ScenarioTaskResumeStatus::InvalidTask;
@@ -94,7 +106,7 @@ ScenarioRunResult ScenarioRunner::run(
         {
             auto context = runtime.executionContext(state, id);
             if (!context)
-                return result(ScenarioRunStatus::InvalidExecutionState, id, processed);
+                return finish(ScenarioRunStatus::InvalidExecutionState);
 
             auto task = m_registry.createTask(
                 frame->scenarioId(),
@@ -103,7 +115,7 @@ ScenarioRunResult ScenarioRunner::run(
                 *context);
 
             if (!task.valid())
-                return result(ScenarioRunStatus::MissingFragmentFactory, id, processed);
+                return finish(ScenarioRunStatus::MissingFragmentFactory);
 
             taskStatus = task.resume();
             if (taskStatus == ScenarioTaskResumeStatus::Failed)
@@ -118,21 +130,23 @@ ScenarioRunResult ScenarioRunner::run(
         ++processed;
 
         if (taskStatus == ScenarioTaskResumeStatus::Failed)
-            return result(ScenarioRunStatus::Failed, id, processed, exception);
+            return finish(ScenarioRunStatus::Failed, exception);
 
         if (taskStatus == ScenarioTaskResumeStatus::InvalidTask)
-            return result(ScenarioRunStatus::MissingFragmentFactory, id, processed);
+            return finish(ScenarioRunStatus::MissingFragmentFactory);
 
         if (taskStatus == ScenarioTaskResumeStatus::Completed)
         {
+            trace.push_back({ScenarioTraceEventKind::CoroutineCompleted, id,
+                sourceScenarioId, sourceVersion, sourceFragmentId});
             state.scenarios.instances.erase(
                 state.scenarios.instances.begin()
                 + static_cast<std::ptrdiff_t>(instanceIndex));
-            return result(ScenarioRunStatus::Completed, id, processed);
+            return finish(ScenarioRunStatus::Completed);
         }
 
         if (!instruction || !isValidScenarioInstruction(*instruction))
-            return result(ScenarioRunStatus::InvalidInstruction, id, processed);
+            return finish(ScenarioRunStatus::InvalidInstruction);
 
         const auto hasContinuation = [this](
             std::string_view scenarioId,
@@ -162,16 +176,19 @@ ScenarioRunResult ScenarioRunner::run(
                     call->scenarioId, call->scenarioVersion, call->fragmentId);
 
         if (!referencesValid)
-            return result(ScenarioRunStatus::InvalidInstructionReference, id, processed);
+            return finish(ScenarioRunStatus::InvalidInstructionReference);
 
         // Reacquire the instance and frame after destroying the coroutine.
         instance = findInstance(state, id, instanceIndex, ambiguous);
         if (!instance || ambiguous || !instance->execution.current())
-            return result(ScenarioRunStatus::InvalidExecutionState, id, processed);
+            return finish(ScenarioRunStatus::InvalidExecutionState);
         frame = instance->execution.current();
 
         if (const auto* next = std::get_if<ContinueInstruction>(&*instruction))
         {
+            trace.push_back({ScenarioTraceEventKind::Continue, id,
+                sourceScenarioId, sourceVersion, sourceFragmentId,
+                sourceScenarioId, sourceVersion, next->nextPointId});
             std::string nextPoint = next->nextPointId;
             frame->m_fragmentId.swap(nextPoint);
             continue;
@@ -179,29 +196,41 @@ ScenarioRunResult ScenarioRunner::run(
 
         if (const auto* wait = std::get_if<WaitForChoiceInstruction>(&*instruction))
         {
+            trace.push_back({ScenarioTraceEventKind::WaitForChoice, id,
+                sourceScenarioId, sourceVersion, sourceFragmentId,
+                sourceScenarioId, sourceVersion, wait->resumePointId,
+                wait->choiceSetId});
             std::string resumePoint = wait->resumePointId;
             PlayerChoiceWait waitState{wait->choiceSetId, wait->resumePointId};
             frame->m_fragmentId.swap(resumePoint);
             instance->waitState = std::move(waitState);
-            return result(ScenarioRunStatus::Waiting, id, processed);
+            return finish(ScenarioRunStatus::Waiting);
         }
 
         if (const auto* wait = std::get_if<WaitForGameTimeInstruction>(&*instruction))
         {
+            trace.push_back({ScenarioTraceEventKind::WaitForGameTime, id,
+                sourceScenarioId, sourceVersion, sourceFragmentId,
+                sourceScenarioId, sourceVersion, wait->resumePointId,
+                std::to_string(wait->targetGameMinute)});
             std::string resumePoint = wait->resumePointId;
             GameTimeWait waitState{wait->targetGameMinute, wait->resumePointId};
             frame->m_fragmentId.swap(resumePoint);
             instance->waitState = std::move(waitState);
-            return result(ScenarioRunStatus::Waiting, id, processed);
+            return finish(ScenarioRunStatus::Waiting);
         }
 
         if (const auto* wait = std::get_if<WaitForEventInstruction>(&*instruction))
         {
+            trace.push_back({ScenarioTraceEventKind::WaitForEvent, id,
+                sourceScenarioId, sourceVersion, sourceFragmentId,
+                sourceScenarioId, sourceVersion, wait->resumePointId,
+                wait->eventId});
             std::string resumePoint = wait->resumePointId;
             EventWait waitState{wait->eventId, wait->resumePointId};
             frame->m_fragmentId.swap(resumePoint);
             instance->waitState = std::move(waitState);
-            return result(ScenarioRunStatus::Waiting, id, processed);
+            return finish(ScenarioRunStatus::Waiting);
         }
 
         if (const auto* call = std::get_if<CallInstruction>(&*instruction))
@@ -209,8 +238,12 @@ ScenarioRunResult ScenarioRunner::run(
             if (!m_registry.find(call->scenarioId, call->scenarioVersion)
                 || !m_registry.hasFactory(
                     call->scenarioId, call->scenarioVersion, call->fragmentId))
-                return result(ScenarioRunStatus::MissingFragmentFactory, id, processed);
+                return finish(ScenarioRunStatus::MissingFragmentFactory);
 
+            trace.push_back({ScenarioTraceEventKind::Call, id,
+                sourceScenarioId, sourceVersion, sourceFragmentId,
+                call->scenarioId, call->scenarioVersion, call->fragmentId,
+                call->returnPointId});
             ScriptFrame callee{
                 call->scenarioId,
                 call->fragmentId,
@@ -220,7 +253,7 @@ ScenarioRunResult ScenarioRunner::run(
                 call->scenarioVersion
             };
             if (!instance->execution.push(std::move(callee)))
-                return result(ScenarioRunStatus::InvalidExecutionState, id, processed);
+                return finish(ScenarioRunStatus::InvalidExecutionState);
             continue;
         }
 
@@ -231,24 +264,32 @@ ScenarioRunResult ScenarioRunner::run(
                 state.scenarios.instances.erase(
                     state.scenarios.instances.begin()
                     + static_cast<std::ptrdiff_t>(instanceIndex));
-                return result(ScenarioRunStatus::Completed, id, processed);
+                return finish(ScenarioRunStatus::Completed);
             }
 
+            const std::string calleeScenarioId = frame->scenarioId();
+            const std::uint32_t calleeVersion = frame->scenarioVersion();
+            const std::string calleeFragmentId = frame->fragmentId();
             auto returned = instance->execution.pop();
             if (!returned || returned->returnPointId().empty())
-                return result(ScenarioRunStatus::InvalidExecutionState, id, processed);
+                return finish(ScenarioRunStatus::InvalidExecutionState);
 
             frame = instance->execution.current();
             if (!frame)
-                return result(ScenarioRunStatus::InvalidExecutionState, id, processed);
+                return finish(ScenarioRunStatus::InvalidExecutionState);
 
             std::string returnPoint = returned->returnPointId();
+            trace.push_back({ScenarioTraceEventKind::Return, id,
+                calleeScenarioId, calleeVersion, calleeFragmentId,
+                frame->scenarioId(), frame->scenarioVersion(), returnPoint});
             frame->m_fragmentId.swap(returnPoint);
             continue;
         }
 
         if (std::holds_alternative<CompleteInstruction>(*instruction))
         {
+            trace.push_back({ScenarioTraceEventKind::Complete, id,
+                sourceScenarioId, sourceVersion, sourceFragmentId});
             state.scenarios.instances.erase(
                 state.scenarios.instances.begin()
                 + static_cast<std::ptrdiff_t>(instanceIndex));
