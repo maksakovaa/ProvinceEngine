@@ -99,6 +99,12 @@ SaveOperationResult SaveSlotManager::save(
             // A corrupt slot can still be deliberately replaced by a new save.
             metadataFound = false;
         }
+        else if (!metadataFound)
+        {
+            // Preserve a best-effort creation date when upgrading a legacy save.
+            metadata = legacyMetadata(slotId, path);
+            metadataFound = true;
+        }
     }
 
     if (!metadataFound)
