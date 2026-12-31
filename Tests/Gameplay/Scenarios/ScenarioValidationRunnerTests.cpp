@@ -27,6 +27,11 @@ ScenarioTask waitForDoor(ScriptExecutionContext)
     co_yield WaitForEventInstruction{"door_opened", "after-door"};
 }
 
+ScenarioTask waitForChoice(ScriptExecutionContext)
+{
+    co_yield WaitForChoiceInstruction{"main_choice", "after-choice"};
+}
+
 ScenarioRegistry makeRegistry()
 {
     ScenarioRegistry registry;
@@ -78,6 +83,60 @@ void testExternalWaitProducesPartialResultWithUsefulTrace()
     require(result.entries.front().runStatus == ScenarioRunStatus::Waiting);
     require(result.traceComparison.transitionsObserved == 1);
     require(result.trace.front().signalId == "door_opened");
+}
+
+void testScriptedEventResumesAndCompletesScenario()
+{
+    ScenarioRegistry registry;
+    require(registry.registerScenario({
+        "event_path", 1, {"start", "after-door"},
+        ScenarioGraphMetadata{{"start"}, {{"start", "after-door"}}, {"after-door"}}
+    }) == ScenarioRegistrationStatus::Registered);
+    require(registry.registerFragmentFactory(
+        "event_path", 1, "start", waitForDoor)
+        == ScenarioFragmentRegistrationStatus::Registered);
+    require(registry.registerFragmentFactory(
+        "event_path", 1, "after-door", finish)
+        == ScenarioFragmentRegistrationStatus::Registered);
+
+    ScenarioValidationOptions options;
+    ScenarioWaitResolutionInput event;
+    event.events.push_back("door_opened");
+    options.resumeSignals.push_back(event);
+
+    const auto result = ScenarioValidationRunner{}.validate(
+        *registry.find("event_path", 1), registry, {}, options);
+    require(result.status == ScenarioValidationStatus::Passed);
+    require(result.entries.front().runStatus == ScenarioRunStatus::Completed);
+    require(result.trace.size() == 2);
+    require(result.traceComparison.transitionsObserved == 1);
+}
+
+void testScriptedChoiceResumesAndCompletesScenario()
+{
+    ScenarioRegistry registry;
+    require(registry.registerScenario({
+        "choice_path", 1, {"start", "after-choice"},
+        ScenarioGraphMetadata{{"start"}, {{"start", "after-choice"}}, {"after-choice"}}
+    }) == ScenarioRegistrationStatus::Registered);
+    require(registry.registerFragmentFactory(
+        "choice_path", 1, "start", waitForChoice)
+        == ScenarioFragmentRegistrationStatus::Registered);
+    require(registry.registerFragmentFactory(
+        "choice_path", 1, "after-choice", finish)
+        == ScenarioFragmentRegistrationStatus::Registered);
+
+    ScenarioValidationOptions options;
+    ScenarioWaitResolutionInput choice;
+    choice.choices.push_back({"__scenario_validation__/choice_path/1/0",
+                              "main_choice", "accept"});
+    options.resumeSignals.push_back(choice);
+
+    const auto result = ScenarioValidationRunner{}.validate(
+        *registry.find("choice_path", 1), registry, {}, options);
+    require(result.status == ScenarioValidationStatus::Passed);
+    require(result.entries.front().runStatus == ScenarioRunStatus::Completed);
+    require(result.trace.size() == 2);
 }
 
 void testUndeclaredRuntimeTransitionFailsValidation()
@@ -147,6 +206,8 @@ int main()
 {
     testEntryRunsToCompletionAndMatchesGraph();
     testExternalWaitProducesPartialResultWithUsefulTrace();
+    testScriptedEventResumesAndCompletesScenario();
+    testScriptedChoiceResumesAndCompletesScenario();
     testUndeclaredRuntimeTransitionFailsValidation();
     testMissingGraphMetadataIsRejected();
     testInstructionBudgetIsReported();
