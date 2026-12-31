@@ -387,4 +387,54 @@ if(BUILD_TESTING)
         NAME ProvinceEngineSaveManagerTests
         COMMAND ProvinceEngineSaveManagerTests
     )
+
+    add_executable(ProvinceEngineGameApplicationPersistenceTests
+        Tests/Game/GameApplicationPersistenceTests.cpp
+        Game/GameApplication.cpp
+        Engine/Core/GameLoop/GameLoop.cpp
+        Engine/Gameplay/Characters/CharacterRepository.cpp
+        Engine/Gameplay/Characters/CharacterRelationshipsRepository.cpp
+        Engine/Gameplay/Characters/CharacterCoordinator.cpp
+        Engine/Gameplay/Characters/CharacterRelationshipsSystem.cpp
+        Engine/Gameplay/Characters/CharacterNeedsSystem.cpp
+        Engine/Gameplay/Characters/CharacterStateIntegrityValidator.cpp
+        Engine/Gameplay/Characters/NeedsTimeProcessor.cpp
+        Engine/Gameplay/Characters/ProvinceNeedsRules.cpp
+        Engine/Gameplay/Characters/ProvinceRestSystem.cpp
+        Engine/Gameplay/Time/GameTimeCoordinator.cpp
+        Engine/Gameplay/Time/TimeSystem.cpp
+        Engine/Gameplay/World/WorldService.cpp
+        Engine/Persistence/GameState/GameStateIntegrityValidator.cpp
+        Engine/Persistence/SaveManager.cpp
+        Engine/Persistence/SaveDocumentCodec.cpp
+        Engine/Persistence/SaveFileStorage.cpp
+        Engine/Persistence/SaveSystem.cpp
+        Engine/Persistence/SaveSlotManager.cpp
+        Engine/Persistence/WorldSaveSerializer.cpp
+        Engine/Persistence/TimeSaveSerializer.cpp
+        Engine/Persistence/CharactersSaveSerializer.cpp
+        Engine/Persistence/CharacterRelationshipsSaveSerializer.cpp
+        Engine/Platform/SDL/SdlApplication.cpp
+    )
+
+    target_include_directories(ProvinceEngineGameApplicationPersistenceTests
+        PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}
+    )
+
+    target_compile_definitions(ProvinceEngineGameApplicationPersistenceTests
+        PRIVATE
+            PROVINCE_GAME_VERSION="${PROJECT_VERSION}"
+    )
+
+    target_link_libraries(ProvinceEngineGameApplicationPersistenceTests
+        PRIVATE
+            SDL3::SDL3
+            nlohmann_json::nlohmann_json
+    )
+
+    add_test(
+        NAME ProvinceEngineGameApplicationPersistenceTests
+        COMMAND ProvinceEngineGameApplicationPersistenceTests
+    )
 endif()
