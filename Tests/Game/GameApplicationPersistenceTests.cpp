@@ -1,6 +1,7 @@
 #include "Game/GameApplication.h"
 
 #include <nlohmann/json.hpp>
+#include "Engine/Gameplay/Scenarios/ScenarioInstruction.h"
 
 #include <atomic>
 #include <chrono>
@@ -12,6 +13,11 @@
 
 namespace
 {
+ScenarioTask completeScenarioFragment(ScriptExecutionContext)
+{
+    co_yield CompleteInstruction{};
+}
+
 void require(bool condition, const char* message)
 {
     if (!condition)
@@ -446,12 +452,40 @@ void testCorruptSectionsDoNotPartiallyMutateApplicationState()
 
 }
 
+void testGameApplicationScenarioIntegration()
+{
+    TemporaryDirectory directory;
+    GameApplication application(directory.path());
+
+    auto& registry = application.scenarioRegistry();
+    require(registry.registerScenario({"integration-scenario", 1, {"start"}})
+                == ScenarioRegistrationStatus::Registered,
+            "register scenario definition through application");
+    require(registry.registerFragmentFactory(
+                "integration-scenario", 1, "start", &completeScenarioFragment)
+                == ScenarioFragmentRegistrationStatus::Registered,
+            "register scenario fragment factory through application");
+
+    const auto started = application.startScenario(
+        "integration-instance", "integration-scenario", 1, "start");
+    require(started.succeeded(), "start scenario through application");
+
+    ScenarioExecutionInput input;
+    input.runnableInstanceIds.push_back(started.instanceId);
+    const auto execution = application.processScenarios(input, 4, 4);
+    require(execution.runs.size() == 1,
+            "application dispatches scenario execution");
+    require(execution.runs.front().status == ScenarioRunStatus::Completed,
+            "application completes registered scenario");
+}
+
 int main()
 {
     testGameApplicationFullSaveLoadCycle();
     testFailedApplicationLoadKeepsLiveState();
     testRepeatedSaveLoadAndSlotOverwriteCycles();
     testCorruptSectionsDoNotPartiallyMutateApplicationState();
+    testGameApplicationScenarioIntegration();
     std::cout << "All GameApplication persistence tests passed.\n";
     return 0;
 }
