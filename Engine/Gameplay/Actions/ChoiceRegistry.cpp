@@ -3,10 +3,12 @@
 #include <set>
 #include <utility>
 
-ChoiceRegistrationStatus ChoiceRegistry::registerChoiceSet(ChoiceSet choiceSet)
+namespace
+{
+bool isValid(const ChoiceSet& choiceSet)
 {
     if (choiceSet.choiceSetId.empty() || choiceSet.options.empty())
-        return ChoiceRegistrationStatus::InvalidChoiceSet;
+        return false;
 
     std::set<std::string> optionIds;
     for (const auto& option : choiceSet.options)
@@ -14,13 +16,39 @@ ChoiceRegistrationStatus ChoiceRegistry::registerChoiceSet(ChoiceSet choiceSet)
         if (option.optionId.empty() || option.text.empty()
             || (option.condition && !isValidChoiceCondition(*option.condition))
             || !optionIds.insert(option.optionId).second)
+            return false;
+    }
+    return true;
+}
+}
+
+ChoiceRegistrationStatus ChoiceRegistry::registerChoiceSet(ChoiceSet choiceSet)
+{
+    std::vector<ChoiceSet> batch;
+    batch.push_back(std::move(choiceSet));
+    return registerChoiceSets(std::move(batch));
+}
+
+ChoiceRegistrationStatus ChoiceRegistry::registerChoiceSets(
+    std::vector<ChoiceSet> choiceSets)
+{
+    std::set<std::string> incomingIds;
+    for (const auto& choiceSet : choiceSets)
+    {
+        if (!isValid(choiceSet))
             return ChoiceRegistrationStatus::InvalidChoiceSet;
+
+        if (m_choiceSets.find(choiceSet.choiceSetId) != m_choiceSets.end()
+            || !incomingIds.insert(choiceSet.choiceSetId).second)
+            return ChoiceRegistrationStatus::AlreadyRegistered;
     }
 
-    if (m_choiceSets.find(choiceSet.choiceSetId) != m_choiceSets.end())
-        return ChoiceRegistrationStatus::AlreadyRegistered;
-
-    m_choiceSets.emplace(choiceSet.choiceSetId, std::move(choiceSet));
+    // Build the replacement map first. If allocation or copying throws,
+    // the live registry remains untouched.
+    auto updated = m_choiceSets;
+    for (auto& choiceSet : choiceSets)
+        updated.emplace(choiceSet.choiceSetId, std::move(choiceSet));
+    m_choiceSets.swap(updated);
     return ChoiceRegistrationStatus::Registered;
 }
 
