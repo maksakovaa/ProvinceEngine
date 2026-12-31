@@ -102,6 +102,50 @@ void testRejectsInvalidVersionsAndDuplicateScenarioKeys()
     require(registry.empty(), "duplicate definitions do not mutate registry");
 }
 
+
+void testLoadsOptionalGraphMetadata()
+{
+    const std::string document = R"json(
+    {
+      "schemaVersion": 1,
+      "scenarios": [{
+        "id": "intro",
+        "version": 1,
+        "fragments": ["start", "finish"],
+        "graph": {
+          "entries": ["start"],
+          "transitions": [{"from": "start", "to": "finish"}],
+          "terminals": ["finish"]
+        }
+      }]
+    })json";
+
+    ScenarioRegistry registry;
+    const auto result = ScenarioDefinitionJsonLoader{}.load(document, registry);
+    require(result.succeeded(), "load graph metadata");
+    const auto* definition = registry.find("intro", 1);
+    require(definition && definition->graph.has_value(), "graph metadata retained");
+    require(definition->graph->entryFragmentIds.size() == 1
+                && definition->graph->entryFragmentIds.front() == "start",
+            "entry fragment parsed");
+    require(definition->graph->transitions.size() == 1
+                && definition->graph->transitions.front().toFragmentId == "finish",
+            "transition parsed");
+    require(definition->graph->terminalFragmentIds.size() == 1,
+            "terminal fragment parsed");
+}
+
+void testRejectsMalformedGraphMetadataAtomically()
+{
+    ScenarioRegistry registry;
+    const auto result = ScenarioDefinitionJsonLoader{}.load(
+        R"({"schemaVersion":1,"scenarios":[{"id":"intro","version":1,"fragments":["start"],"graph":{"entries":[]}}]})",
+        registry);
+    require(result.status == ScenarioDefinitionJsonLoadStatus::InvalidDocument,
+            "empty graph entries rejected");
+    require(registry.empty(), "invalid graph metadata does not mutate registry");
+}
+
 void testRegistrationIsAtomicOnConflict()
 {
     ScenarioRegistry registry;
@@ -126,6 +170,8 @@ int main()
     testRejectsMalformedJsonAndUnsupportedSchema();
     testRejectsInvalidDefinitionsAndUnknownFields();
     testRejectsInvalidVersionsAndDuplicateScenarioKeys();
+    testLoadsOptionalGraphMetadata();
+    testRejectsMalformedGraphMetadataAtomically();
     testRegistrationIsAtomicOnConflict();
     std::cout << "All ScenarioDefinitionJsonLoader tests passed.\n";
     return 0;
