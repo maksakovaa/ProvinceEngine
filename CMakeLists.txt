@@ -41,6 +41,7 @@ add_executable(ProvinceEngine
     Engine/Gameplay/Actions/ChoiceAvailabilityService.cpp
     Engine/Gameplay/Actions/ChoiceCondition.cpp
     Engine/Gameplay/Actions/ChoiceConditionEvaluator.cpp
+    Engine/Gameplay/Actions/GameContextChoiceConditionValueProvider.cpp
     Engine/Gameplay/Characters/CharacterRepository.cpp
     Engine/Gameplay/Characters/CharacterRelationshipsRepository.cpp
     Engine/Gameplay/Characters/CharacterCoordinator.cpp
@@ -103,6 +104,21 @@ if(BUILD_TESTING)
     add_test(
         NAME ProvinceEngineChoiceAvailabilityTests
         COMMAND ProvinceEngineChoiceAvailabilityTests
+    )
+
+    add_executable(ProvinceEngineGameContextChoiceConditionValueProviderTests
+        Tests/Gameplay/Actions/GameContextChoiceConditionValueProviderTests.cpp
+        Engine/Gameplay/Actions/GameContextChoiceConditionValueProvider.cpp
+    )
+
+    target_include_directories(ProvinceEngineGameContextChoiceConditionValueProviderTests
+        PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}
+    )
+
+    add_test(
+        NAME ProvinceEngineGameContextChoiceConditionValueProviderTests
+        COMMAND ProvinceEngineGameContextChoiceConditionValueProviderTests
     )
 
     add_executable(ProvinceEngineChoiceRegistryTests
@@ -632,6 +648,7 @@ if(BUILD_TESTING)
 
     add_executable(ProvinceEngineGameApplicationPersistenceTests
         Tests/Game/GameApplicationPersistenceTests.cpp
+        Engine/Gameplay/Actions/GameContextChoiceConditionValueProvider.cpp
         Engine/Gameplay/Actions/ChoiceRegistry.cpp
         Engine/Gameplay/Actions/ChoiceAvailabilityService.cpp
         Engine/Gameplay/Actions/ChoiceCondition.cpp
