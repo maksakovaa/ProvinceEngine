@@ -1,0 +1,153 @@
+#include "Engine/Gameplay/Scenarios/ScenarioValidationRunner.h"
+#include "Engine/Gameplay/Scenarios/ScenarioInstruction.h"
+
+#include <cstdlib>
+#include <stdexcept>
+
+namespace
+{
+void require(bool condition, const char* = "")
+{
+    if (!condition)
+        std::abort();
+}
+
+ScenarioTask continueToFinish(ScriptExecutionContext)
+{
+    co_yield ContinueInstruction{"finish"};
+}
+
+ScenarioTask finish(ScriptExecutionContext)
+{
+    co_yield CompleteInstruction{};
+}
+
+ScenarioTask waitForDoor(ScriptExecutionContext)
+{
+    co_yield WaitForEventInstruction{"door_opened", "after-door"};
+}
+
+ScenarioRegistry makeRegistry()
+{
+    ScenarioRegistry registry;
+    require(registry.registerScenario({
+        "smoke", 1, {"start", "finish"},
+        ScenarioGraphMetadata{{"start"}, {{"start", "finish"}}, {"finish"}}
+    }) == ScenarioRegistrationStatus::Registered);
+    require(registry.registerFragmentFactory(
+        "smoke", 1, "start", continueToFinish)
+        == ScenarioFragmentRegistrationStatus::Registered);
+    require(registry.registerFragmentFactory(
+        "smoke", 1, "finish", finish)
+        == ScenarioFragmentRegistrationStatus::Registered);
+    return registry;
+}
+
+void testEntryRunsToCompletionAndMatchesGraph()
+{
+    auto registry = makeRegistry();
+    const auto* definition = registry.find("smoke", 1);
+    const auto result = ScenarioValidationRunner{}.validate(*definition, registry);
+
+    require(result.status == ScenarioValidationStatus::Passed);
+    require(result.succeeded());
+    require(result.entries.size() == 1
+        && result.entries.front().runStatus == ScenarioRunStatus::Completed);
+    require(result.trace.size() == 2);
+    require(result.traceComparison.transitionsObserved == 1);
+    require(result.traceComparison.diagnostics.empty());
+}
+
+void testExternalWaitProducesPartialResultWithUsefulTrace()
+{
+    ScenarioRegistry registry;
+    require(registry.registerScenario({
+        "waiting", 1, {"start", "after-door"},
+        ScenarioGraphMetadata{{"start"}, {{"start", "after-door"}}, {"after-door"}}
+    }) == ScenarioRegistrationStatus::Registered);
+    require(registry.registerFragmentFactory(
+        "waiting", 1, "start", waitForDoor)
+        == ScenarioFragmentRegistrationStatus::Registered);
+    require(registry.registerFragmentFactory(
+        "waiting", 1, "after-door", finish)
+        == ScenarioFragmentRegistrationStatus::Registered);
+
+    const auto result = ScenarioValidationRunner{}.validate(
+        *registry.find("waiting", 1), registry);
+    require(result.status == ScenarioValidationStatus::PartialWaiting);
+    require(result.entries.front().runStatus == ScenarioRunStatus::Waiting);
+    require(result.traceComparison.transitionsObserved == 1);
+    require(result.trace.front().signalId == "door_opened");
+}
+
+void testUndeclaredRuntimeTransitionFailsValidation()
+{
+    ScenarioRegistry registry;
+    require(registry.registerScenario({
+        "mismatch", 1, {"start", "finish", "other"},
+        ScenarioGraphMetadata{{"start"}, {{"start", "finish"}}, {"finish"}}
+    }) == ScenarioRegistrationStatus::Registered);
+    require(registry.registerFragmentFactory(
+        "mismatch", 1, "start",
+        +[](ScriptExecutionContext) -> ScenarioTask {
+            co_yield ContinueInstruction{"other"};
+        }) == ScenarioFragmentRegistrationStatus::Registered);
+    require(registry.registerFragmentFactory(
+        "mismatch", 1, "finish", finish)
+        == ScenarioFragmentRegistrationStatus::Registered);
+    require(registry.registerFragmentFactory(
+        "mismatch", 1, "other", finish)
+        == ScenarioFragmentRegistrationStatus::Registered);
+
+    const auto result = ScenarioValidationRunner{}.validate(
+        *registry.find("mismatch", 1), registry);
+    require(result.status == ScenarioValidationStatus::GraphMismatch);
+    require(!result.traceComparison.diagnostics.empty());
+}
+
+void testMissingGraphMetadataIsRejected()
+{
+    ScenarioRegistry registry;
+    require(registry.registerScenario({"plain", 1, {"start"}})
+        == ScenarioRegistrationStatus::Registered);
+    require(registry.registerFragmentFactory("plain", 1, "start", finish)
+        == ScenarioFragmentRegistrationStatus::Registered);
+
+    const auto result = ScenarioValidationRunner{}.validate(
+        *registry.find("plain", 1), registry);
+    require(result.status == ScenarioValidationStatus::InvalidDefinition);
+}
+
+void testInstructionBudgetIsReported()
+{
+    ScenarioRegistry registry;
+    require(registry.registerScenario({
+        "loop", 1, {"start", "again"},
+        ScenarioGraphMetadata{{"start"}, {{"start", "again"}, {"again", "again"}}, {}}
+    }) == ScenarioRegistrationStatus::Registered);
+    require(registry.registerFragmentFactory(
+        "loop", 1, "start",
+        +[](ScriptExecutionContext) -> ScenarioTask {
+            co_yield ContinueInstruction{"again"};
+        }) == ScenarioFragmentRegistrationStatus::Registered);
+    require(registry.registerFragmentFactory(
+        "loop", 1, "again",
+        +[](ScriptExecutionContext) -> ScenarioTask {
+            co_yield ContinueInstruction{"again"};
+        }) == ScenarioFragmentRegistrationStatus::Registered);
+
+    const auto result = ScenarioValidationRunner{}.validate(
+        *registry.find("loop", 1), registry, {}, {3});
+    require(result.status == ScenarioValidationStatus::InstructionBudgetExceeded);
+    require(result.entries.front().instructionsProcessed == 3);
+}
+}
+
+int main()
+{
+    testEntryRunsToCompletionAndMatchesGraph();
+    testExternalWaitProducesPartialResultWithUsefulTrace();
+    testUndeclaredRuntimeTransitionFailsValidation();
+    testMissingGraphMetadataIsRejected();
+    testInstructionBudgetIsReported();
+}
