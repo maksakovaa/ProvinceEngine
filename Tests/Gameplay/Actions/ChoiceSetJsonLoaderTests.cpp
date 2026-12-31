@@ -30,6 +30,11 @@ void testLoadsChoiceSetsAndNestedConditions()
              "condition": {"type": "all", "conditions": [
                {"type": "flag", "id": "world/location/hall", "equals": true},
                {"type": "not", "condition": {"type": "numeric", "id": "time/minute_of_day", "op": "lt", "value": 10}}
+             ]}},
+            {"id": "wait", "text": "Wait",
+             "condition": {"type": "any", "conditions": [
+               {"type": "flag", "id": "character/player/rest/sleeping", "equals": true},
+               {"type": "numeric", "id": "time/day_number", "op": "gt", "value": 1}
              ]}}
           ]
         }
@@ -40,7 +45,7 @@ void testLoadsChoiceSetsAndNestedConditions()
     const auto result = ChoiceSetJsonLoader{}.load(document, registry);
     require(result.succeeded() && result.loadedCount == 1, "load valid document");
     const auto* set = registry.find("door");
-    require(set && set->options.size() == 2, "register decoded set");
+    require(set && set->options.size() == 3, "register decoded set");
     require(set->options[0].condition.has_value(), "decode numeric condition");
     require(set->options[0].condition->comparison == ChoiceNumericComparison::GreaterOrEqual,
             "decode numeric operator");
@@ -48,6 +53,8 @@ void testLoadsChoiceSetsAndNestedConditions()
             "decode all condition");
     require(set->options[1].condition->children[1].kind == ChoiceConditionKind::Not,
             "decode nested not condition");
+    require(set->options[2].condition->kind == ChoiceConditionKind::Any,
+            "decode any condition");
 }
 
 void testLoadsDefaultsForOptionalFields()
