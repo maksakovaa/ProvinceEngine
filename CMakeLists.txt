@@ -867,6 +867,8 @@ if(BUILD_TESTING)
         Engine/Gameplay/Scenarios/ScenarioDefinitionJsonLoader.cpp
         Engine/Gameplay/Scenarios/ScenarioGraphAnalyzer.cpp
         Engine/Gameplay/Scenarios/ScenarioCoverageAnalyzer.cpp
+        Engine/Gameplay/Scenarios/ScenarioGraphPathGenerator.cpp
+        Engine/Gameplay/Scenarios/ScenarioTestReadinessAnalyzer.cpp
         Engine/Gameplay/Scenarios/ScenarioCoverageJsonExporter.cpp
         Engine/Gameplay/Scenarios/ScenarioCoverageReportFileStorage.cpp
         Engine/Core/GameLoop/GameLoop.cpp
