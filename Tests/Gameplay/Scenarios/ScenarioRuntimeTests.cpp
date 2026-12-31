@@ -105,6 +105,51 @@ void testUnknownAndAmbiguousInstancesAreRejected()
     require(std::holds_alternative<EventWait>(state.scenarios.instances[0].waitState));
 }
 
+void testExecutionContextUsesRuntimeStateScopes()
+{
+    GameState state;
+    auto instance = makeInstance("active", NoScenarioWait{});
+    instance.variables.set("shared", 2.0);
+    VariableStore arguments;
+    arguments.set("argument", std::string("from-frame"));
+    instance.execution.clear();
+    instance.execution.push(ScriptFrame(
+        "test", "running", "", std::move(arguments)));
+    state.scenarios.globalVariables.set("global", 1.0);
+    state.scenarios.instances.push_back(std::move(instance));
+
+    const auto context = ScenarioRuntime{}.executionContext(state, "active");
+    require(context.has_value());
+    require(std::get<double>(*context->find("GLOBAL")) == 1.0);
+    require(std::get<double>(*context->find("shared")) == 2.0);
+    require(std::get<std::string>(*context->find("ARGUMENT")) == "from-frame");
+
+    require(context->assign(VariableScope::Global, "global", 10.0));
+    require(context->assign(VariableScope::Instance, "shared", 20.0));
+    require(context->assign(VariableScope::Local, "local", 30.0));
+    require(std::get<double>(*state.scenarios.globalVariables.find("global")) == 10.0);
+    require(std::get<double>(*state.scenarios.instances[0].variables.find("shared")) == 20.0);
+    require(std::get<double>(*context->find("local")) == 30.0);
+}
+
+void testExecutionContextRejectsMissingAmbiguousAndInvalidInstances()
+{
+    GameState state;
+    const ScenarioRuntime runtime;
+    require(!runtime.executionContext(state, "missing").has_value());
+    require(!runtime.executionContext(state, "").has_value());
+
+    state.scenarios.instances.push_back(makeInstance("duplicate", NoScenarioWait{}));
+    state.scenarios.instances.push_back(makeInstance("duplicate", NoScenarioWait{}));
+    require(!runtime.executionContext(state, "duplicate").has_value());
+
+    state.scenarios.instances.clear();
+    auto invalid = makeInstance("invalid", NoScenarioWait{});
+    invalid.execution.clear();
+    state.scenarios.instances.push_back(std::move(invalid));
+    require(!runtime.executionContext(state, "invalid").has_value());
+}
+
 void testInvalidExecutionStackDoesNotConsumeWait()
 {
     GameState state;
@@ -128,5 +173,7 @@ int main()
     testEventResumeReturnsEventId();
     testStaleRequestDoesNotMutateState();
     testUnknownAndAmbiguousInstancesAreRejected();
+    testExecutionContextUsesRuntimeStateScopes();
+    testExecutionContextRejectsMissingAmbiguousAndInvalidInstances();
     testInvalidExecutionStackDoesNotConsumeWait();
 }
