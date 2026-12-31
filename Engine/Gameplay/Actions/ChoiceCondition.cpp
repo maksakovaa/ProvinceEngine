@@ -16,9 +16,19 @@ bool validate(
     switch (condition.kind)
     {
     case ChoiceConditionKind::NumericComparison:
+    {
+        const bool validComparison =
+            condition.comparison == ChoiceNumericComparison::Equal
+            || condition.comparison == ChoiceNumericComparison::NotEqual
+            || condition.comparison == ChoiceNumericComparison::Less
+            || condition.comparison == ChoiceNumericComparison::LessOrEqual
+            || condition.comparison == ChoiceNumericComparison::Greater
+            || condition.comparison == ChoiceNumericComparison::GreaterOrEqual;
         return !condition.valueId.empty()
             && condition.children.empty()
-            && std::isfinite(condition.number);
+            && std::isfinite(condition.number)
+            && validComparison;
+    }
 
     case ChoiceConditionKind::Flag:
         return !condition.valueId.empty()
