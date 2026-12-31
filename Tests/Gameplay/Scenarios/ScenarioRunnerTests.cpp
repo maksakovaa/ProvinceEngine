@@ -41,6 +41,16 @@ ScenarioTask afterCallFragment(ScriptExecutionContext)
     co_yield CompleteInstruction{};
 }
 
+ScenarioTask brokenContinueFragment(ScriptExecutionContext)
+{
+    co_yield ContinueInstruction{"not_declared"};
+}
+
+ScenarioTask brokenCallFragment(ScriptExecutionContext)
+{
+    co_yield CallInstruction{"helpers", "work", "missing_return", {}, 2};
+}
+
 ScenarioTask failingFragment(ScriptExecutionContext)
 {
     throw std::runtime_error("test failure");
@@ -152,6 +162,53 @@ void testInstructionBudgetIsBounded()
         == "finish");
 }
 
+
+void testInvalidContinuationReferencesAreRejected()
+{
+    ScenarioRegistry registry;
+    require(registry.registerScenario({"story", 1, {"start", "finish"}})
+        == ScenarioRegistrationStatus::Registered);
+    require(registry.registerFragmentFactory(
+        "story", 1, "start", brokenContinueFragment)
+        == ScenarioFragmentRegistrationStatus::Registered);
+
+    GameState state;
+    addInstance(state, "one", "story", 1, "start");
+    ScenarioRunner runner{registry};
+    const auto run = runner.run(state, "one", 1);
+
+    require(run.status == ScenarioRunStatus::InvalidInstructionReference);
+    require(state.scenarios.instances.size() == 1);
+    require(state.scenarios.instances.front().execution.current()->fragmentId()
+        == "start");
+}
+
+void testCallRequiresValidReturnAndTargetReferences()
+{
+    ScenarioRegistry registry;
+    require(registry.registerScenario({"story", 1, {"start", "after_call"}})
+        == ScenarioRegistrationStatus::Registered);
+    require(registry.registerScenario({"helpers", 2, {"work"}})
+        == ScenarioRegistrationStatus::Registered);
+    require(registry.registerFragmentFactory(
+        "story", 1, "start", brokenCallFragment)
+        == ScenarioFragmentRegistrationStatus::Registered);
+    require(registry.registerFragmentFactory(
+        "story", 1, "after_call", afterCallFragment)
+        == ScenarioFragmentRegistrationStatus::Registered);
+    require(registry.registerFragmentFactory(
+        "helpers", 2, "work", calledFragment)
+        == ScenarioFragmentRegistrationStatus::Registered);
+
+    GameState state;
+    addInstance(state, "one", "story", 1, "start");
+    ScenarioRunner runner{registry};
+    const auto run = runner.run(state, "one", 1);
+
+    require(run.status == ScenarioRunStatus::InvalidInstructionReference);
+    require(state.scenarios.instances.front().execution.depth() == 1);
+}
+
 void testMissingFactoryAndCoroutineFailureAreReported()
 {
     ScenarioRegistry registry;
@@ -182,5 +239,7 @@ int main()
     testWaitPersistsResumePointAndBlocksExecution();
     testCallAndReturnUsePersistentExecutionStack();
     testInstructionBudgetIsBounded();
+    testInvalidContinuationReferencesAreRejected();
+    testCallRequiresValidReturnAndTargetReferences();
     testMissingFactoryAndCoroutineFailureAreReported();
 }
