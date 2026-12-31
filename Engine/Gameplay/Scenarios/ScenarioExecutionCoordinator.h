@@ -22,7 +22,7 @@ struct ScenarioExecutionResult
 {
     ScenarioScheduleResult scheduling;
     std::vector<ScenarioRunResult> runs;
-    std::vector<std::string> runnableInstanceIds;
+    std::vector<std::string> deferredRunnableInstanceIds;
     std::size_t instructionsProcessed = 0;
 };
 
