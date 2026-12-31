@@ -1,5 +1,8 @@
 #pragma once
 
+#include "ChoiceCondition.h"
+
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -10,6 +13,7 @@ struct ChoiceOption
     std::string optionId;
     std::string text;
     bool enabled = true;
+    std::optional<ChoiceCondition> condition;
 };
 
 struct ChoiceSet
