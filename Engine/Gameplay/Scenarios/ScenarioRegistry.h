@@ -42,6 +42,9 @@ class ScenarioRegistry final
 {
 public:
     ScenarioRegistrationStatus registerScenario(ScenarioDefinition definition);
+    // Registers a complete batch or leaves definitions unchanged.
+    ScenarioRegistrationStatus registerScenarios(
+        std::vector<ScenarioDefinition> definitions);
 
     ScenarioFragmentRegistrationStatus registerFragmentFactory(
         std::string_view scenarioId,
