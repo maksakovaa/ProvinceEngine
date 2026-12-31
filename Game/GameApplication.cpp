@@ -13,6 +13,7 @@
 #include <memory>
 #include <utility>
 #include <variant>
+#include <type_traits>
 
 GameApplication::GameApplication(std::filesystem::path saveDirectory)
     : m_worldService(m_gameState.world)
