@@ -1,6 +1,9 @@
 #pragma once
 
 #include "ScriptFrame.h"
+#include "ScenarioWaitState.h"
+
+#include <optional>
 
 #include <string_view>
 
@@ -20,11 +23,29 @@ public:
     ScriptExecutionContext(
         VariableStore& globals,
         VariableStore& instanceVariables,
-        ScriptFrame& frame) noexcept
+        ScriptFrame& frame,
+        std::optional<ScenarioResumeInput>* resumeInput = nullptr) noexcept
         : m_globals(globals)
         , m_instanceVariables(instanceVariables)
         , m_frame(frame)
+        , m_resumeInput(resumeInput)
     {
+    }
+
+    const ScenarioResumeInput* resumeInput() const noexcept
+    {
+        return m_resumeInput && m_resumeInput->has_value()
+            ? &m_resumeInput->value() : nullptr;
+    }
+
+    std::optional<ScenarioResumeInput> takeResumeInput()
+    {
+        if (!m_resumeInput || !m_resumeInput->has_value())
+            return std::nullopt;
+
+        auto input = std::move(*m_resumeInput);
+        m_resumeInput->reset();
+        return input;
     }
 
     const ScriptValue* find(std::string_view name) const
@@ -75,4 +96,5 @@ private:
     VariableStore& m_globals;
     VariableStore& m_instanceVariables;
     ScriptFrame& m_frame;
+    std::optional<ScenarioResumeInput>* m_resumeInput = nullptr;
 };
