@@ -134,3 +134,31 @@ The analyzer cannot prove that a C++ factory emits only the declared transitions
 nor that a terminal declaration actually yields `Complete` or `Return`.
 Runtime reference validation in `ScenarioRunner` remains authoritative for
 actual instructions.
+
+
+## Runtime trace comparison
+
+Each `ScenarioRunner` result contains a typed trace. The execution coordinator
+combines traces from all instances into `ScenarioExecutionResult::trace`.
+`GameApplication` also retains a cumulative diagnostic trace, available through
+`scenarioExecutionTrace()`; call `clearScenarioExecutionTrace()` to release it.
+A successful save load clears this diagnostic history because execution resumes
+from a different timeline.
+
+Trace event kinds distinguish:
+
+- `Continue` and wait instructions, including their continuation fragment;
+- `Call` (callee scenario/version/fragment and caller return point);
+- `Return` (callee and caller continuation);
+- explicit `Complete` and coroutine completion.
+
+Use `ScenarioTraceAnalyzer::compare(definition, trace)` to compare observed
+same-version `Continue` and wait-continuation edges with the declared graph.
+It reports runtime edges absent from JSON and declared edges not yet observed.
+Calls, returns, waits and completions also have separate counters and are not
+mistaken for ordinary transitions.
+
+The comparison is based only on the supplied trace window. An unobserved
+declared edge is not proof that the edge is unreachable; a finite playthrough
+may simply not have selected the relevant branch. Likewise, the trace does not
+prove that every possible runtime path has been exercised.
