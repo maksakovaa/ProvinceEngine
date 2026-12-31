@@ -6,6 +6,27 @@
 
 namespace
 {
+bool sameGraph(
+    const std::optional<ScenarioGraphMetadata>& lhs,
+    const std::optional<ScenarioGraphMetadata>& rhs)
+{
+    if (lhs.has_value() != rhs.has_value())
+        return false;
+    if (!lhs)
+        return true;
+    if (lhs->entryFragmentIds != rhs->entryFragmentIds
+        || lhs->terminalFragmentIds != rhs->terminalFragmentIds
+        || lhs->transitions.size() != rhs->transitions.size())
+        return false;
+    for (std::size_t i = 0; i < lhs->transitions.size(); ++i)
+    {
+        if (lhs->transitions[i].fromFragmentId != rhs->transitions[i].fromFragmentId
+            || lhs->transitions[i].toFragmentId != rhs->transitions[i].toFragmentId)
+            return false;
+    }
+    return true;
+}
+
 std::string makeInstanceId(
     const ScenarioDefinition& definition,
     const GameState& state,
@@ -44,6 +65,7 @@ ScenarioValidationResult ScenarioValidationRunner::validate(
 
     const auto* registered = registry.find(definition.scenarioId, definition.version);
     if (!registered || registered->fragmentIds != definition.fragmentIds
+        || !sameGraph(registered->graph, definition.graph)
         || !definition.graph || definition.graph->entryFragmentIds.empty()
         || result.graphAnalysis.hasErrors()
         || options.instructionBudgetPerEntry == 0
