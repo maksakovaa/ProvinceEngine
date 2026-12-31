@@ -36,6 +36,7 @@ add_executable(ProvinceEngine
     Engine/Gameplay/Scenarios/ScenarioScheduler.cpp
     Engine/Gameplay/Scenarios/ScenarioWaitResolver.cpp
     Engine/Gameplay/Scenarios/ScenarioWakeupCoordinator.cpp
+    Engine/Gameplay/Scenarios/ScenarioExecutionCoordinator.cpp
     Engine/Gameplay/Characters/CharacterRepository.cpp
     Engine/Gameplay/Characters/CharacterRelationshipsRepository.cpp
     Engine/Gameplay/Characters/CharacterCoordinator.cpp
