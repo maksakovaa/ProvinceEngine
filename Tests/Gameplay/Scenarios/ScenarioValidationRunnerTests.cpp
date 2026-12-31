@@ -212,14 +212,42 @@ void testMultiplePathsCoverEveryBranchAndTerminal()
 
 void testIncompleteCoverageCanBeRequired()
 {
-    auto registry = makeRegistry();
+    ScenarioRegistry registry;
+    require(registry.registerScenario({
+        "partial_branch", 1, {"start", "decision", "accepted", "declined"},
+        ScenarioGraphMetadata{
+            {"start"},
+            {{"start", "decision"}, {"decision", "accepted"},
+             {"decision", "declined"}},
+            {"accepted", "declined"}}
+    }) == ScenarioRegistrationStatus::Registered);
+    require(registry.registerFragmentFactory(
+        "partial_branch", 1, "start", waitForChoice)
+        == ScenarioFragmentRegistrationStatus::Registered);
+    require(registry.registerFragmentFactory(
+        "partial_branch", 1, "decision", branchAfterChoice)
+        == ScenarioFragmentRegistrationStatus::Registered);
+    require(registry.registerFragmentFactory(
+        "partial_branch", 1, "accepted", finishAccepted)
+        == ScenarioFragmentRegistrationStatus::Registered);
+    require(registry.registerFragmentFactory(
+        "partial_branch", 1, "declined", finishDeclined)
+        == ScenarioFragmentRegistrationStatus::Registered);
+
     ScenarioValidationOptions options;
     options.requireCompleteCoverage = true;
+    ScenarioWaitResolutionInput accept;
+    accept.choices.push_back({"", "main_choice", "accept"});
+    options.paths.push_back({"accept_only", {accept}});
 
     const auto result = ScenarioValidationRunner{}.validate(
-        *registry.find("smoke", 1), registry, {}, options);
-    require(result.status == ScenarioValidationStatus::Passed);
-    require(result.coverageComplete());
+        *registry.find("partial_branch", 1), registry, {}, options);
+    require(result.status == ScenarioValidationStatus::IncompleteCoverage);
+    require(!result.coverageComplete());
+    require(result.missingTerminalFragmentIds.size() == 1);
+    require(result.missingTerminalFragmentIds.front() == "declined");
+    require(result.coverage.observedTransitionCount == 2);
+    require(result.coverage.totalTransitionCount == 3);
 }
 
 void testDuplicatePathIdsAreRejected()
