@@ -3,6 +3,7 @@
 #include "Engine/Persistence/TimeSaveSerializer.h"
 #include "Engine/Persistence/CharactersSaveSerializer.h"
 #include "Engine/Persistence/CharacterRelationshipsSaveSerializer.h"
+#include "Engine/Persistence/ScenarioSaveSerializer.h"
 #include "Engine/Persistence/SaveSlotSortOrder.h"
 #include "Engine/Persistence/SaveSlotMetadataStatus.h"
 
@@ -59,6 +60,7 @@ public:
         require(manager.registerSerializer(std::make_unique<TimeSaveSerializer>()).succeeded(), "register time");
         require(manager.registerSerializer(std::make_unique<CharactersSaveSerializer>()).succeeded(), "register characters");
         require(manager.registerSerializer(std::make_unique<CharacterRelationshipsSaveSerializer>()).succeeded(), "register relationships");
+        require(manager.registerSerializer(std::make_unique<ScenarioSaveSerializer>()).succeeded(), "register scenarios");
         require(manager.finalizeRegistration().succeeded(), "finalize registry");
     }
     SaveManager manager;
