@@ -1,5 +1,7 @@
 #include "Game/GameApplication.h"
 
+#include <nlohmann/json.hpp>
+
 #include <atomic>
 #include <chrono>
 #include <cstdlib>
@@ -214,12 +216,242 @@ void testFailedApplicationLoadKeepsLiveState()
     require(context.characters().find("npc-keep") != nullptr,
             "failed load preserves character registry");
 }
+
+void testRepeatedSaveLoadAndSlotOverwriteCycles()
+{
+    TemporaryDirectory directory;
+    GameApplication application(directory.path());
+    require(application.initializePersistence(),
+            "initialize application for repeated cycles");
+
+    auto& context = application.context();
+    require(context.world().setCurrentLocationId("initial-location"),
+            "set initial location for repeated cycles");
+
+    CharacterData character;
+    character.identity.id = "cycle-npc";
+    character.identity.displayName = "Cycle NPC";
+    character.needs = {18, 17, 16};
+    character.condition = {90, 75};
+    require(context.characterManagement().registerCharacter(character),
+            "register NPC for repeated cycles");
+
+    require(context.characterRelationships().setValue(
+                "cycle-npc", "trust", 10) == RelationshipOperationResult::Success,
+            "set initial relationship for repeated cycles");
+
+    require(application.createSaveSlot("cycle", "Persistent title").succeeded(),
+            "create slot before repeated cycles");
+
+    SaveSlotInfo initialInfo;
+    require(application.getSaveSlotInfo("cycle", initialInfo).succeeded(),
+            "read initial repeated-cycle slot info");
+
+    for (int iteration = 1; iteration <= 5; ++iteration)
+    {
+        const std::string location = "location-" + std::to_string(iteration);
+        require(context.world().setCurrentLocationId(location),
+                "change location before repeated-cycle save");
+
+        auto* npc = context.characters().find("cycle-npc");
+        require(npc != nullptr, "NPC exists before repeated-cycle save");
+        npc->identity.displayName = "Cycle NPC " + std::to_string(iteration);
+        npc->needs.food = 18 - iteration;
+        npc->condition.mood = 75 + iteration;
+
+        const int relationshipValue = iteration * 11;
+        require(context.characterRelationships().setValue(
+                    "cycle-npc", "trust", relationshipValue)
+                    == RelationshipOperationResult::Success,
+                "update relationship before repeated-cycle save");
+
+        require(application.saveSlot("cycle").succeeded(),
+                "overwrite slot in repeated-cycle save");
+
+        const std::string transientLocation =
+            "transient-" + std::to_string(iteration);
+        require(context.world().setCurrentLocationId(transientLocation),
+                "change location after repeated-cycle save");
+        npc = context.characters().find("cycle-npc");
+        require(npc != nullptr, "NPC exists before repeated-cycle load");
+        npc->identity.displayName = "Transient NPC";
+        npc->needs.food = 0;
+        require(context.characterRelationships().setValue(
+                    "cycle-npc", "trust", -iteration)
+                    == RelationshipOperationResult::Success,
+                "change relationship after repeated-cycle save");
+
+        require(application.loadSlot("cycle").succeeded(),
+                "load slot in repeated-cycle save");
+
+        require(context.world().currentLocationId() == location,
+                "repeated cycle restores location");
+        const auto* restoredNpc = context.characters().find("cycle-npc");
+        require(restoredNpc != nullptr, "repeated cycle restores NPC");
+        require(restoredNpc->identity.displayName
+                    == "Cycle NPC " + std::to_string(iteration),
+                "repeated cycle restores character data");
+        require(restoredNpc->needs.food == 18 - iteration,
+                "repeated cycle restores character needs");
+        require(restoredNpc->condition.mood == 75 + iteration,
+                "repeated cycle restores character condition");
+
+        const auto trust = context.characterRelationships().getValue(
+            "cycle-npc", "trust");
+        require(trust.result == RelationshipOperationResult::Success
+                    && trust.value == relationshipValue,
+                "repeated cycle restores relationship value");
+
+        SaveSlotInfo currentInfo;
+        require(application.getSaveSlotInfo("cycle", currentInfo).succeeded(),
+                "read slot info after repeated overwrite");
+        require(currentInfo.title == "Persistent title",
+                "repeated overwrite preserves user title");
+        require(currentInfo.createdAt == initialInfo.createdAt,
+                "repeated overwrite preserves creation timestamp");
+        require(currentInfo.updatedAt >= initialInfo.updatedAt,
+                "repeated overwrite keeps update timestamp monotonic");
+        require(currentInfo.gameVersion == initialInfo.gameVersion,
+                "repeated overwrite preserves current game version");
+    }
+}
+
+void testCorruptSectionsDoNotPartiallyMutateApplicationState()
+{
+    TemporaryDirectory directory;
+    GameApplication application(directory.path());
+    require(application.initializePersistence(),
+            "initialize application for corrupt-section tests");
+
+    auto& context = application.context();
+    require(context.world().setCurrentLocationId("saved-location"),
+            "set source location for corrupt-section tests");
+
+    CharacterData character;
+    character.identity.id = "atomic-npc";
+    character.identity.displayName = "Saved NPC";
+    character.needs = {17, 16, 15};
+    character.condition = {88, 72};
+    require(context.characterManagement().registerCharacter(character),
+            "register NPC for corrupt-section tests");
+
+    require(context.characterRelationships().setValue(
+                "atomic-npc", "trust", 42) == RelationshipOperationResult::Success,
+            "set source relationship for corrupt-section tests");
+
+    const auto validPath = directory.path() / "valid-source.sav";
+    require(application.saveGame(validPath).succeeded(),
+            "write valid source document for corruption tests");
+
+    nlohmann::json sourceDocument;
+    {
+        std::ifstream input(validPath);
+        require(static_cast<bool>(input), "open valid source document");
+        input >> sourceDocument;
+    }
+
+    // Install a distinct live state. Every failed load below must preserve it.
+    require(context.world().setCurrentLocationId("live-location"),
+            "set live location before corruption tests");
+    auto* liveNpc = context.characters().find("atomic-npc");
+    require(liveNpc != nullptr, "find live NPC before corruption tests");
+    liveNpc->identity.displayName = "Live NPC";
+    liveNpc->needs.food = 6;
+    require(context.time().advanceMinutes(37, *liveNpc),
+            "set live time before corruption tests");
+    require(context.characterRelationships().setValue(
+                "atomic-npc", "trust", 999) == RelationshipOperationResult::Success,
+            "set live relationship before corruption tests");
+
+    const int expectedDay = context.time().dayNumber();
+    const int expectedMinute = context.time().minuteOfDay();
+
+    struct Corruption
+    {
+        const char* fileName;
+        void (*mutate)(nlohmann::json&);
+    };
+
+    const Corruption corruptions[] = {
+        {
+            "corrupt-world.sav",
+            [](nlohmann::json& document)
+            {
+                document["sections"]["world"]["data"]["currentLocationId"] = 123;
+            }
+        },
+        {
+            "corrupt-time.sav",
+            [](nlohmann::json& document)
+            {
+                document["sections"]["time"]["data"]["minuteOfDay"] = 1440;
+            }
+        },
+        {
+            "corrupt-characters.sav",
+            [](nlohmann::json& document)
+            {
+                document["sections"]["characters"]["data"][0]["needs"]["food"] = "invalid";
+            }
+        },
+        {
+            "corrupt-relationships.sav",
+            [](nlohmann::json& document)
+            {
+                document["sections"]["characterRelationships"]["data"]
+                        ["atomic-npc"]["trust"] = "invalid";
+            }
+        }
+    };
+
+    for (const auto& corruption : corruptions)
+    {
+        auto corruptedDocument = sourceDocument;
+        corruption.mutate(corruptedDocument);
+
+        const auto corruptedPath = directory.path() / corruption.fileName;
+        {
+            std::ofstream output(corruptedPath);
+            require(static_cast<bool>(output), "open corrupted document for writing");
+            output << corruptedDocument.dump(2);
+            require(static_cast<bool>(output), "write corrupted document");
+        }
+
+        const auto result = application.loadGame(corruptedPath);
+        require(!result.succeeded(),
+                "corrupt section load is rejected");
+
+        require(context.world().currentLocationId() == "live-location",
+                "failed section load preserves world state");
+        require(context.time().dayNumber() == expectedDay,
+                "failed section load preserves day number");
+        require(context.time().minuteOfDay() == expectedMinute,
+                "failed section load preserves minute of day");
+
+        const auto* unchangedNpc = context.characters().find("atomic-npc");
+        require(unchangedNpc != nullptr,
+                "failed section load preserves character registration");
+        require(unchangedNpc->identity.displayName == "Live NPC",
+                "failed section load preserves character identity");
+        require(unchangedNpc->needs.food == 6,
+                "failed section load preserves character needs");
+
+        const auto trust = context.characterRelationships().getValue(
+            "atomic-npc", "trust");
+        require(trust.result == RelationshipOperationResult::Success
+                    && trust.value == 999,
+                "failed section load preserves relationship state");
+    }
+}
+
 }
 
 int main()
 {
     testGameApplicationFullSaveLoadCycle();
     testFailedApplicationLoadKeepsLiveState();
+    testRepeatedSaveLoadAndSlotOverwriteCycles();
+    testCorruptSectionsDoNotPartiallyMutateApplicationState();
     std::cout << "All GameApplication persistence tests passed.\n";
     return 0;
 }
