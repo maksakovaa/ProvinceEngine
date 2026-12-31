@@ -79,7 +79,7 @@ bool GameApplication::initializePersistence()
 {
     if (m_saveDirectory.empty())
     {
-        std::cerr << "Save directory is not configured\\n";
+        std::cerr << "Save directory is not configured\n";
         return false;
     }
 
@@ -97,7 +97,7 @@ bool GameApplication::initialize()
         720))
     {
         std::cerr << "SDL initialization failed: "
-                  << SDL_GetError() << '\\n';
+                  << SDL_GetError() << '\n';
 
         return false;
     }
