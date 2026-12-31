@@ -14,7 +14,13 @@
 #include "../Engine/Gameplay/Time/GameTimeCoordinator.h"
 #include "../Engine/Gameplay/Time/TimeSystem.h"
 #include "../Engine/Gameplay/World/WorldService.h"
+#include "../Engine/Persistence/SaveManager.h"
+#include "../Engine/Persistence/SaveDocumentCodec.h"
+#include "../Engine/Persistence/SaveFileStorage.h"
+#include "../Engine/Persistence/SaveSystem.h"
 #include "../Engine/Platform/SDL/SdlApplication.h"
+
+#include <filesystem>
 
 class GameApplication
 {
@@ -25,7 +31,11 @@ public:
     void run();
     void shutdown();
 
+    SaveOperationResult saveGame(const std::filesystem::path& path);
+    SaveOperationResult loadGame(const std::filesystem::path& path);
+
 private:
+    bool configurePersistence();
     void processEvents();
     void update(double deltaTime);
     void render();
@@ -46,4 +56,10 @@ private:
     CharacterNeedsSystem m_characterNeedsSystem;
     CharacterRelationshipsSystem m_characterRelationshipsSystem;
     GameContext m_gameContext;
+
+    SaveManager m_saveManager;
+    SaveDocumentCodec m_saveCodec;
+    SaveFileStorage m_saveStorage;
+    SaveSystem m_saveSystem;
+    bool m_persistenceReady = false;
 };
