@@ -21,6 +21,7 @@
 #include "../Engine/Gameplay/Scenarios/ScenarioGraphAnalyzer.h"
 #include "../Engine/Gameplay/Scenarios/ScenarioCoverageAnalyzer.h"
 #include "../Engine/Gameplay/Scenarios/ScenarioTestReadinessAnalyzer.h"
+#include "../Engine/Gameplay/Scenarios/ScenarioValidationRunner.h"
 #include "../Engine/Gameplay/Scenarios/ScenarioCoverageReportFileStorage.h"
 #include "../Engine/Gameplay/Time/GameTimeCoordinator.h"
 #include "../Engine/Gameplay/Time/TimeSystem.h"
@@ -61,6 +62,30 @@ struct ScenarioStartResult
     bool succeeded() const noexcept
     {
         return status == ScenarioStartStatus::Started;
+    }
+};
+
+struct ScenarioValidationSuiteEntry
+{
+    std::string scenarioId;
+    std::uint32_t version = 0;
+    ScenarioValidationResult validation;
+};
+
+struct ScenarioValidationSuiteReport
+{
+    std::vector<ScenarioValidationSuiteEntry> scenarios;
+    std::size_t passedCount = 0;
+    std::size_t partialWaitingCount = 0;
+    std::size_t invalidDefinitionCount = 0;
+    std::size_t graphMismatchCount = 0;
+    std::size_t instructionBudgetExceededCount = 0;
+    std::size_t runtimeFailedCount = 0;
+    std::size_t incompleteCoverageCount = 0;
+
+    bool allPassed() const noexcept
+    {
+        return !scenarios.empty() && passedCount == scenarios.size();
     }
 };
 
