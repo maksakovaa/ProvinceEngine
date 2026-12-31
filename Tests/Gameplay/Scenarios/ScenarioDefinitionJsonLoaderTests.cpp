@@ -1,0 +1,121 @@
+#include "Engine/Gameplay/Scenarios/ScenarioDefinitionJsonLoader.h"
+
+#include <cstdlib>
+#include <iostream>
+#include <string>
+
+namespace
+{
+void require(bool condition, const char* message)
+{
+    if (!condition)
+    {
+        std::cerr << "FAILED: " << message << '\\n';
+        std::exit(1);
+    }
+}
+
+void testLoadsDefinitionsAndKeepsFactoriesSeparate()
+{
+    const std::string document = R"json(
+    {
+      "schemaVersion": 1,
+      "scenarios": [
+        {"id": "intro", "version": 1, "fragments": ["start", "meet", "finish"]},
+        {"id": "intro", "version": 2, "fragments": ["start", "alternate"]}
+      ]
+    })json";
+
+    ScenarioRegistry registry;
+    const auto result = ScenarioDefinitionJsonLoader{}.load(document, registry);
+    require(result.succeeded() && result.loadedCount == 2, "load scenario definitions");
+
+    const auto* first = registry.find("intro", 1);
+    const auto* second = registry.find("intro", 2);
+    require(first && first->fragmentIds.size() == 3, "register first version");
+    require(second && second->fragmentIds[1] == "alternate", "register second version");
+    require(registry.factoryCount() == 0, "JSON does not register executable factories");
+}
+
+void testRejectsMalformedJsonAndUnsupportedSchema()
+{
+    ScenarioRegistry registry;
+    auto result = ScenarioDefinitionJsonLoader{}.load("{", registry);
+    require(result.status == ScenarioDefinitionJsonLoadStatus::InvalidJson,
+            "malformed JSON rejected");
+
+    result = ScenarioDefinitionJsonLoader{}.load(
+        R"({"schemaVersion":2,"scenarios":[]})", registry);
+    require(result.status == ScenarioDefinitionJsonLoadStatus::InvalidDocument,
+            "unsupported schema version rejected");
+    require(registry.empty(), "registry remains empty");
+}
+
+void testRejectsInvalidDefinitionsAndUnknownFields()
+{
+    ScenarioRegistry registry;
+    auto result = ScenarioDefinitionJsonLoader{}.load(
+        R"({"schemaVersion":1,"scenarios":[{"id":"intro","version":1,"fragments":[]}]})",
+        registry);
+    require(result.status == ScenarioDefinitionJsonLoadStatus::InvalidDocument,
+            "empty fragments rejected");
+
+    result = ScenarioDefinitionJsonLoader{}.load(
+        R"({"schemaVersion":1,"scenarios":[{"id":"intro","version":1,"fragments":["start","start"]}]})",
+        registry);
+    require(result.status == ScenarioDefinitionJsonLoadStatus::InvalidDocument,
+            "duplicate fragments rejected");
+
+    result = ScenarioDefinitionJsonLoader{}.load(
+        R"({"schemaVersion":1,"scenarios":[{"id":"intro","version":1,"fragments":["start"],"code":"..."}]})",
+        registry);
+    require(result.status == ScenarioDefinitionJsonLoadStatus::InvalidDocument,
+            "unknown fields rejected");
+    require(registry.empty(), "invalid documents do not mutate registry");
+}
+
+void testRejectsInvalidVersionsAndDuplicateScenarioKeys()
+{
+    ScenarioRegistry registry;
+    auto result = ScenarioDefinitionJsonLoader{}.load(
+        R"({"schemaVersion":1,"scenarios":[{"id":"intro","version":0,"fragments":["start"]}]})",
+        registry);
+    require(result.status == ScenarioDefinitionJsonLoadStatus::InvalidDocument,
+            "zero version rejected");
+
+    result = ScenarioDefinitionJsonLoader{}.load(
+        R"({"schemaVersion":1,"scenarios":[{"id":"intro","version":1,"fragments":["start"]},{"id":"intro","version":1,"fragments":["other"]}]})",
+        registry);
+    require(result.status == ScenarioDefinitionJsonLoadStatus::InvalidDocument,
+            "duplicate scenario version rejected");
+    require(registry.empty(), "duplicate definitions do not mutate registry");
+}
+
+void testRegistrationIsAtomicOnConflict()
+{
+    ScenarioRegistry registry;
+    require(registry.registerScenario({"existing", 1, {"start"}})
+                == ScenarioRegistrationStatus::Registered,
+            "register existing scenario");
+
+    const auto result = ScenarioDefinitionJsonLoader{}.load(
+        R"({"schemaVersion":1,"scenarios":[{"id":"new","version":1,"fragments":["start"]},{"id":"existing","version":1,"fragments":["other"]}]})",
+        registry);
+    require(result.status == ScenarioDefinitionJsonLoadStatus::RegistrationConflict,
+            "existing scenario conflict reported");
+    require(registry.size() == 1 && registry.find("existing", 1)
+                && !registry.find("new", 1),
+            "no partial registration on conflict");
+}
+}
+
+int main()
+{
+    testLoadsDefinitionsAndKeepsFactoriesSeparate();
+    testRejectsMalformedJsonAndUnsupportedSchema();
+    testRejectsInvalidDefinitionsAndUnknownFields();
+    testRejectsInvalidVersionsAndDuplicateScenarioKeys();
+    testRegistrationIsAtomicOnConflict();
+    std::cout << "All ScenarioDefinitionJsonLoader tests passed.\\n";
+    return 0;
+}
