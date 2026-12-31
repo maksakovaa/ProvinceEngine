@@ -5,6 +5,7 @@
 
 #include <cstdint>
 #include <map>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <tuple>
@@ -15,11 +16,25 @@
 // view, so the execution owner must keep its referenced stores and frame alive.
 using ScenarioFragmentFactory = ScenarioTask (*)(ScriptExecutionContext);
 
+struct ScenarioTransition
+{
+    std::string fromFragmentId;
+    std::string toFragmentId;
+};
+
+struct ScenarioGraphMetadata
+{
+    std::vector<std::string> entryFragmentIds;
+    std::vector<ScenarioTransition> transitions;
+    std::vector<std::string> terminalFragmentIds;
+};
+
 struct ScenarioDefinition
 {
     std::string scenarioId;
     std::uint32_t version = 1;
     std::vector<std::string> fragmentIds;
+    std::optional<ScenarioGraphMetadata> graph;
 };
 
 enum class ScenarioRegistrationStatus
