@@ -17,6 +17,7 @@
 #include "../Engine/Gameplay/Actions/GameContextChoiceConditionValueProvider.h"
 #include "../Engine/Gameplay/Scenarios/ScenarioExecutionCoordinator.h"
 #include "../Engine/Gameplay/Scenarios/ScenarioRegistry.h"
+#include "../Engine/Gameplay/Scenarios/ScenarioGraphAnalyzer.h"
 #include "../Engine/Gameplay/Time/GameTimeCoordinator.h"
 #include "../Engine/Gameplay/Time/TimeSystem.h"
 #include "../Engine/Gameplay/World/WorldService.h"
@@ -93,6 +94,10 @@ public:
 
     ScenarioRegistry& scenarioRegistry() noexcept { return m_scenarioRegistry; }
     const ScenarioRegistry& scenarioRegistry() const noexcept { return m_scenarioRegistry; }
+    const std::vector<ScenarioGraphAnalysis>& scenarioGraphDiagnostics() const noexcept
+    {
+        return m_scenarioGraphDiagnostics;
+    }
 
     ScenarioStartResult startScenario(
         std::string instanceId,
@@ -168,6 +173,7 @@ private:
     ChoiceRegistry m_choiceRegistry;
     ChoiceAvailabilityService m_choiceAvailabilityService;
     ScenarioRegistry m_scenarioRegistry;
+    std::vector<ScenarioGraphAnalysis> m_scenarioGraphDiagnostics;
     std::filesystem::path m_scenarioDefinitionFile;
     ScenarioFactoryRegistrar m_registerScenarioFactories;
     bool m_scenarioContentConfigured = false;
