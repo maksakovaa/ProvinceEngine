@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <iostream>
 #include <fstream>
+#include <exception>
 #include <sstream>
 #include <memory>
 #include <utility>
