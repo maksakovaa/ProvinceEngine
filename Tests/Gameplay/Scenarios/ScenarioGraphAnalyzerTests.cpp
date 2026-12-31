@@ -47,7 +47,7 @@ void testUnreachableFragmentIsReported()
     const auto analysis = ScenarioGraphAnalyzer{}.analyze(definition);
     require(hasCode(analysis, ScenarioGraphDiagnosticCode::UnreachableFragment),
             "unreachable fragment reported");
-    require(!analysis.hasErrors(), "unreachable fragment is a warning");
+    require(!analysis.hasErrors() && analysis.hasWarnings(), "unreachable fragment is a warning");
 }
 
 void testCyclesAndSelfLoopsAreReported()
@@ -63,7 +63,7 @@ void testCyclesAndSelfLoopsAreReported()
     const auto analysis = ScenarioGraphAnalyzer{}.analyze(definition);
     require(hasCode(analysis, ScenarioGraphDiagnosticCode::CycleDetected),
             "cycle detected");
-    require(!analysis.hasErrors(), "intentional cycles are warnings");
+    require(!analysis.hasErrors() && analysis.hasWarnings(), "intentional cycles are warnings");
 }
 
 void testInvalidReferencesAndMissingTerminalAreReported()
@@ -92,8 +92,26 @@ void testMissingMetadataIsExplicit()
 {
     const ScenarioDefinition definition{"legacy", 1, {"start"}};
     const auto analysis = ScenarioGraphAnalyzer{}.analyze(definition);
+    require(analysis.hasWarnings(), "missing metadata is a warning");
     require(hasCode(analysis, ScenarioGraphDiagnosticCode::GraphMetadataMissing),
             "legacy graph metadata absence reported");
+}
+
+void testAnalyzeAllRegistryDefinitions()
+{
+    ScenarioRegistry registry;
+    require(registry.registerScenario({
+        "intro", 1, {"start", "finish"},
+        ScenarioGraphMetadata{{"start"}, {{"start", "finish"}}, {"finish"}}
+    }) == ScenarioRegistrationStatus::Registered, "register graph definition");
+    require(registry.registerScenario({"legacy", 1, {"entry"}})
+        == ScenarioRegistrationStatus::Registered, "register legacy definition");
+
+    const auto analyses = ScenarioGraphAnalyzer{}.analyzeAll(registry);
+    require(analyses.size() == 2, "analyze every registered definition");
+    require(!analyses[0].hasDiagnostics(), "first graph is valid");
+    require(hasCode(analyses[1], ScenarioGraphDiagnosticCode::GraphMetadataMissing),
+            "legacy graph reported without failing analysis");
 }
 }
 
@@ -104,6 +122,7 @@ int main()
     testCyclesAndSelfLoopsAreReported();
     testInvalidReferencesAndMissingTerminalAreReported();
     testMissingMetadataIsExplicit();
+    testAnalyzeAllRegistryDefinitions();
     std::cout << "All ScenarioGraphAnalyzer tests passed.\n";
     return 0;
 }
