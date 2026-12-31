@@ -73,8 +73,7 @@ public:
     const ChoiceRegistry& choiceRegistry() const noexcept { return m_choiceRegistry; }
 
     // The evaluator is shared-owned by the application. Passing nullptr restores
-    // the safe default: unconditional options are allowed, conditional ones are
-    // hidden until a condition-aware evaluator is configured.
+    // the built-in read-only GameContext-backed evaluator.
     void setChoiceAvailabilityEvaluator(
         std::shared_ptr<const IChoiceAvailabilityEvaluator> evaluator);
 
