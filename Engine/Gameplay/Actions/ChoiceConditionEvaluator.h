@@ -5,6 +5,8 @@
 #include <optional>
 #include <string_view>
 
+// Read-only value source. Implementations should be deterministic for an unchanged
+// game state. Any object referenced by ChoiceConditionEvaluator must outlive it.
 class IChoiceConditionValueProvider
 {
 public:
