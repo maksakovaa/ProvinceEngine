@@ -34,6 +34,7 @@ add_executable(ProvinceEngine
     Engine/Gameplay/Scenarios/ScenarioRunner.cpp
     Engine/Gameplay/Scenarios/ScenarioRegistry.cpp
     Engine/Gameplay/Scenarios/ScenarioDefinitionJsonLoader.cpp
+    Engine/Gameplay/Scenarios/ScenarioGraphAnalyzer.cpp
     Engine/Gameplay/Scenarios/ScenarioScheduler.cpp
     Engine/Gameplay/Scenarios/ScenarioWaitResolver.cpp
     Engine/Gameplay/Scenarios/ScenarioWakeupCoordinator.cpp
@@ -255,6 +256,7 @@ if(BUILD_TESTING)
     add_executable(ProvinceEngineScenarioDefinitionJsonLoaderTests
         Tests/Gameplay/Scenarios/ScenarioDefinitionJsonLoaderTests.cpp
         Engine/Gameplay/Scenarios/ScenarioDefinitionJsonLoader.cpp
+        Engine/Gameplay/Scenarios/ScenarioGraphAnalyzer.cpp
         Engine/Gameplay/Scenarios/ScenarioRegistry.cpp
     )
 
@@ -271,6 +273,22 @@ if(BUILD_TESTING)
     add_test(
         NAME ProvinceEngineScenarioDefinitionJsonLoaderTests
         COMMAND ProvinceEngineScenarioDefinitionJsonLoaderTests
+    )
+
+
+    add_executable(ProvinceEngineScenarioGraphAnalyzerTests
+        Tests/Gameplay/Scenarios/ScenarioGraphAnalyzerTests.cpp
+        Engine/Gameplay/Scenarios/ScenarioGraphAnalyzer.cpp
+    )
+
+    target_include_directories(ProvinceEngineScenarioGraphAnalyzerTests
+        PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}
+    )
+
+    add_test(
+        NAME ProvinceEngineScenarioGraphAnalyzerTests
+        COMMAND ProvinceEngineScenarioGraphAnalyzerTests
     )
 
     add_executable(ProvinceEngineScenarioTaskTests
