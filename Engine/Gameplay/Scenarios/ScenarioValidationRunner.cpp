@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <optional>
+#include <set>
 #include <string>
 #include <utility>
 
@@ -51,6 +52,35 @@ std::string makeInstanceId(
         candidate = base + "/" + std::to_string(++suffix);
     return candidate;
 }
+
+bool isTerminalEvent(ScenarioTraceEventKind kind)
+{
+    return kind == ScenarioTraceEventKind::Complete
+        || kind == ScenarioTraceEventKind::CoroutineCompleted
+        || kind == ScenarioTraceEventKind::Return;
+}
+
+void bindChoiceSignals(
+    ScenarioWaitResolutionInput& signals,
+    const std::string& instanceId)
+{
+    for (auto& choice : signals.choices)
+    {
+        if (choice.instanceId.empty())
+            choice.instanceId = instanceId;
+    }
+}
+
+bool validPaths(const std::vector<ScenarioValidationPath>& paths)
+{
+    std::set<std::string> ids;
+    for (const auto& path : paths)
+    {
+        if (path.pathId.empty() || !ids.insert(path.pathId).second)
+            return false;
+    }
+    return true;
+}
 }
 
 ScenarioValidationResult ScenarioValidationRunner::validate(
@@ -70,6 +100,7 @@ ScenarioValidationResult ScenarioValidationRunner::validate(
         || !definition.graph || definition.graph->entryFragmentIds.empty()
         || result.graphAnalysis.hasErrors()
         || options.instructionBudgetPerEntry == 0
+        || !validPaths(options.paths)
         || !std::all_of(
             definition.fragmentIds.begin(), definition.fragmentIds.end(),
             [&](const std::string& fragmentId)
@@ -82,88 +113,91 @@ ScenarioValidationResult ScenarioValidationRunner::validate(
         return result;
     }
 
+    std::vector<ScenarioValidationPath> paths = options.paths;
+    if (paths.empty())
+        paths.push_back({"default", std::move(options.resumeSignals)});
+
     ScenarioExecutionCoordinator coordinator{registry};
     bool anyWaiting = false;
     bool anyBudgetExceeded = false;
     bool anyRuntimeFailure = false;
 
-    for (std::size_t i = 0; i < definition.graph->entryFragmentIds.size(); ++i)
+    for (const auto& path : paths)
     {
-        const auto& entryFragment = definition.graph->entryFragmentIds[i];
-        if (!registry.hasFactory(definition.scenarioId, definition.version, entryFragment))
+        for (std::size_t i = 0; i < definition.graph->entryFragmentIds.size(); ++i)
         {
-            result.status = ScenarioValidationStatus::InvalidDefinition;
-            return result;
-        }
+            const auto& entryFragment = definition.graph->entryFragmentIds[i];
+            if (!registry.hasFactory(definition.scenarioId, definition.version, entryFragment))
+            {
+                result.status = ScenarioValidationStatus::InvalidDefinition;
+                return result;
+            }
 
-        GameState isolatedState = initialState;
-        const std::string instanceId = makeInstanceId(definition, isolatedState, i);
+            GameState isolatedState = initialState;
+            const std::string instanceId = makeInstanceId(definition, isolatedState, i);
 
-        ScenarioInstanceState instance;
-        instance.instanceId = instanceId;
-        instance.scenarioId = definition.scenarioId;
-        instance.scenarioVersion = definition.version;
-        if (!instance.execution.push(ScriptFrame{
-                definition.scenarioId, entryFragment, {}, {}, {}, definition.version}))
-        {
-            result.status = ScenarioValidationStatus::InvalidDefinition;
-            return result;
-        }
-        isolatedState.scenarios.instances.push_back(std::move(instance));
+            ScenarioInstanceState instance;
+            instance.instanceId = instanceId;
+            instance.scenarioId = definition.scenarioId;
+            instance.scenarioVersion = definition.version;
+            if (!instance.execution.push(ScriptFrame{
+                    definition.scenarioId, entryFragment, {}, {}, {}, definition.version}))
+            {
+                result.status = ScenarioValidationStatus::InvalidDefinition;
+                return result;
+            }
+            isolatedState.scenarios.instances.push_back(std::move(instance));
 
-        ScenarioValidationEntryResult entryResult;
-        entryResult.entryFragmentId = entryFragment;
-        std::size_t remainingBudget = options.instructionBudgetPerEntry;
+            ScenarioValidationEntryResult entryResult;
+            entryResult.pathId = path.pathId;
+            entryResult.entryFragmentId = entryFragment;
+            std::size_t remainingBudget = options.instructionBudgetPerEntry;
 
-        ScenarioExecutionInput startInput;
-        startInput.runnableInstanceIds.push_back(instanceId);
-        auto execution = coordinator.process(
-            isolatedState, startInput, 1, remainingBudget);
+            ScenarioExecutionInput startInput;
+            startInput.runnableInstanceIds.push_back(instanceId);
+            auto execution = coordinator.process(
+                isolatedState, startInput, 1, remainingBudget);
 
-        const auto collectExecution = [&](const ScenarioExecutionResult& cycle)
-        {
-            entryResult.instructionsProcessed += cycle.instructionsProcessed;
-            entryResult.trace.insert(
-                entryResult.trace.end(), cycle.trace.begin(), cycle.trace.end());
-            remainingBudget -= std::min(remainingBudget, cycle.instructionsProcessed);
-            if (!cycle.runs.empty())
-                entryResult.runStatus = cycle.runs.back().status;
-        };
-        collectExecution(execution);
-
-        for (const auto& signals : options.resumeSignals)
-        {
-            if (entryResult.runStatus != ScenarioRunStatus::Waiting
-                || remainingBudget == 0)
-                break;
-
-            ScenarioExecutionInput resumeInput;
-            resumeInput.signals = signals;
-            execution = coordinator.process(
-                isolatedState, resumeInput, 1, remainingBudget);
+            const auto collectExecution = [&](const ScenarioExecutionResult& cycle)
+            {
+                entryResult.instructionsProcessed += cycle.instructionsProcessed;
+                entryResult.trace.insert(
+                    entryResult.trace.end(), cycle.trace.begin(), cycle.trace.end());
+                remainingBudget -= std::min(remainingBudget, cycle.instructionsProcessed);
+                if (!cycle.runs.empty())
+                    entryResult.runStatus = cycle.runs.back().status;
+            };
             collectExecution(execution);
 
-            // An unrelated signal does not release the wait. Keep waiting and
-            // allow the next scripted signal to be tried.
-            if (execution.runs.empty()
-                && entryResult.runStatus != ScenarioRunStatus::Waiting)
-                break;
+            for (const auto& scriptedSignals : path.resumeSignals)
+            {
+                if (entryResult.runStatus != ScenarioRunStatus::Waiting
+                    || remainingBudget == 0)
+                    break;
+
+                ScenarioExecutionInput resumeInput;
+                resumeInput.signals = scriptedSignals;
+                bindChoiceSignals(resumeInput.signals, instanceId);
+                execution = coordinator.process(
+                    isolatedState, resumeInput, 1, remainingBudget);
+                collectExecution(execution);
+            }
+
+            result.trace.insert(
+                result.trace.end(), entryResult.trace.begin(), entryResult.trace.end());
+
+            anyWaiting = anyWaiting || entryResult.runStatus == ScenarioRunStatus::Waiting;
+            anyBudgetExceeded = anyBudgetExceeded
+                || entryResult.runStatus == ScenarioRunStatus::InstructionBudgetExhausted
+                || (entryResult.runStatus == ScenarioRunStatus::Waiting
+                    && remainingBudget == 0);
+            anyRuntimeFailure = anyRuntimeFailure
+                || (entryResult.runStatus != ScenarioRunStatus::Completed
+                    && entryResult.runStatus != ScenarioRunStatus::Waiting
+                    && entryResult.runStatus != ScenarioRunStatus::InstructionBudgetExhausted);
+
+            result.entries.push_back(std::move(entryResult));
         }
-
-        result.trace.insert(
-            result.trace.end(), entryResult.trace.begin(), entryResult.trace.end());
-
-        anyWaiting = anyWaiting || entryResult.runStatus == ScenarioRunStatus::Waiting;
-        anyBudgetExceeded = anyBudgetExceeded
-            || entryResult.runStatus == ScenarioRunStatus::InstructionBudgetExhausted
-            || (entryResult.runStatus == ScenarioRunStatus::Waiting
-                && remainingBudget == 0);
-        anyRuntimeFailure = anyRuntimeFailure
-            || (entryResult.runStatus != ScenarioRunStatus::Completed
-                && entryResult.runStatus != ScenarioRunStatus::Waiting
-                && entryResult.runStatus != ScenarioRunStatus::InstructionBudgetExhausted);
-
-        result.entries.push_back(std::move(entryResult));
     }
 
     result.traceComparison = ScenarioTraceAnalyzer{}.compare(definition, result.trace);
@@ -176,6 +210,28 @@ ScenarioValidationResult ScenarioValidationRunner::validate(
                 == ScenarioTraceDiagnosticCode::ObservedTransitionNotDeclared;
         });
 
+    result.coverage = ScenarioCoverageAnalyzer{}.analyze(definition, result.trace);
+
+    std::set<std::string> observedTerminals;
+    for (const auto& event : result.trace)
+    {
+        if (event.sourceScenarioId == definition.scenarioId
+            && event.sourceVersion == definition.version
+            && isTerminalEvent(event.kind)
+            && std::find(
+                definition.graph->terminalFragmentIds.begin(),
+                definition.graph->terminalFragmentIds.end(),
+                event.sourceFragmentId) != definition.graph->terminalFragmentIds.end())
+            observedTerminals.insert(event.sourceFragmentId);
+    }
+    result.observedTerminalFragmentIds.assign(
+        observedTerminals.begin(), observedTerminals.end());
+    for (const auto& terminal : definition.graph->terminalFragmentIds)
+    {
+        if (!observedTerminals.contains(terminal))
+            result.missingTerminalFragmentIds.push_back(terminal);
+    }
+
     if (anyRuntimeFailure)
         result.status = ScenarioValidationStatus::RuntimeFailed;
     else if (undeclaredTransition)
@@ -184,6 +240,8 @@ ScenarioValidationResult ScenarioValidationRunner::validate(
         result.status = ScenarioValidationStatus::InstructionBudgetExceeded;
     else if (anyWaiting)
         result.status = ScenarioValidationStatus::PartialWaiting;
+    else if (options.requireCompleteCoverage && !result.coverageComplete())
+        result.status = ScenarioValidationStatus::IncompleteCoverage;
     else
         result.status = ScenarioValidationStatus::Passed;
 
