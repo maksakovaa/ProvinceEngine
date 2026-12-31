@@ -819,6 +819,61 @@ void testGameApplicationRejectsIncompleteScenarioContent()
             "scenario execution is blocked until content is ready");
 }
 
+void testGameApplicationScenarioReadinessDiagnostics()
+{
+    TemporaryDirectory directory;
+    GameApplication application(directory.path());
+    auto& registry = application.scenarioRegistry();
+    ScenarioDefinition definition{
+        "readiness-scenario", 1, {"wait", "finish"},
+        ScenarioGraphMetadata{
+            {"wait"},
+            {{"wait", "finish", true}},
+            {"finish"}}};
+    require(registry.registerScenario(definition)
+                == ScenarioRegistrationStatus::Registered,
+            "register readiness scenario graph");
+    require(registry.registerFragmentFactory(
+                "readiness-scenario", 1, "wait", &waitForDoorFragment)
+                == ScenarioFragmentRegistrationStatus::Registered,
+            "register readiness wait factory");
+    require(registry.registerFragmentFactory(
+                "readiness-scenario", 1, "finish", &completeScenarioFragment)
+                == ScenarioFragmentRegistrationStatus::Registered,
+            "register readiness terminal factory");
+
+    auto reports = application.scenarioTestReadinessReports();
+    require(reports.size() == 1
+                && reports.front().status == ScenarioTestReadinessStatus::Incomplete,
+            "missing test signal binding is reported as incomplete");
+    require(reports.front().requiredSignalTransitionCount == 1
+                && reports.front().boundSignalTransitionCount == 0,
+            "readiness report counts unbound signal transitions");
+
+    ScenarioTransitionSignal binding;
+    binding.fromFragmentId = "wait";
+    binding.toFragmentId = "finish";
+    binding.signal.events.push_back("door_opened");
+    require(application.configureScenarioTestSignals(
+                "readiness-scenario", 1, {binding}),
+            "configure external signal for scenario test path");
+    reports = application.scenarioTestReadinessReports();
+    require(reports.size() == 1
+                && reports.front().status == ScenarioTestReadinessStatus::Ready,
+            "complete signal configuration makes scenario test-ready");
+    require(reports.front().boundSignalTransitionCount == 1
+                && reports.front().generatedPathCount > 0,
+            "readiness report includes signal binding and generated paths");
+
+    auto invalidBinding = binding;
+    invalidBinding.toFragmentId = "unknown";
+    require(!application.configureScenarioTestSignals(
+                "readiness-scenario", 1, {invalidBinding}),
+            "reject signal binding for an undeclared transition");
+    require(application.scenarioRegistry().find("readiness-scenario", 1) != nullptr,
+            "readiness analysis does not gate or mutate runtime scenario content");
+}
+
 int main()
 {
     testGameApplicationFullSaveLoadCycle();
@@ -832,6 +887,7 @@ int main()
     testGameApplicationLoadsScenarioContentAtomically();
     testGameApplicationRejectsIncompleteScenarioContent();
     testGameApplicationRejectsInvalidScenarioGraph();
+    testGameApplicationScenarioReadinessDiagnostics();
     std::cout << "All GameApplication persistence tests passed.\n";
     return 0;
 }
