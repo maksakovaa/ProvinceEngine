@@ -166,32 +166,78 @@ bool GameApplication::queueScenarioEvent(std::string eventId)
     return true;
 }
 
+PlayerActionResult GameApplication::dispatchPlayerAction(
+    const PlayerAction& action)
+{
+    return std::visit(
+        [this](const auto& value) -> PlayerActionResult
+        {
+            using T = std::decay_t<decltype(value)>;
+
+            if constexpr (std::is_same_v<T, SelectScenarioOptionAction>)
+            {
+                if (value.instanceId.empty()
+                    || value.choiceSetId.empty()
+                    || value.optionId.empty())
+                    return {PlayerActionStatus::InvalidAction};
+
+                const auto instance = std::find_if(
+                    m_gameState.scenarios.instances.begin(),
+                    m_gameState.scenarios.instances.end(),
+                    [&](const ScenarioInstanceState& candidate)
+                    {
+                        return candidate.instanceId == value.instanceId;
+                    });
+
+                if (instance == m_gameState.scenarios.instances.end())
+                    return {PlayerActionStatus::ScenarioNotWaiting};
+
+                if (const auto* wait =
+                        std::get_if<PlayerChoiceWait>(&instance->waitState))
+                {
+                    if (wait->choiceSetId != value.choiceSetId)
+                        return {PlayerActionStatus::ChoiceSetMismatch};
+                }
+                else
+                {
+                    return {PlayerActionStatus::ScenarioNotWaiting};
+                }
+
+                const auto existing = std::find_if(
+                    m_pendingScenarioChoices.begin(),
+                    m_pendingScenarioChoices.end(),
+                    [&](const ScenarioChoiceSelection& choice)
+                    {
+                        return choice.instanceId == value.instanceId
+                            && choice.choiceSetId == value.choiceSetId;
+                    });
+
+                ScenarioChoiceSelection selection{
+                    value.instanceId, value.choiceSetId, value.optionId};
+
+                if (existing == m_pendingScenarioChoices.end())
+                    m_pendingScenarioChoices.push_back(std::move(selection));
+                else
+                    *existing = std::move(selection);
+
+                return {PlayerActionStatus::Accepted};
+            }
+            else
+            {
+                return {PlayerActionStatus::InvalidAction};
+            }
+        },
+        action);
+}
+
 bool GameApplication::submitScenarioChoice(
     std::string instanceId,
     std::string choiceSetId,
     std::string optionId)
 {
-    if (instanceId.empty() || choiceSetId.empty() || optionId.empty())
-        return false;
-
-    const auto existing = std::find_if(
-        m_pendingScenarioChoices.begin(),
-        m_pendingScenarioChoices.end(),
-        [&](const ScenarioChoiceSelection& choice)
-        {
-            return choice.instanceId == instanceId
-                && choice.choiceSetId == choiceSetId;
-        });
-
-    ScenarioChoiceSelection selection{
-        std::move(instanceId), std::move(choiceSetId), std::move(optionId)};
-
-    if (existing == m_pendingScenarioChoices.end())
-        m_pendingScenarioChoices.push_back(std::move(selection));
-    else
-        *existing = std::move(selection);
-
-    return true;
+    return dispatchPlayerAction(SelectScenarioOptionAction{
+        std::move(instanceId), std::move(choiceSetId), std::move(optionId)})
+        .accepted();
 }
 
 ScenarioExecutionResult GameApplication::processScenarios(
