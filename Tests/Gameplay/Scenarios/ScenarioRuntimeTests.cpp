@@ -40,6 +40,10 @@ void testChoiceResumeAdvancesFrameAndReturnsOption()
     const auto& instance = state.scenarios.instances.front();
     require(instance.execution.current()->fragmentId() == "after_choice");
     require(std::holds_alternative<NoScenarioWait>(instance.waitState));
+    const auto pending = ScenarioRuntime{}.pendingResumeInput(state, "talk-1");
+    require(pending.has_value());
+    require(pending->reason == ScenarioResumeReason::PlayerChoice);
+    require(pending->payload == "ask_name");
 }
 
 void testGameTimeResumeHasNoPayload()
@@ -53,6 +57,10 @@ void testGameTimeResumeHasNoPayload()
 
     require(result.succeeded());
     require(result.payload.empty());
+    const auto pending = ScenarioRuntime{}.pendingResumeInput(state, "timer");
+    require(pending.has_value());
+    require(pending->reason == ScenarioResumeReason::GameTime);
+    require(pending->payload.empty());
     require(state.scenarios.instances.front().execution.current()->fragmentId()
         == "after_delay");
 }
@@ -68,6 +76,10 @@ void testEventResumeReturnsEventId()
 
     require(result.succeeded());
     require(result.payload == "door_opened");
+    const auto pending = ScenarioRuntime{}.pendingResumeInput(state, "event");
+    require(pending.has_value());
+    require(pending->reason == ScenarioResumeReason::Event);
+    require(pending->payload == "door_opened");
 }
 
 void testStaleRequestDoesNotMutateState()
@@ -150,6 +162,22 @@ void testExecutionContextRejectsMissingAmbiguousAndInvalidInstances()
     require(!runtime.executionContext(state, "invalid").has_value());
 }
 
+void testResumeInputCanBeConsumedExactlyOnce()
+{
+    GameState state;
+    state.scenarios.instances.push_back(
+        makeInstance("consume", EventWait{"signal", "after_signal"}));
+    const ScenarioRuntime runtime;
+    require(runtime.resume(state, {"consume", "after_signal", ScenarioResumeReason::Event, "signal"}).succeeded());
+
+    const auto first = runtime.consumeResumeInput(state, "consume");
+    require(first.has_value());
+    require(first->reason == ScenarioResumeReason::Event);
+    require(first->payload == "signal");
+    require(!runtime.pendingResumeInput(state, "consume").has_value());
+    require(!runtime.consumeResumeInput(state, "consume").has_value());
+}
+
 void testInvalidExecutionStackDoesNotConsumeWait()
 {
     GameState state;
@@ -176,4 +204,5 @@ int main()
     testExecutionContextUsesRuntimeStateScopes();
     testExecutionContextRejectsMissingAmbiguousAndInvalidInstances();
     testInvalidExecutionStackDoesNotConsumeWait();
+    testResumeInputCanBeConsumedExactlyOnce();
 }
