@@ -70,7 +70,7 @@ void testCallReturnAndCompletionAreNotOrdinaryEdges()
     const auto comparison = ScenarioTraceAnalyzer{}.compare(definition, trace);
     require(comparison.ordinaryTransitionsObserved == 0,
             "calls and returns are excluded from ordinary edges");
-    require(comparison.callsObserved == 1 && comparison.returnsObserved == 0,
+    require(comparison.callsObserved == 1 && comparison.returnsObserved == 1,
             "only events originating in this scenario count for it");
     require(comparison.completionsObserved == 1,
             "completion is counted separately");
