@@ -1,6 +1,9 @@
 #include "WorldSaveSerializer.h"
 
+#include <nlohmann/json.hpp>
+
 #include <string>
+#include <utility>
 
 std::string_view WorldSaveSerializer::sectionId() const noexcept
 {
