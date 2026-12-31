@@ -593,6 +593,12 @@ if(BUILD_TESTING)
     add_executable(ProvinceEngineGameApplicationPersistenceTests
         Tests/Game/GameApplicationPersistenceTests.cpp
         Game/GameApplication.cpp
+        Engine/Gameplay/Scenarios/ScenarioExecutionCoordinator.cpp
+        Engine/Gameplay/Scenarios/ScenarioRunner.cpp
+        Engine/Gameplay/Scenarios/ScenarioWaitResolver.cpp
+        Engine/Gameplay/Scenarios/ScenarioScheduler.cpp
+        Engine/Gameplay/Scenarios/ScenarioRuntime.cpp
+        Engine/Gameplay/Scenarios/ScenarioRegistry.cpp
         Engine/Core/GameLoop/GameLoop.cpp
         Engine/Gameplay/Characters/CharacterRepository.cpp
         Engine/Gameplay/Characters/CharacterRelationshipsRepository.cpp
