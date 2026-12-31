@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cctype>
 #include <system_error>
 #include <utility>
 
@@ -40,6 +41,14 @@ std::int64_t toUnixTime(std::filesystem::file_time_type fileTime)
     return std::chrono::duration_cast<std::chrono::seconds>(
         systemTime.time_since_epoch()).count();
 }
+
+bool isWhitespaceOnly(std::string_view value) noexcept
+{
+    return std::all_of(value.begin(), value.end(), [](unsigned char ch)
+    {
+        return std::isspace(ch) != 0;
+    });
+}
 }
 
 SaveSlotManager::SaveSlotManager(
@@ -56,6 +65,11 @@ bool SaveSlotManager::isValidSlotId(std::string_view slotId) noexcept
 {
     return !slotId.empty() && slotId.size() <= 64
         && std::all_of(slotId.begin(), slotId.end(), isSlotCharacter);
+}
+
+bool SaveSlotManager::isValidTitle(std::string_view title) noexcept
+{
+    return !title.empty() && !isWhitespaceOnly(title);
 }
 
 std::filesystem::path SaveSlotManager::pathFor(
@@ -78,6 +92,49 @@ SaveMetadata SaveSlotManager::legacyMetadata(
     metadata.createdAt = fallbackTime < 0 ? 0 : fallbackTime;
     metadata.updatedAt = metadata.createdAt;
     return metadata;
+}
+
+SaveOperationResult SaveSlotManager::createWithMetadata(
+    std::string_view slotId,
+    std::string_view title,
+    const GameState& state)
+{
+    SaveMetadata metadata;
+    metadata.title = std::string(title);
+    metadata.gameVersion = m_gameVersion;
+    metadata.createdAt = currentUnixTime();
+    metadata.updatedAt = metadata.createdAt;
+
+    return m_saveSystem.save(pathFor(slotId), state, metadata);
+}
+
+SaveOperationResult SaveSlotManager::create(
+    std::string_view slotId,
+    std::string_view title,
+    const GameState& state)
+{
+    if (m_saveDirectory.empty() || !isValidSlotId(slotId)
+        || !isValidTitle(title))
+    {
+        return slotError(SaveErrorCode::InvalidArgument, {},
+                         "A save directory, valid slot ID and non-empty title are required.");
+    }
+
+    const auto path = pathFor(slotId);
+    std::error_code error;
+    const auto status = std::filesystem::symlink_status(path, error);
+    if (!error && status.type() != std::filesystem::file_type::not_found)
+    {
+        return slotError(SaveErrorCode::InvalidArgument, path.string(),
+                         "A save slot with this ID already exists.");
+    }
+    if (error != std::errc::no_such_file_or_directory && error)
+    {
+        return slotError(SaveErrorCode::FileReadFailed, path.string(),
+                         "Save slot path could not be inspected: " + error.message());
+    }
+
+    return createWithMetadata(slotId, title, state);
 }
 
 SaveOperationResult SaveSlotManager::save(
@@ -159,9 +216,11 @@ SaveOperationResult SaveSlotManager::rename(
     std::string_view newTitle)
 {
     if (m_saveDirectory.empty() || !isValidSlotId(slotId)
-        || newTitle.empty())
+        || !isValidTitle(newTitle))
+    {
         return slotError(SaveErrorCode::InvalidArgument, {},
                          "A valid slot ID and a non-empty title are required.");
+    }
 
     SaveMetadata metadata;
     auto result = readMetadata(slotId, metadata);
@@ -170,6 +229,75 @@ SaveOperationResult SaveSlotManager::rename(
 
     metadata.title = std::string(newTitle);
     return m_saveSystem.writeMetadata(pathFor(slotId), metadata);
+}
+
+bool SaveSlotManager::inspectSlot(
+    std::string_view slotId,
+    SaveSlotInfo& info) const
+{
+    const auto path = pathFor(slotId);
+    std::error_code error;
+    const auto status = std::filesystem::symlink_status(path, error);
+    if (error || !std::filesystem::is_regular_file(status))
+        return false;
+
+    SaveSlotInfo parsed;
+    parsed.id = std::string(slotId);
+    parsed.fileSize = std::filesystem::file_size(path, error);
+    if (error)
+        return false;
+
+    parsed.lastModified = std::filesystem::last_write_time(path, error);
+    if (error)
+        return false;
+
+    SaveMetadata metadata;
+    bool metadataFound = false;
+    const auto metadataResult = m_saveSystem.readMetadata(
+        path, metadata, metadataFound);
+
+    if (metadataResult.succeeded() && metadataFound)
+    {
+        parsed.title = metadata.title;
+        parsed.gameVersion = metadata.gameVersion;
+        parsed.createdAt = metadata.createdAt;
+        parsed.updatedAt = metadata.updatedAt;
+        parsed.metadataStatus = SaveSlotMetadataStatus::Valid;
+    }
+    else
+    {
+        const auto fallback = legacyMetadata(slotId, path);
+        parsed.title = fallback.title;
+        parsed.gameVersion = fallback.gameVersion;
+        parsed.createdAt = fallback.createdAt;
+        parsed.updatedAt = fallback.updatedAt;
+        parsed.metadataStatus = metadataResult.succeeded()
+            ? SaveSlotMetadataStatus::Legacy
+            : SaveSlotMetadataStatus::Invalid;
+    }
+
+    info = std::move(parsed);
+    return true;
+}
+
+SaveOperationResult SaveSlotManager::getInfo(
+    std::string_view slotId,
+    SaveSlotInfo& info) const
+{
+    if (m_saveDirectory.empty() || !isValidSlotId(slotId))
+        return slotError(SaveErrorCode::InvalidArgument, {},
+                         "A save directory and a valid slot ID are required.");
+
+    SaveSlotInfo parsed;
+    if (!inspectSlot(slotId, parsed))
+    {
+        return slotError(SaveErrorCode::SaveSlotNotFound,
+                         pathFor(slotId).string(),
+                         "Save slot does not exist or is not a regular file.");
+    }
+
+    info = std::move(parsed);
+    return {};
 }
 
 bool SaveSlotManager::exists(std::string_view slotId) const
@@ -182,7 +310,7 @@ bool SaveSlotManager::exists(std::string_view slotId) const
     return !error && std::filesystem::is_regular_file(status);
 }
 
-SaveSlotListResult SaveSlotManager::list() const
+SaveSlotListResult SaveSlotManager::list(SaveSlotSortOrder order) const
 {
     if (m_saveDirectory.empty())
         return SaveSlotListResult(slotError(
@@ -226,31 +354,14 @@ SaveSlotListResult SaveSlotManager::list() const
             const std::string id = entry.path().stem().string();
             if (isValidSlotId(id))
             {
-                const auto size = entry.file_size(entryError);
-                if (entryError)
-                    break;
-
-                const auto modified = entry.last_write_time(entryError);
-                if (entryError)
-                    break;
-
-                SaveMetadata metadata;
-                bool metadataFound = false;
-                const auto metadataResult = m_saveSystem.readMetadata(
-                    entry.path(), metadata, metadataFound);
-
-                if (!metadataResult.succeeded() || !metadataFound)
-                    metadata = legacyMetadata(id, entry.path());
-
-                slots.push_back({
-                    id,
-                    metadata.title,
-                    metadata.gameVersion,
-                    metadata.createdAt,
-                    metadata.updatedAt,
-                    size,
-                    modified
-                });
+                SaveSlotInfo info;
+                if (!inspectSlot(id, info))
+                {
+                    return SaveSlotListResult(slotError(
+                        SaveErrorCode::FileReadFailed, entry.path().string(),
+                        "Save slot information could not be read."));
+                }
+                slots.push_back(std::move(info));
             }
         }
 
@@ -265,18 +376,52 @@ SaveSlotListResult SaveSlotManager::list() const
                 + (error ? error.message() : std::string("unknown error"))));
     }
 
-    std::sort(slots.begin(), slots.end(),
-        [](const SaveSlotInfo& left, const SaveSlotInfo& right)
-        {
-            return left.id < right.id;
-        });
+    const auto byId = [](const SaveSlotInfo& left, const SaveSlotInfo& right)
+    {
+        return left.id < right.id;
+    };
+
+    switch (order)
+    {
+    case SaveSlotSortOrder::NewestFirst:
+        std::sort(slots.begin(), slots.end(),
+            [&byId](const SaveSlotInfo& left, const SaveSlotInfo& right)
+            {
+                if (left.updatedAt != right.updatedAt)
+                    return left.updatedAt > right.updatedAt;
+                return byId(left, right);
+            });
+        break;
+
+    case SaveSlotSortOrder::OldestFirst:
+        std::sort(slots.begin(), slots.end(),
+            [&byId](const SaveSlotInfo& left, const SaveSlotInfo& right)
+            {
+                if (left.updatedAt != right.updatedAt)
+                    return left.updatedAt < right.updatedAt;
+                return byId(left, right);
+            });
+        break;
+
+    case SaveSlotSortOrder::IdAscending:
+        std::sort(slots.begin(), slots.end(), byId);
+        break;
+
+    case SaveSlotSortOrder::IdDescending:
+        std::sort(slots.begin(), slots.end(),
+            [&byId](const SaveSlotInfo& left, const SaveSlotInfo& right)
+            {
+                return byId(right, left);
+            });
+        break;
+    }
 
     return SaveSlotListResult(std::move(slots));
 }
 
 SaveOperationResult SaveSlotManager::remove(std::string_view slotId)
 {
-    if (!isValidSlotId(slotId))
+    if (m_saveDirectory.empty() || !isValidSlotId(slotId))
         return slotError(SaveErrorCode::InvalidArgument, {},
                          "Save slot ID must contain 1-64 ASCII letters, digits, '_' or '-'.");
 
