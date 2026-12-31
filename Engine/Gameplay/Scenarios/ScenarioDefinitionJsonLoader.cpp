@@ -110,7 +110,7 @@ bool decodeDefinition(
     const std::string& path,
     DecodeError& error)
 {
-    if (!hasOnlyKeys(input, {"id", "version", "fragments"})
+    if (!hasOnlyKeys(input, {"id", "version", "fragments", "graph"})
         || !input.contains("fragments")
         || !input.at("fragments").is_array()
         || input.at("fragments").empty())
@@ -150,6 +150,86 @@ bool decodeDefinition(
 
         output.fragmentIds.push_back(std::move(fragmentId));
         ++index;
+    }
+
+    if (input.contains("graph"))
+    {
+        const auto& rawGraph = input.at("graph");
+        if (!hasOnlyKeys(rawGraph, {"entries", "transitions", "terminals"})
+            || !rawGraph.contains("entries")
+            || !rawGraph.at("entries").is_array()
+            || rawGraph.at("entries").empty()
+            || (rawGraph.contains("transitions")
+                && !rawGraph.at("transitions").is_array())
+            || (rawGraph.contains("terminals")
+                && !rawGraph.at("terminals").is_array()))
+        {
+            error = {path + ".graph",
+                "Graph requires non-empty entries and optional transitions/terminals arrays"};
+            return false;
+        }
+
+        ScenarioGraphMetadata graph;
+        const auto readIds = [&](const Json& values, const std::string& field,
+                                 std::vector<std::string>& target)
+        {
+            std::set<std::string> unique;
+            std::size_t itemIndex = 0;
+            for (const auto& value : values)
+            {
+                const auto itemPath = path + ".graph." + field
+                    + "[" + std::to_string(itemIndex++) + "]";
+                if (!value.is_string() || value.get<std::string>().empty())
+                {
+                    error = {itemPath, "Expected a non-empty fragment ID"};
+                    return false;
+                }
+                auto id = value.get<std::string>();
+                if (!unique.insert(id).second)
+                {
+                    error = {itemPath, "Duplicate fragment ID"};
+                    return false;
+                }
+                target.push_back(std::move(id));
+            }
+            return true;
+        };
+
+        if (!readIds(rawGraph.at("entries"), "entries", graph.entryFragmentIds))
+            return false;
+        if (rawGraph.contains("terminals")
+            && !readIds(rawGraph.at("terminals"), "terminals", graph.terminalFragmentIds))
+            return false;
+
+        if (rawGraph.contains("transitions"))
+        {
+            std::set<std::pair<std::string, std::string>> uniqueEdges;
+            std::size_t edgeIndex = 0;
+            for (const auto& edge : rawGraph.at("transitions"))
+            {
+                const auto edgePath = path + ".graph.transitions["
+                    + std::to_string(edgeIndex++) + "]";
+                if (!hasOnlyKeys(edge, {"from", "to"}))
+                {
+                    error = {edgePath, "Transition requires only from and to fields"};
+                    return false;
+                }
+                ScenarioTransition transition;
+                if (!readNonEmptyString(edge, "from", transition.fromFragmentId,
+                                        edgePath, error)
+                    || !readNonEmptyString(edge, "to", transition.toFragmentId,
+                                           edgePath, error))
+                    return false;
+                if (!uniqueEdges.emplace(transition.fromFragmentId,
+                                         transition.toFragmentId).second)
+                {
+                    error = {edgePath, "Duplicate transition"};
+                    return false;
+                }
+                graph.transitions.push_back(std::move(transition));
+            }
+        }
+        output.graph = std::move(graph);
     }
     return true;
 }
