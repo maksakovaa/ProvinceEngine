@@ -95,9 +95,10 @@ void testRejectsWrongWaitAndUnknownChoiceSet()
             "reject mismatched choice set");
 
     instance = makeWaitingInstance();
+    instance.waitState = PlayerChoiceWait{"missing", "resume"};
     require(service.availableOptions(registry, instance, "missing", evaluator).status
-                == ChoiceAvailabilityStatus::InstanceNotWaiting,
-            "wait mismatch is checked before registry lookup");
+                == ChoiceAvailabilityStatus::ChoiceSetNotFound,
+            "report missing choice definition after matching wait");
 }
 
 void testInvalidRequest()
