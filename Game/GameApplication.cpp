@@ -79,7 +79,7 @@ bool GameApplication::initialize()
 {
     if (m_saveDirectory.empty())
     {
-        std::cerr << "Save directory is not configured\\n";
+        std::cerr << "Save directory is not configured\n";
         return false;
     }
 
