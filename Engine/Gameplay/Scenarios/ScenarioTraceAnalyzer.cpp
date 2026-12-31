@@ -81,6 +81,5 @@ ScenarioTraceComparison ScenarioTraceAnalyzer::compare(
                 "Declared transition has not been observed in the supplied trace"});
     }
 
-
     return result;
 }
