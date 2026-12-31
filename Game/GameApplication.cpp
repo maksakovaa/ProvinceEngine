@@ -11,7 +11,7 @@
 #include <memory>
 #include <utility>
 
-GameApplication::GameApplication()
+GameApplication::GameApplication(std::filesystem::path saveDirectory)
     : m_worldService(m_gameState.world)
     , m_timeSystem(m_gameState.time)
     , m_needsTimeProcessor(m_provinceNeedsRules)
@@ -31,6 +31,8 @@ GameApplication::GameApplication()
         m_characterRelationshipsSystem,
         m_characterRestSystem)
     , m_saveSystem(m_saveManager, m_saveCodec, m_saveStorage)
+    , m_saveDirectory(std::move(saveDirectory))
+    , m_saveSlots(m_saveSystem, m_saveDirectory)
 {
 }
 
@@ -75,6 +77,12 @@ bool GameApplication::configurePersistence()
 
 bool GameApplication::initialize()
 {
+    if (m_saveDirectory.empty())
+    {
+        std::cerr << "Save directory is not configured\\n";
+        return false;
+    }
+
     if (!configurePersistence())
         return false;
 
@@ -122,6 +130,72 @@ SaveOperationResult GameApplication::loadGame(
     }
 
     return m_saveSystem.load(path, m_gameState);
+}
+
+
+SaveOperationResult GameApplication::saveSlot(std::string_view slotId)
+{
+    if (!m_persistenceReady)
+    {
+        return SaveOperationResult({
+            SaveError{
+                SaveErrorCode::InvalidArgument, {}, {},
+                "Persistence has not been initialized"
+            }
+        });
+    }
+
+    return m_saveSlots.save(slotId, m_gameState);
+}
+
+SaveOperationResult GameApplication::loadSlot(std::string_view slotId)
+{
+    if (!m_persistenceReady)
+    {
+        return SaveOperationResult({
+            SaveError{
+                SaveErrorCode::InvalidArgument, {}, {},
+                "Persistence has not been initialized"
+            }
+        });
+    }
+
+    return m_saveSlots.load(slotId, m_gameState);
+}
+
+bool GameApplication::saveSlotExists(std::string_view slotId) const
+{
+    return m_persistenceReady && m_saveSlots.exists(slotId);
+}
+
+SaveSlotListResult GameApplication::listSaveSlots() const
+{
+    if (!m_persistenceReady)
+    {
+        return SaveSlotListResult(SaveOperationResult({
+            SaveError{
+                SaveErrorCode::InvalidArgument, {}, {},
+                "Persistence has not been initialized"
+            }
+        }));
+    }
+
+    return m_saveSlots.list();
+}
+
+SaveOperationResult GameApplication::removeSaveSlot(std::string_view slotId)
+{
+    if (!m_persistenceReady)
+    {
+        return SaveOperationResult({
+            SaveError{
+                SaveErrorCode::InvalidArgument, {}, {},
+                "Persistence has not been initialized"
+            }
+        });
+    }
+
+    return m_saveSlots.remove(slotId);
 }
 
 void GameApplication::run()
