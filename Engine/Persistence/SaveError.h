@@ -9,6 +9,7 @@ enum class SaveErrorCode
     FileReadFailed,
     FileWriteFailed,
     JsonParseFailed,
+    JsonEncodeFailed,
     InvalidSaveStructure,
     UnsupportedFormatVersion,
     MissingRequiredSection,
