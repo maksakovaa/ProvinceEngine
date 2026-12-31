@@ -133,6 +133,23 @@ SaveOperationResult GameApplication::loadGame(
 }
 
 
+SaveOperationResult GameApplication::createSaveSlot(
+    std::string_view slotId,
+    std::string_view title)
+{
+    if (!m_persistenceReady)
+    {
+        return SaveOperationResult({
+            SaveError{
+                SaveErrorCode::InvalidArgument, {}, {},
+                "Persistence has not been initialized"
+            }
+        });
+    }
+
+    return m_saveSlots.create(slotId, title, m_gameState);
+}
+
 SaveOperationResult GameApplication::saveSlot(std::string_view slotId)
 {
     if (!m_persistenceReady)
@@ -168,7 +185,25 @@ bool GameApplication::saveSlotExists(std::string_view slotId) const
     return m_persistenceReady && m_saveSlots.exists(slotId);
 }
 
-SaveSlotListResult GameApplication::listSaveSlots() const
+SaveOperationResult GameApplication::getSaveSlotInfo(
+    std::string_view slotId,
+    SaveSlotInfo& info) const
+{
+    if (!m_persistenceReady)
+    {
+        return SaveOperationResult({
+            SaveError{
+                SaveErrorCode::InvalidArgument, {}, {},
+                "Persistence has not been initialized"
+            }
+        });
+    }
+
+    return m_saveSlots.getInfo(slotId, info);
+}
+
+SaveSlotListResult GameApplication::listSaveSlots(
+    SaveSlotSortOrder order) const
 {
     if (!m_persistenceReady)
     {
@@ -180,7 +215,7 @@ SaveSlotListResult GameApplication::listSaveSlots() const
         }));
     }
 
-    return m_saveSlots.list();
+    return m_saveSlots.list(order);
 }
 
 SaveOperationResult GameApplication::removeSaveSlot(std::string_view slotId)
