@@ -14,7 +14,7 @@ void require(bool condition, const char* message)
 {
     if (!condition)
     {
-        std::cerr << "FAILED: " << message << '\\n';
+        std::cerr << "FAILED: " << message << '\n';
         std::exit(1);
     }
 }
@@ -220,6 +220,6 @@ int main()
 {
     testGameApplicationFullSaveLoadCycle();
     testFailedApplicationLoadKeepsLiveState();
-    std::cout << "All GameApplication persistence tests passed.\\n";
+    std::cout << "All GameApplication persistence tests passed.\n";
     return 0;
 }
