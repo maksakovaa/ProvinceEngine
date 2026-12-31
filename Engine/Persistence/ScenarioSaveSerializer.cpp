@@ -1,0 +1,336 @@
+#include "ScenarioSaveSerializer.h"
+
+#include "../Gameplay/Scenarios/ScenarioInstanceState.h"
+
+#include <nlohmann/json.hpp>
+
+#include <cmath>
+#include <cstdint>
+#include <string>
+#include <unordered_set>
+#include <utility>
+#include <vector>
+
+namespace
+{
+using Json = nlohmann::json;
+
+bool fail(SaveError& error, const std::string& path, const char* message)
+{
+    error = {
+        SaveErrorCode::SectionDeserializationFailed,
+        "scenarios",
+        path,
+        message
+    };
+    return false;
+}
+
+bool encodeVariables(const VariableStore& variables, Json& output)
+{
+    output = Json::object();
+
+    for (const auto& [name, value] : variables.values())
+    {
+        Json encoded;
+        if (const auto* number = std::get_if<double>(&value))
+        {
+            if (!std::isfinite(*number))
+                return false;
+
+            encoded = {
+                {"type", "number"},
+                {"value", *number}
+            };
+        }
+        else
+        {
+            encoded = {
+                {"type", "string"},
+                {"value", std::get<std::string>(value)}
+            };
+        }
+
+        output[name] = std::move(encoded);
+    }
+
+    return true;
+}
+
+bool decodeVariables(
+    const Json& input,
+    VariableStore& output,
+    const std::string& path,
+    SaveError& error)
+{
+    if (!input.is_object())
+        return fail(error, path, "Expected variable store to be an object");
+
+    VariableStore decoded;
+
+    for (auto it = input.begin(); it != input.end(); ++it)
+    {
+        if (it.key().empty() || !it.value().is_object()
+            || !it.value().contains("type") || !it.value().at("type").is_string()
+            || !it.value().contains("value"))
+            return fail(error, path + "." + it.key(), "Invalid variable entry");
+
+        const auto type = it.value().at("type").get<std::string>();
+        const auto& rawValue = it.value().at("value");
+
+        if (type == "number")
+        {
+            if (!rawValue.is_number())
+                return fail(error, path + "." + it.key(), "Expected numeric variable value");
+
+            const double number = rawValue.get<double>();
+            if (!std::isfinite(number))
+                return fail(error, path + "." + it.key(), "Variable number must be finite");
+
+            decoded.set(it.key(), number);
+        }
+        else if (type == "string")
+        {
+            if (!rawValue.is_string())
+                return fail(error, path + "." + it.key(), "Expected string variable value");
+
+            decoded.set(it.key(), rawValue.get<std::string>());
+        }
+        else
+        {
+            return fail(error, path + "." + it.key(), "Unknown variable type");
+        }
+    }
+
+    output = std::move(decoded);
+    return true;
+}
+
+bool encodeFrame(const ScriptFrame& frame, Json& output)
+{
+    Json arguments;
+    Json locals;
+
+    if (!encodeVariables(frame.arguments(), arguments)
+        || !encodeVariables(frame.locals(), locals))
+        return false;
+
+    output = {
+        {"scenarioId", frame.scenarioId()},
+        {"fragmentId", frame.fragmentId()},
+        {"returnPointId", frame.returnPointId()},
+        {"arguments", std::move(arguments)},
+        {"locals", std::move(locals)}
+    };
+    return true;
+}
+
+bool decodeFrame(
+    const Json& input,
+    ScriptFrame& output,
+    const std::string& path,
+    SaveError& error)
+{
+    if (!input.is_object()
+        || !input.contains("scenarioId") || !input.at("scenarioId").is_string()
+        || !input.contains("fragmentId") || !input.at("fragmentId").is_string()
+        || !input.contains("returnPointId") || !input.at("returnPointId").is_string()
+        || !input.contains("arguments") || !input.contains("locals"))
+        return fail(error, path, "Invalid execution frame");
+
+    VariableStore arguments;
+    VariableStore locals;
+
+    if (!decodeVariables(input.at("arguments"), arguments, path + ".arguments", error)
+        || !decodeVariables(input.at("locals"), locals, path + ".locals", error))
+        return false;
+
+    ScriptFrame frame(
+        input.at("scenarioId").get<std::string>(),
+        input.at("fragmentId").get<std::string>(),
+        input.at("returnPointId").get<std::string>(),
+        std::move(arguments),
+        std::move(locals));
+
+    if (!frame.isValid())
+        return fail(error, path, "Frame scenarioId and fragmentId must not be empty");
+
+    output = std::move(frame);
+    return true;
+}
+
+bool encodeInstance(const ScenarioInstanceState& instance, Json& output)
+{
+    Json variables;
+    if (!encodeVariables(instance.variables, variables))
+        return false;
+
+    Json frames = Json::array();
+    for (const auto& frame : instance.execution.frames())
+    {
+        Json encoded;
+        if (!encodeFrame(frame, encoded))
+            return false;
+        frames.push_back(std::move(encoded));
+    }
+
+    output = {
+        {"instanceId", instance.instanceId},
+        {"scenarioId", instance.scenarioId},
+        {"scenarioVersion", instance.scenarioVersion},
+        {"variables", std::move(variables)},
+        {"frames", std::move(frames)}
+    };
+    return true;
+}
+
+bool decodeInstance(
+    const Json& input,
+    ScenarioInstanceState& output,
+    const std::string& path,
+    SaveError& error)
+{
+    if (!input.is_object()
+        || !input.contains("instanceId") || !input.at("instanceId").is_string()
+        || !input.contains("scenarioId") || !input.at("scenarioId").is_string()
+        || !input.contains("scenarioVersion") || !input.at("scenarioVersion").is_number_unsigned()
+        || !input.contains("variables") || !input.contains("frames")
+        || !input.at("frames").is_array())
+        return fail(error, path, "Invalid scenario instance");
+
+    ScenarioInstanceState instance;
+    instance.instanceId = input.at("instanceId").get<std::string>();
+    instance.scenarioId = input.at("scenarioId").get<std::string>();
+    instance.scenarioVersion = input.at("scenarioVersion").get<std::uint32_t>();
+
+    if (instance.instanceId.empty() || instance.scenarioId.empty()
+        || instance.scenarioVersion == 0)
+        return fail(error, path, "Scenario instance identifiers and version must be valid");
+
+    if (!decodeVariables(input.at("variables"), instance.variables,
+                         path + ".variables", error))
+        return false;
+
+    std::vector<ScriptFrame> frames;
+    frames.reserve(input.at("frames").size());
+
+    std::size_t index = 0;
+    for (const auto& rawFrame : input.at("frames"))
+    {
+        ScriptFrame frame;
+        if (!decodeFrame(rawFrame, frame,
+                         path + ".frames[" + std::to_string(index) + "]", error))
+            return false;
+        frames.push_back(std::move(frame));
+        ++index;
+    }
+
+    if (frames.empty())
+        return fail(error, path + ".frames", "Active scenario must have an execution frame");
+
+    if (!instance.execution.restore(std::move(frames)))
+        return fail(error, path + ".frames", "Invalid execution stack");
+
+    output = std::move(instance);
+    return true;
+}
+}
+
+std::string_view ScenarioSaveSerializer::sectionId() const noexcept
+{
+    return "scenarios";
+}
+
+std::uint32_t ScenarioSaveSerializer::schemaVersion() const noexcept
+{
+    return 1;
+}
+
+bool ScenarioSaveSerializer::required() const noexcept
+{
+    return false;
+}
+
+bool ScenarioSaveSerializer::serialize(
+    const GameState& state,
+    SaveValue& value,
+    SaveError& error) const
+{
+    Json encoded;
+    Json globals;
+
+    if (!encodeVariables(state.scenarios.globalVariables, globals))
+    {
+        error = {SaveErrorCode::SectionSerializationFailed, "scenarios",
+                 "scenarios.globalVariables", "Could not encode script variables"};
+        return false;
+    }
+
+    encoded["globalVariables"] = std::move(globals);
+    encoded["instances"] = Json::array();
+
+    std::unordered_set<std::string> ids;
+    for (const auto& instance : state.scenarios.instances)
+    {
+        if (instance.instanceId.empty() || instance.scenarioId.empty()
+            || instance.scenarioVersion == 0 || instance.execution.empty()
+            || !ids.insert(instance.instanceId).second)
+        {
+            error = {SaveErrorCode::SectionSerializationFailed, "scenarios",
+                     "scenarios.instances", "Invalid or duplicate active scenario instance"};
+            return false;
+        }
+
+        Json encodedInstance;
+        if (!encodeInstance(instance, encodedInstance))
+        {
+            error = {SaveErrorCode::SectionSerializationFailed, "scenarios",
+                     "scenarios.instances", "Could not encode scenario instance"};
+            return false;
+        }
+        encoded["instances"].push_back(std::move(encodedInstance));
+    }
+
+    value = std::move(encoded);
+    error = {};
+    return true;
+}
+
+bool ScenarioSaveSerializer::deserialize(
+    const SaveValue& value,
+    GameState& state,
+    SaveError& error) const
+{
+    if (!value.is_object()
+        || !value.contains("globalVariables")
+        || !value.contains("instances")
+        || !value.at("instances").is_array())
+        return fail(error, "scenarios", "Invalid scenarios section");
+
+    ScenarioRuntimeState decoded;
+    if (!decodeVariables(value.at("globalVariables"), decoded.globalVariables,
+                         "scenarios.globalVariables", error))
+        return false;
+
+    std::unordered_set<std::string> ids;
+    decoded.instances.reserve(value.at("instances").size());
+
+    std::size_t index = 0;
+    for (const auto& rawInstance : value.at("instances"))
+    {
+        ScenarioInstanceState instance;
+        const std::string path = "scenarios.instances[" + std::to_string(index) + "]";
+        if (!decodeInstance(rawInstance, instance, path, error))
+            return false;
+
+        if (!ids.insert(instance.instanceId).second)
+            return fail(error, path + ".instanceId", "Duplicate scenario instance ID");
+
+        decoded.instances.push_back(std::move(instance));
+        ++index;
+    }
+
+    state.scenarios = std::move(decoded);
+    error = {};
+    return true;
+}
