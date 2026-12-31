@@ -2,6 +2,7 @@
 
 #include "SaveMetadata.h"
 #include "SaveSlotListResult.h"
+#include "SaveSlotSortOrder.h"
 #include "SaveSystem.h"
 
 #include <filesystem>
@@ -16,6 +17,13 @@ public:
         std::filesystem::path saveDirectory,
         std::string gameVersion);
 
+    // Creates a new slot. Fails if a slot with this ID already exists.
+    SaveOperationResult create(
+        std::string_view slotId,
+        std::string_view title,
+        const GameState& state);
+
+    // Creates a default-titled slot if absent, otherwise overwrites it.
     SaveOperationResult save(
         std::string_view slotId,
         const GameState& state);
@@ -32,17 +40,34 @@ public:
         std::string_view slotId,
         std::string_view newTitle);
 
+    SaveOperationResult getInfo(
+        std::string_view slotId,
+        SaveSlotInfo& info) const;
+
     bool exists(std::string_view slotId) const;
-    SaveSlotListResult list() const;
+
+    SaveSlotListResult list(
+        SaveSlotSortOrder order = SaveSlotSortOrder::NewestFirst) const;
 
     SaveOperationResult remove(std::string_view slotId);
 
 private:
     static bool isValidSlotId(std::string_view slotId) noexcept;
+    static bool isValidTitle(std::string_view title) noexcept;
+
     std::filesystem::path pathFor(std::string_view slotId) const;
     SaveMetadata legacyMetadata(
         std::string_view slotId,
         const std::filesystem::path& path) const;
+
+    SaveOperationResult createWithMetadata(
+        std::string_view slotId,
+        std::string_view title,
+        const GameState& state);
+
+    SaveOperationResult inspectSlot(
+        std::string_view slotId,
+        SaveSlotInfo& info) const;
 
     SaveSystem& m_saveSystem;
     std::filesystem::path m_saveDirectory;
