@@ -27,6 +27,8 @@ struct ScenarioValidationPath
     // an entry is suspended. Empty choice instanceId means the current
     // validation instance. Unused signals are ignored.
     std::vector<ScenarioWaitResolutionInput> resumeSignals;
+    // Empty means this path is applied to every declared entry.
+    std::string entryFragmentId;
 };
 
 struct ScenarioValidationEntryResult
