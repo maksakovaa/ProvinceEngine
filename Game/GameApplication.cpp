@@ -6,6 +6,7 @@
 #include "../Engine/Persistence/CharacterRelationshipsSaveSerializer.h"
 #include "../Engine/Persistence/ScenarioSaveSerializer.h"
 #include "../Engine/Gameplay/Scenarios/ScenarioDefinitionJsonLoader.h"
+#include "../Engine/Gameplay/Scenarios/ScenarioCoverageReportFileStorage.h"
 
 #include <SDL3/SDL.h>
 
@@ -429,6 +430,13 @@ ScenarioExecutionResult GameApplication::processScenarios(
         m_scenarioExecutionTrace.end(), result.trace.begin(), result.trace.end());
 
     return result;
+}
+
+ScenarioCoverageFileResult GameApplication::exportScenarioCoverageReport(
+    const std::filesystem::path& path) const
+{
+    const auto& reports = scenarioCoverageReports();
+    return ScenarioCoverageReportFileStorage{}.write(path, reports);
 }
 
 SaveOperationResult GameApplication::saveGame(
