@@ -6,6 +6,7 @@
 #include <map>
 #include <string>
 #include <string_view>
+#include <vector>
 
 enum class ChoiceRegistrationStatus
 {
@@ -18,6 +19,8 @@ class ChoiceRegistry final
 {
 public:
     ChoiceRegistrationStatus registerChoiceSet(ChoiceSet choiceSet);
+    // Registers a complete batch or leaves the registry unchanged.
+    ChoiceRegistrationStatus registerChoiceSets(std::vector<ChoiceSet> choiceSets);
 
     const ChoiceSet* find(std::string_view choiceSetId) const;
     const ChoiceOption* findOption(
