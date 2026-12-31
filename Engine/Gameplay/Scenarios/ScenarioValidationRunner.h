@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ScenarioCoverageAnalyzer.h"
 #include "ScenarioExecutionCoordinator.h"
 #include "ScenarioGraphAnalyzer.h"
 #include "ScenarioTraceAnalyzer.h"
@@ -15,11 +16,22 @@ enum class ScenarioValidationStatus
     InvalidDefinition,
     GraphMismatch,
     InstructionBudgetExceeded,
-    RuntimeFailed
+    RuntimeFailed,
+    IncompleteCoverage
+};
+
+struct ScenarioValidationPath
+{
+    std::string pathId;
+    // Signals are applied in order, one execution cycle per item, only while
+    // an entry is suspended. Empty choice instanceId means the current
+    // validation instance. Unused signals are ignored.
+    std::vector<ScenarioWaitResolutionInput> resumeSignals;
 };
 
 struct ScenarioValidationEntryResult
 {
+    std::string pathId;
     std::string entryFragmentId;
     ScenarioRunStatus runStatus = ScenarioRunStatus::InvalidInstance;
     std::size_t instructionsProcessed = 0;
@@ -29,9 +41,13 @@ struct ScenarioValidationEntryResult
 struct ScenarioValidationOptions
 {
     std::size_t instructionBudgetPerEntry = 256;
-    // Signals are applied in order, one execution cycle per item, only while
-    // the entry is suspended. Unused signals are ignored.
+    // Legacy single-path signal sequence, used when paths is empty.
     std::vector<ScenarioWaitResolutionInput> resumeSignals;
+    // Each path is run independently against every declared graph entry.
+    std::vector<ScenarioValidationPath> paths;
+    // When enabled, missing fragments, transitions, or terminal fragments
+    // make the overall validation result IncompleteCoverage.
+    bool requireCompleteCoverage = false;
 };
 
 struct ScenarioValidationResult
@@ -39,8 +55,18 @@ struct ScenarioValidationResult
     ScenarioValidationStatus status = ScenarioValidationStatus::InvalidDefinition;
     ScenarioGraphAnalysis graphAnalysis;
     ScenarioTraceComparison traceComparison;
+    ScenarioCoverageReport coverage;
+    std::vector<std::string> observedTerminalFragmentIds;
+    std::vector<std::string> missingTerminalFragmentIds;
     std::vector<ScenarioValidationEntryResult> entries;
     ScenarioExecutionTrace trace;
+
+    bool coverageComplete() const noexcept
+    {
+        return missingTerminalFragmentIds.empty()
+            && coverage.observedFragmentCount == coverage.totalFragmentCount
+            && coverage.observedTransitionCount == coverage.totalTransitionCount;
+    }
 
     bool succeeded() const noexcept
     {
@@ -48,9 +74,8 @@ struct ScenarioValidationResult
     }
 };
 
-// Runs every declared entry fragment in an isolated copy of the supplied
-// GameState. Optional external signals can resume waits deterministically.
-// The original GameState is never modified.
+// Runs every declared entry for each supplied test path in isolated copies
+// of the GameState. The original GameState is never modified.
 class ScenarioValidationRunner final
 {
 public:
