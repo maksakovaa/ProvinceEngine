@@ -4,6 +4,8 @@
 #include "CharacterRelationshipsState.h"
 
 #include <string>
+#include <type_traits>
+#include <utility>
 
 // Состояние мира не содержит SDL-объектов, указателей на UI
 // или поведения игровых систем.
@@ -34,3 +36,22 @@ struct GameState
     CharactersState characters;
     CharacterRelationshipsState characterRelationships;
 };
+
+// Commit operation for loading a fully decoded and validated state.
+// All member swaps are non-throwing with the current standard allocators.
+inline void swap(GameState& lhs, GameState& rhs) noexcept
+{
+    static_assert(noexcept(lhs.world.currentLocationId.swap(rhs.world.currentLocationId)));
+    static_assert(noexcept(lhs.characters.byId.swap(rhs.characters.byId)));
+    static_assert(noexcept(lhs.characterRelationships.byCharacterId.swap(
+        rhs.characterRelationships.byCharacterId)));
+
+    lhs.world.currentLocationId.swap(rhs.world.currentLocationId);
+    std::swap(lhs.time.dayNumber, rhs.time.dayNumber);
+    std::swap(lhs.time.minuteOfDay, rhs.time.minuteOfDay);
+    lhs.characters.byId.swap(rhs.characters.byId);
+    lhs.characterRelationships.byCharacterId.swap(
+        rhs.characterRelationships.byCharacterId);
+}
+
+static_assert(std::is_nothrow_swappable_v<GameState>);
