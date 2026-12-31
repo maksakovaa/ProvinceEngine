@@ -91,28 +91,56 @@ std::vector<ScenarioTransition> shortestPath(
     return {};
 }
 
-const ScenarioWaitResolutionInput* findSignal(
-    const std::vector<ScenarioTransitionSignal>& signals,
-    const ScenarioTransition& edge)
-{
-    const auto found = std::find_if(
-        signals.begin(), signals.end(),
-        [&](const ScenarioTransitionSignal& binding)
-        {
-            return binding.fromFragmentId == edge.fromFragmentId
-                && binding.toFragmentId == edge.toFragmentId;
-        });
-    return found == signals.end() ? nullptr : &found->signal;
-}
-
-void appendSignals(
-    ScenarioValidationPath& path,
+void appendPathVariants(
+    ScenarioGraphPathGenerationResult& result,
+    const std::string& entry,
+    const std::string& suffix,
     const std::vector<ScenarioTransition>& transitions,
-    const std::vector<ScenarioTransitionSignal>& bindings)
+    const std::vector<ScenarioTransitionSignal>& bindings,
+    std::size_t maxPaths)
 {
-    for (const auto& edge : transitions)
-        if (const auto* signal = findSignal(bindings, edge))
-            path.resumeSignals.push_back(*signal);
+    std::vector<ScenarioWaitResolutionInput> selectedSignals;
+    std::size_t variantIndex = 0;
+
+    const auto build = [&](const auto& self, std::size_t edgeIndex) -> void
+    {
+        if (result.paths.size() >= maxPaths)
+        {
+            result.truncated = true;
+            return;
+        }
+        if (edgeIndex == transitions.size())
+        {
+            ScenarioValidationPath path;
+            path.pathId = "auto/" + entry + "/" + suffix
+                + "/variant/" + std::to_string(variantIndex++);
+            path.entryFragmentId = entry;
+            path.resumeSignals = selectedSignals;
+            result.paths.push_back(std::move(path));
+            return;
+        }
+
+        const auto& edge = transitions[edgeIndex];
+        bool hasBinding = false;
+        for (const auto& binding : bindings)
+        {
+            if (binding.fromFragmentId != edge.fromFragmentId
+                || binding.toFragmentId != edge.toFragmentId)
+                continue;
+
+            hasBinding = true;
+            selectedSignals.push_back(binding.signal);
+            self(self, edgeIndex + 1);
+            selectedSignals.pop_back();
+            if (result.truncated)
+                return;
+        }
+
+        if (!hasBinding)
+            self(self, edgeIndex + 1);
+    };
+
+    build(build, 0);
 }
 }
 
@@ -129,11 +157,10 @@ ScenarioGraphPathGenerationResult ScenarioGraphPathGenerator::generate(
     for (const auto& edge : definition.graph->transitions)
         declaredEdges.emplace(edge.fromFragmentId, edge.toFragmentId);
 
-    std::set<std::pair<std::string, std::string>> boundEdges;
     for (const auto& binding : signals)
     {
         const auto edge = std::make_pair(binding.fromFragmentId, binding.toFragmentId);
-        if (!declaredEdges.contains(edge) || !boundEdges.insert(edge).second)
+        if (!declaredEdges.contains(edge))
             return result;
     }
 
@@ -145,16 +172,8 @@ ScenarioGraphPathGenerationResult ScenarioGraphPathGenerator::generate(
                                 const std::string& suffix,
                                 const std::vector<ScenarioTransition>& transitions)
     {
-        if (result.paths.size() >= maxPaths)
-        {
-            result.truncated = true;
-            return;
-        }
-        ScenarioValidationPath path;
-        path.pathId = "auto/" + entry + "/" + suffix;
-        path.entryFragmentId = entry;
-        appendSignals(path, transitions, signals);
-        result.paths.push_back(std::move(path));
+        appendPathVariants(
+            result, entry, suffix, transitions, signals, maxPaths);
     };
 
     for (std::size_t entryIndex = 0;
