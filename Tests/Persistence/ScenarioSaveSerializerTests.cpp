@@ -95,6 +95,88 @@ void testRoundTripGlobalsInstancesAndNestedFrames()
     require(std::get<std::string>(*popped.arguments().find("npc")) == "anna");
 }
 
+void testWaitStatesRoundTrip()
+{
+    GameState source;
+    auto choice = makeInstance("choice", "main", "show_choices", "");
+    choice.waitState = PlayerChoiceWait{"main_choices", "after_choice"};
+    source.scenarios.instances.push_back(std::move(choice));
+
+    auto time = makeInstance("time", "clock", "wait_until", "");
+    time.waitState = GameTimeWait{2885, "after_time"};
+    source.scenarios.instances.push_back(std::move(time));
+
+    auto event = makeInstance("event", "events", "wait_for_event", "");
+    event.waitState = EventWait{"npc_arrived", "after_event"};
+    source.scenarios.instances.push_back(std::move(event));
+
+    ScenarioSaveSerializer serializer;
+    SaveValue encoded;
+    SaveError error;
+    require(serializer.serialize(source, encoded, error));
+
+    GameState restored;
+    require(serializer.deserialize(encoded, restored, error));
+    require(restored.scenarios.instances.size() == 3);
+
+    const auto& restoredChoice = restored.scenarios.instances[0].waitState;
+    require(std::holds_alternative<PlayerChoiceWait>(restoredChoice));
+    require(std::get<PlayerChoiceWait>(restoredChoice).choiceSetId == "main_choices");
+    require(std::get<PlayerChoiceWait>(restoredChoice).resumePointId == "after_choice");
+
+    const auto& restoredTime = restored.scenarios.instances[1].waitState;
+    require(std::holds_alternative<GameTimeWait>(restoredTime));
+    require(std::get<GameTimeWait>(restoredTime).targetGameMinute == 2885);
+    require(std::get<GameTimeWait>(restoredTime).resumePointId == "after_time");
+
+    const auto& restoredEvent = restored.scenarios.instances[2].waitState;
+    require(std::holds_alternative<EventWait>(restoredEvent));
+    require(std::get<EventWait>(restoredEvent).eventId == "npc_arrived");
+    require(std::get<EventWait>(restoredEvent).resumePointId == "after_event");
+}
+
+void testOldScenarioSectionWithoutWaitStateRemainsLoadable()
+{
+    auto instance = makeInstance("legacy", "main", "entry", "");
+    ScenarioSaveSerializer serializer;
+    GameState source;
+    source.scenarios.instances.push_back(std::move(instance));
+
+    SaveValue encoded;
+    SaveError error;
+    require(serializer.serialize(source, encoded, error));
+    encoded["instances"][0].erase("waitState");
+
+    GameState restored;
+    require(serializer.deserialize(encoded, restored, error));
+    require(restored.scenarios.instances.size() == 1);
+    require(std::holds_alternative<NoScenarioWait>(
+        restored.scenarios.instances.front().waitState));
+}
+
+void testMalformedWaitStateIsRejectedAtomically()
+{
+    auto instance = makeInstance("bad-wait", "main", "entry", "");
+    ScenarioSaveSerializer serializer;
+    GameState source;
+    source.scenarios.instances.push_back(std::move(instance));
+
+    SaveValue encoded;
+    SaveError error;
+    require(serializer.serialize(source, encoded, error));
+    encoded["instances"][0]["waitState"] = {
+        {"kind", "game_time"},
+        {"targetGameMinute", -1},
+        {"resumePointId", "resume"}
+    };
+
+    GameState target;
+    target.scenarios.globalVariables.set("preserve", 5.0);
+    require(!serializer.deserialize(encoded, target, error));
+    require(target.scenarios.instances.empty());
+    require(std::get<double>(*target.scenarios.globalVariables.find("preserve")) == 5.0);
+}
+
 void testScenarioSectionIsOptional()
 {
     ScenarioSaveSerializer serializer;
@@ -193,6 +275,9 @@ void testInvalidFrameIsRejected()
 int main()
 {
     testRoundTripGlobalsInstancesAndNestedFrames();
+    testWaitStatesRoundTrip();
+    testOldScenarioSectionWithoutWaitStateRemainsLoadable();
+    testMalformedWaitStateIsRejectedAtomically();
     testScenarioSectionIsOptional();
     testInvalidActiveInstanceIsRejectedOnSave();
     testDuplicateInstanceIdsAreRejectedOnSaveAndLoad();
