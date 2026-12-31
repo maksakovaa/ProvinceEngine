@@ -2,6 +2,8 @@
 
 #include <cstdlib>
 #include <string>
+#include <type_traits>
+#include <utility>
 
 namespace
 {
@@ -110,6 +112,44 @@ void testWorldMayHaveNoInitialLocation()
     require(validator.validate(state).empty());
 }
 
+void testGameStateSwapIsNoexcept()
+{
+    static_assert(std::is_nothrow_swappable_v<GameState>);
+}
+
+void testGameStateSwapExchangesAllSections()
+{
+    GameState current;
+    current.world.currentLocationId = "old_location";
+    current.time.dayNumber = 3;
+    current.time.minuteOfDay = 120;
+    current.characters.byId.emplace("old_npc", makeCharacter("old_npc"));
+    current.characterRelationships.byCharacterId.emplace("old_npc");
+
+    GameState loaded;
+    loaded.world.currentLocationId = "new_location";
+    loaded.time.dayNumber = 8;
+    loaded.time.minuteOfDay = 900;
+    loaded.characters.byId.emplace("new_npc", makeCharacter("new_npc"));
+    loaded.characterRelationships.byCharacterId.emplace("new_npc");
+
+    using std::swap;
+    swap(current, loaded);
+
+    require(current.world.currentLocationId == "new_location");
+    require(current.time.dayNumber == 8);
+    require(current.time.minuteOfDay == 900);
+    require(current.characters.byId.contains("new_npc"));
+    require(current.characterRelationships.byCharacterId.contains("new_npc"));
+
+    // The temporary now owns the former state and can be destroyed safely.
+    require(loaded.world.currentLocationId == "old_location");
+    require(loaded.time.dayNumber == 3);
+    require(loaded.time.minuteOfDay == 120);
+    require(loaded.characters.byId.contains("old_npc"));
+    require(loaded.characterRelationships.byCharacterId.contains("old_npc"));
+}
+
 void testValidatorDoesNotModifyState()
 {
     GameState state;
@@ -134,5 +174,7 @@ int main()
     testMultipleTimeIssuesAreReported();
     testCharacterIntegrityIssueIsIncluded();
     testWorldMayHaveNoInitialLocation();
+    testGameStateSwapIsNoexcept();
+    testGameStateSwapExchangesAllSections();
     testValidatorDoesNotModifyState();
 }
