@@ -874,6 +874,51 @@ void testGameApplicationScenarioReadinessDiagnostics()
             "readiness analysis does not gate or mutate runtime scenario content");
 }
 
+void testGameApplicationRunsScenarioValidationSuite()
+{
+    TemporaryDirectory directory;
+    GameApplication application(directory.path());
+    auto& registry = application.scenarioRegistry();
+    ScenarioDefinition definition{
+        "suite-scenario", 1, {"wait", "finish"},
+        ScenarioGraphMetadata{
+            {"wait"},
+            {{"wait", "finish", true}},
+            {"finish"}}};
+    require(registry.registerScenario(definition)
+                == ScenarioRegistrationStatus::Registered,
+            "register suite scenario graph");
+    require(registry.registerFragmentFactory(
+                "suite-scenario", 1, "wait", &waitForDoorFragment)
+                == ScenarioFragmentRegistrationStatus::Registered,
+            "register suite wait factory");
+    require(registry.registerFragmentFactory(
+                "suite-scenario", 1, "finish", &completeScenarioFragment)
+                == ScenarioFragmentRegistrationStatus::Registered,
+            "register suite terminal factory");
+
+    ScenarioTransitionSignal binding;
+    binding.fromFragmentId = "wait";
+    binding.toFragmentId = "finish";
+    binding.signal.events.push_back("door_opened");
+    require(application.configureScenarioTestSignals(
+                "suite-scenario", 1, {binding}),
+            "configure suite event signal");
+
+    const auto report = application.validateRegisteredScenarios();
+    require(report.scenarios.size() == 1 && report.passedCount == 1,
+            "validation suite executes the generated scenario path");
+    require(report.allPassed(),
+            "suite reports success when every scenario passes");
+    require(report.scenarios.front().validation.status
+                == ScenarioValidationStatus::Passed,
+            "suite retains detailed validation result");
+    require(report.scenarios.front().validation.coverage.observedTransitionCount == 1,
+            "suite exposes transition coverage from runtime execution");
+    require(application.scenarioExecutionTrace().empty(),
+            "offline validation does not modify live execution trace");
+}
+
 int main()
 {
     testGameApplicationFullSaveLoadCycle();
@@ -888,6 +933,7 @@ int main()
     testGameApplicationRejectsIncompleteScenarioContent();
     testGameApplicationRejectsInvalidScenarioGraph();
     testGameApplicationScenarioReadinessDiagnostics();
+    testGameApplicationRunsScenarioValidationSuite();
     std::cout << "All GameApplication persistence tests passed.\n";
     return 0;
 }
