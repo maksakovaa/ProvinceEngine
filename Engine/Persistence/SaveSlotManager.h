@@ -65,7 +65,7 @@ private:
         std::string_view title,
         const GameState& state);
 
-    SaveOperationResult inspectSlot(
+    bool inspectSlot(
         std::string_view slotId,
         SaveSlotInfo& info) const;
 
