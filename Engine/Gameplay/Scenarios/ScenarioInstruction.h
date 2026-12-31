@@ -37,6 +37,7 @@ struct CallInstruction
     std::string fragmentId;
     std::string returnPointId;
     VariableStore arguments;
+    std::uint32_t scenarioVersion = 1;
 };
 
 struct ReturnInstruction
@@ -47,8 +48,6 @@ struct CompleteInstruction
 {
 };
 
-// A typed, data-only result produced by one scenario fragment.
-// It describes the next control-flow operation; it does not execute it.
 using ScenarioInstruction = std::variant<
     ContinueInstruction,
     WaitForChoiceInstruction,
@@ -95,6 +94,7 @@ inline bool isValidScenarioInstruction(const ScenarioInstruction& instruction)
                 return !value.scenarioId.empty()
                     && !value.fragmentId.empty()
                     && !value.returnPointId.empty()
+                    && value.scenarioVersion != 0
                     && validVariables(value.arguments);
             else
                 return true;
