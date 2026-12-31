@@ -11,6 +11,8 @@
 #include "../Engine/Gameplay/Characters/ProvinceNeedsRules.h"
 #include "../Engine/Gameplay/Characters/ProvinceRestSystem.h"
 #include "../Engine/Gameplay/Context/GameContext.h"
+#include "../Engine/Gameplay/Scenarios/ScenarioExecutionCoordinator.h"
+#include "../Engine/Gameplay/Scenarios/ScenarioRegistry.h"
 #include "../Engine/Gameplay/Time/GameTimeCoordinator.h"
 #include "../Engine/Gameplay/Time/TimeSystem.h"
 #include "../Engine/Gameplay/World/WorldService.h"
@@ -23,7 +25,27 @@
 #include "../Engine/Platform/SDL/SdlApplication.h"
 
 #include <filesystem>
-#include <string_view>
+#include <cstddef>\n#include <cstdint>\n#include <string_view>
+
+enum class ScenarioStartStatus
+{
+    Started,
+    InvalidRequest,
+    ScenarioNotFound,
+    FragmentFactoryNotFound,
+    InstanceAlreadyExists
+};
+
+struct ScenarioStartResult
+{
+    ScenarioStartStatus status = ScenarioStartStatus::InvalidRequest;
+    std::string instanceId;
+
+    bool succeeded() const noexcept
+    {
+        return status == ScenarioStartStatus::Started;
+    }
+};
 
 class GameApplication
 {
@@ -36,6 +58,24 @@ public:
     bool initialize();
 
     GameContext& context() noexcept { return m_gameContext; }
+
+    // Scenario definitions and fragment factories are registered during game setup.
+    ScenarioRegistry& scenarioRegistry() noexcept { return m_scenarioRegistry; }
+    const ScenarioRegistry& scenarioRegistry() const noexcept { return m_scenarioRegistry; }
+
+    ScenarioStartResult startScenario(
+        std::string instanceId,
+        std::string scenarioId,
+        std::uint32_t scenarioVersion,
+        std::string fragmentId,
+        VariableStore arguments = {});
+
+    // Call after applying external signals or advancing game time. The caller
+    // retains and resubmits deferred requests/instance IDs from the result.
+    ScenarioExecutionResult processScenarios(
+        const ScenarioExecutionInput& input,
+        std::size_t dispatchBudget,
+        std::size_t instructionBudget);
     void run();
     void shutdown();
 
