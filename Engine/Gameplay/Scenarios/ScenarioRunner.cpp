@@ -134,6 +134,41 @@ ScenarioRunResult ScenarioRunner::run(
         if (!instruction || !isValidScenarioInstruction(*instruction))
             return result(ScenarioRunStatus::InvalidInstruction, id, processed);
 
+        const auto hasContinuation = [this](
+            std::string_view scenarioId,
+            std::uint32_t version,
+            std::string_view fragmentId)
+        {
+            return m_registry.containsFragment(scenarioId, version, fragmentId)
+                && m_registry.hasFactory(scenarioId, version, fragmentId);
+        };
+        const auto* sourceDefinition = m_registry.find(
+            frame->scenarioId(), frame->scenarioVersion());
+        if (!sourceDefinition)
+            return result(ScenarioRunStatus::MissingScenario, id, processed);
+
+        bool referencesValid = true;
+        if (const auto* next = std::get_if<ContinueInstruction>(&*instruction))
+            referencesValid = hasContinuation(
+                frame->scenarioId(), frame->scenarioVersion(), next->nextPointId);
+        else if (const auto* wait = std::get_if<WaitForChoiceInstruction>(&*instruction))
+            referencesValid = hasContinuation(
+                frame->scenarioId(), frame->scenarioVersion(), wait->resumePointId);
+        else if (const auto* wait = std::get_if<WaitForGameTimeInstruction>(&*instruction))
+            referencesValid = hasContinuation(
+                frame->scenarioId(), frame->scenarioVersion(), wait->resumePointId);
+        else if (const auto* wait = std::get_if<WaitForEventInstruction>(&*instruction))
+            referencesValid = hasContinuation(
+                frame->scenarioId(), frame->scenarioVersion(), wait->resumePointId);
+        else if (const auto* call = std::get_if<CallInstruction>(&*instruction))
+            referencesValid = hasContinuation(
+                    frame->scenarioId(), frame->scenarioVersion(), call->returnPointId)
+                && hasContinuation(
+                    call->scenarioId, call->scenarioVersion, call->fragmentId);
+
+        if (!referencesValid)
+            return result(ScenarioRunStatus::InvalidInstructionReference, id, processed);
+
         // Reacquire the instance and frame after destroying the coroutine.
         instance = findInstance(state, id, instanceIndex, ambiguous);
         if (!instance || ambiguous || !instance->execution.current())
