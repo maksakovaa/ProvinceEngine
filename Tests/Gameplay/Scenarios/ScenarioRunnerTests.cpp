@@ -166,7 +166,9 @@ void testMissingFactoryAndCoroutineFailureAreReported()
     require(runner.run(state, "one", 1).status
         == ScenarioRunStatus::MissingFragmentFactory);
 
-    state.scenarios.instances.front().execution.current()->m_fragmentId = "fail";
+    state.scenarios.instances.front().execution.clear();
+    require(state.scenarios.instances.front().execution.push(
+        ScriptFrame{"story", "fail"}));
     const auto failed = runner.run(state, "one", 1);
     require(failed.status == ScenarioRunStatus::Failed);
     require(failed.exception != nullptr);
