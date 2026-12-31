@@ -4,6 +4,7 @@
 #include "../Engine/Persistence/TimeSaveSerializer.h"
 #include "../Engine/Persistence/CharactersSaveSerializer.h"
 #include "../Engine/Persistence/CharacterRelationshipsSaveSerializer.h"
+#include "../Engine/Persistence/ScenarioSaveSerializer.h"
 
 #include <SDL3/SDL.h>
 
@@ -59,7 +60,8 @@ bool GameApplication::configurePersistence()
         || !registerResult(std::make_unique<TimeSaveSerializer>())
         || !registerResult(std::make_unique<CharactersSaveSerializer>())
         || !registerResult(
-            std::make_unique<CharacterRelationshipsSaveSerializer>()))
+            std::make_unique<CharacterRelationshipsSaveSerializer>())
+        || !registerResult(std::make_unique<ScenarioSaveSerializer>()))
         return false;
 
     const auto finalizeResult = m_saveManager.finalizeRegistration();
