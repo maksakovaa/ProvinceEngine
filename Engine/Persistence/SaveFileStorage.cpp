@@ -1,11 +1,13 @@
 #include "SaveFileStorage.h"
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <fstream>
 #include <iterator>
 #include <limits>
 #include <system_error>
+#include <utility>
 
 namespace
 {
