@@ -46,8 +46,14 @@ ScenarioValidationResult ScenarioValidationRunner::validate(
     if (!registered || registered->fragmentIds != definition.fragmentIds
         || !definition.graph || definition.graph->entryFragmentIds.empty()
         || result.graphAnalysis.hasErrors()
-        || !registry.hasCompleteFactoryCoverage()
-        || options.instructionBudgetPerEntry == 0)
+        || options.instructionBudgetPerEntry == 0
+        || !std::all_of(
+            definition.fragmentIds.begin(), definition.fragmentIds.end(),
+            [&](const std::string& fragmentId)
+            {
+                return registry.hasFactory(
+                    definition.scenarioId, definition.version, fragmentId);
+            }))
     {
         result.status = ScenarioValidationStatus::InvalidDefinition;
         return result;
