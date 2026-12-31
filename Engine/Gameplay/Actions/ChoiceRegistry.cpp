@@ -43,8 +43,8 @@ ChoiceRegistrationStatus ChoiceRegistry::registerChoiceSets(
             return ChoiceRegistrationStatus::AlreadyRegistered;
     }
 
-    // Build the replacement map first. If allocation or copying throws,
-    // the live registry remains untouched.
+    // Allocate all new nodes before mutating the live registry. If staging
+    // throws, the live registry remains untouched.
     std::map<std::string, ChoiceSet, std::less<>> staged;
     for (auto& choiceSet : choiceSets)
         staged.emplace(choiceSet.choiceSetId, std::move(choiceSet));
