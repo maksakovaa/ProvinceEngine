@@ -28,15 +28,16 @@ public:
         const ChoiceAvailabilityQuery& query) const noexcept = 0;
 };
 
-// Default policy: all options pass dynamic evaluation. The static
-// ChoiceOption::enabled flag is still respected by the availability service.
+// Safe default: unconditional options pass. Options with a condition remain
+// unavailable until a condition-aware evaluator is configured. The static
+// ChoiceOption::enabled flag is handled by the availability service.
 class AllowAllChoiceAvailabilityEvaluator final
     : public IChoiceAvailabilityEvaluator
 {
 public:
     bool isAvailable(
-        const ChoiceAvailabilityQuery&) const noexcept override
+        const ChoiceAvailabilityQuery& query) const noexcept override
     {
-        return true;
+        return query.condition == nullptr;
     }
 };
