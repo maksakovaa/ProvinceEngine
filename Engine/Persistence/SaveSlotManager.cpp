@@ -33,10 +33,12 @@ std::int64_t currentUnixTime()
 
 std::int64_t toUnixTime(std::filesystem::file_time_type fileTime)
 {
-    const auto systemTime = std::chrono::time_point_cast<std::chrono::seconds>(
-        fileTime - decltype(fileTime)::clock::now()
-        + std::chrono::system_clock::now());
-    return systemTime.time_since_epoch().count();
+    using SystemClock = std::chrono::system_clock;
+    const auto offset = std::chrono::duration_cast<SystemClock::duration>(
+        fileTime - std::filesystem::file_time_type::clock::now());
+    const auto systemTime = SystemClock::now() + offset;
+    return std::chrono::duration_cast<std::chrono::seconds>(
+        systemTime.time_since_epoch()).count();
 }
 }
 
