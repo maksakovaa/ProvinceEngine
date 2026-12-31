@@ -103,6 +103,49 @@ void testCharacterIntegrityIssueIsIncluded()
     require(issues.front().characterId == "npc_1");
 }
 
+void testInvalidScenarioWaitIsDetected()
+{
+    GameState state;
+    ScenarioInstanceState instance;
+    instance.instanceId = "event-instance";
+    instance.scenarioId = "main";
+    require(instance.execution.push(ScriptFrame("main", "entry")));
+    instance.waitState = EventWait{"", "resume"};
+    state.scenarios.instances.push_back(std::move(instance));
+
+    const GameStateIntegrityValidator validator;
+    const auto issues = validator.validate(state);
+    require(containsIssue(
+        issues,
+        GameStateIntegrityIssueType::ScenarioStateInvalid,
+        "scenarios.instances"));
+}
+
+void testDuplicateScenarioInstanceIdsAreDetected()
+{
+    GameState state;
+    ScenarioInstanceState first;
+    first.instanceId = "same";
+    first.scenarioId = "first";
+    require(first.execution.push(ScriptFrame("first", "entry")));
+
+    ScenarioInstanceState second;
+    second.instanceId = "same";
+    second.scenarioId = "second";
+    require(second.execution.push(ScriptFrame("second", "entry")));
+
+    state.scenarios.instances.push_back(std::move(first));
+    state.scenarios.instances.push_back(std::move(second));
+
+    const GameStateIntegrityValidator validator;
+    const auto issues = validator.validate(state);
+    require(issues.size() == 1);
+    require(containsIssue(
+        issues,
+        GameStateIntegrityIssueType::ScenarioStateInvalid,
+        "scenarios.instances"));
+}
+
 void testWorldMayHaveNoInitialLocation()
 {
     GameState state;
@@ -125,6 +168,7 @@ void testGameStateSwapExchangesAllSections()
     current.time.minuteOfDay = 120;
     current.characters.byId.emplace("old_npc", makeCharacter("old_npc"));
     current.characterRelationships.byCharacterId.try_emplace("old_npc");
+    current.scenarios.globalVariables.set("old_score", 1.0);
 
     GameState loaded;
     loaded.world.currentLocationId = "new_location";
@@ -132,6 +176,7 @@ void testGameStateSwapExchangesAllSections()
     loaded.time.minuteOfDay = 900;
     loaded.characters.byId.emplace("new_npc", makeCharacter("new_npc"));
     loaded.characterRelationships.byCharacterId.try_emplace("new_npc");
+    loaded.scenarios.globalVariables.set("new_score", 2.0);
 
     using std::swap;
     swap(current, loaded);
@@ -141,6 +186,7 @@ void testGameStateSwapExchangesAllSections()
     require(current.time.minuteOfDay == 900);
     require(current.characters.byId.contains("new_npc"));
     require(current.characterRelationships.byCharacterId.contains("new_npc"));
+    require(current.scenarios.globalVariables.find("new_score") != nullptr);
 
     // The temporary now owns the former state and can be destroyed safely.
     require(loaded.world.currentLocationId == "old_location");
@@ -148,6 +194,7 @@ void testGameStateSwapExchangesAllSections()
     require(loaded.time.minuteOfDay == 120);
     require(loaded.characters.byId.contains("old_npc"));
     require(loaded.characterRelationships.byCharacterId.contains("old_npc"));
+    require(loaded.scenarios.globalVariables.find("old_score") != nullptr);
 }
 
 void testValidatorDoesNotModifyState()
@@ -173,6 +220,8 @@ int main()
     testInvalidMinuteOfDayIsDetected();
     testMultipleTimeIssuesAreReported();
     testCharacterIntegrityIssueIsIncluded();
+    testInvalidScenarioWaitIsDetected();
+    testDuplicateScenarioInstanceIdsAreDetected();
     testWorldMayHaveNoInitialLocation();
     testGameStateSwapIsNoexcept();
     testGameStateSwapExchangesAllSections();
