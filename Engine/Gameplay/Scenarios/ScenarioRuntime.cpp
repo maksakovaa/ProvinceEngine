@@ -153,5 +153,6 @@ std::optional<ScriptExecutionContext> ScenarioRuntime::executionContext(
     return ScriptExecutionContext(
         state.scenarios.globalVariables,
         target->variables,
-        *frame);
+        *frame,
+        &target->pendingResumeInput);
 }
