@@ -98,6 +98,15 @@ std::vector<GameStateIntegrityIssue> GameStateIntegrityValidator::validate(
             }
         }
 
+        if (instance.pendingResumeInput)
+        {
+            const auto& input = *instance.pendingResumeInput;
+            const bool validPayload = input.reason == ScenarioResumeReason::GameTime
+                ? input.payload.empty() : !input.payload.empty();
+            valid = valid && validPayload
+                && std::holds_alternative<NoScenarioWait>(instance.waitState);
+        }
+
         const auto& wait = instance.waitState;
         if (const auto* choice = std::get_if<PlayerChoiceWait>(&wait))
             valid = valid && !choice->choiceSetId.empty()
