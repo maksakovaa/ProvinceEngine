@@ -38,6 +38,7 @@ add_executable(ProvinceEngine
     Engine/Gameplay/Scenarios/ScenarioWakeupCoordinator.cpp
     Engine/Gameplay/Scenarios/ScenarioExecutionCoordinator.cpp
     Engine/Gameplay/Actions/ChoiceRegistry.cpp
+    Engine/Gameplay/Actions/ChoiceSetJsonLoader.cpp
     Engine/Gameplay/Actions/ChoiceAvailabilityService.cpp
     Engine/Gameplay/Actions/ChoiceCondition.cpp
     Engine/Gameplay/Actions/ChoiceConditionEvaluator.cpp
@@ -125,6 +126,28 @@ if(BUILD_TESTING)
         Tests/Gameplay/Actions/ChoiceRegistryTests.cpp
         Engine/Gameplay/Actions/ChoiceRegistry.cpp
         Engine/Gameplay/Actions/ChoiceCondition.cpp
+    )
+
+    add_executable(ProvinceEngineChoiceSetJsonLoaderTests
+        Tests/Gameplay/Actions/ChoiceSetJsonLoaderTests.cpp
+        Engine/Gameplay/Actions/ChoiceSetJsonLoader.cpp
+        Engine/Gameplay/Actions/ChoiceRegistry.cpp
+        Engine/Gameplay/Actions/ChoiceCondition.cpp
+    )
+
+    target_include_directories(ProvinceEngineChoiceSetJsonLoaderTests
+        PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}
+    )
+
+    target_link_libraries(ProvinceEngineChoiceSetJsonLoaderTests
+        PRIVATE
+            nlohmann_json::nlohmann_json
+    )
+
+    add_test(
+        NAME ProvinceEngineChoiceSetJsonLoaderTests
+        COMMAND ProvinceEngineChoiceSetJsonLoaderTests
     )
 
     target_include_directories(ProvinceEngineChoiceRegistryTests
