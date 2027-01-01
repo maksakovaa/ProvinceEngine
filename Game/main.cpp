@@ -66,7 +66,7 @@ int main(int argc, char* argv[])
     std::filesystem::path saveDirectory;
     if (validateScenarios)
     {
-        saveDirectory = {};
+        saveDirectory.clear();
     }
     else if (argc == 3)
     {
