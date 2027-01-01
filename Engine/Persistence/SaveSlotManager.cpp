@@ -472,6 +472,66 @@ SaveOperationResult SaveSlotManager::backupDamagedSlot(
     return {};
 }
 
+SaveOperationResult SaveSlotManager::restoreSlotFromBackup(
+    std::string_view slotId,
+    const std::filesystem::path& backupPath,
+    bool confirmReplaceDamagedSlot)
+{
+    if (m_saveDirectory.empty() || !isValidSlotId(slotId) || backupPath.empty())
+        return slotError(SaveErrorCode::InvalidArgument, backupPath.string(),
+                         "A save directory, valid slot ID and backup path are required.");
+
+    const auto target = pathFor(slotId);
+    if (backupPath.lexically_normal() == target.lexically_normal())
+        return slotError(SaveErrorCode::InvalidArgument, backupPath.string(),
+                         "A slot cannot be restored from itself.");
+
+    // Validate the backup before touching the destination or creating a preservation copy.
+    GameState backupProbe;
+    const auto backupValidation = m_saveSystem.load(backupPath, backupProbe);
+    if (!backupValidation.succeeded())
+        return backupValidation;
+
+    std::error_code error;
+    const auto targetStatus = std::filesystem::symlink_status(target, error);
+    const bool targetMissing = !error
+        && targetStatus.type() == std::filesystem::file_type::not_found;
+    if (error == std::errc::no_such_file_or_directory)
+        error.clear();
+    if (error)
+        return slotError(SaveErrorCode::FileReadFailed, target.string(),
+                         "The destination slot could not be inspected: " + error.message());
+
+    if (!targetMissing)
+    {
+        if (!std::filesystem::is_regular_file(targetStatus))
+            return slotError(SaveErrorCode::InvalidArgument, target.string(),
+                             "The destination exists but is not a regular save file.");
+
+        GameState targetProbe;
+        if (m_saveSystem.load(target, targetProbe).succeeded())
+            return slotError(SaveErrorCode::InvalidArgument, target.string(),
+                             "A readable save slot cannot be replaced by recovery.");
+
+        if (!confirmReplaceDamagedSlot)
+            return slotError(SaveErrorCode::InvalidArgument, target.string(),
+                             "Replacing a damaged slot requires explicit confirmation.");
+
+        const auto preserved = std::filesystem::path(target.string() + ".pre-restore.bak");
+        error.clear();
+        const bool copied = std::filesystem::copy_file(
+            target, preserved, std::filesystem::copy_options::none, error);
+        if (!copied)
+        {
+            return slotError(SaveErrorCode::FileWriteFailed, preserved.string(),
+                error ? "The damaged original could not be preserved: " + error.message()
+                      : "A pre-restoration backup already exists; it was not overwritten.");
+        }
+    }
+
+    return m_saveSystem.restoreFromFile(backupPath, target);
+}
+
 SaveOperationResult SaveSlotManager::remove(std::string_view slotId)
 {
     if (m_saveDirectory.empty() || !isValidSlotId(slotId))
