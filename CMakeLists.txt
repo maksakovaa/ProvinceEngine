@@ -1034,6 +1034,7 @@ if(BUILD_TESTING)
         Engine/Gameplay/Characters/CharacterRelationshipsRepository.cpp
         Engine/Gameplay/Characters/CharacterCoordinator.cpp
         Engine/Gameplay/Characters/CharacterRelationshipsSystem.cpp
+        Engine/Gameplay/Characters/CharacterEffectsSystem.cpp
         Engine/Gameplay/Characters/CharacterNeedsSystem.cpp
         Engine/Gameplay/Characters/CharacterStateIntegrityValidator.cpp
         Engine/Gameplay/Characters/NeedsTimeProcessor.cpp
