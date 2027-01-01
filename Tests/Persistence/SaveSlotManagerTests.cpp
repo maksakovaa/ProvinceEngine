@@ -192,9 +192,11 @@ bool launchSlotCrash(const std::filesystem::path& directory,
                      const std::filesystem::path& ready,
                      std::string_view phase, ChildProcess& child)
 {
+    const std::string directoryArgument = encodePath(directory);
+    const std::string readyArgument = encodePath(ready);
     std::wstring command = quoteArgument(testExecutablePath.native());
-    for (const auto& arg : {phase, std::string_view(encodePath(directory)),
-                            std::string_view(encodePath(ready))})
+    for (const std::string_view arg : {phase, std::string_view(directoryArgument),
+                                       std::string_view(readyArgument)})
     {
         command.push_back(L' ');
         for (char ch : arg) command.push_back(static_cast<wchar_t>(ch));
