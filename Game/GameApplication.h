@@ -16,6 +16,7 @@
 #include "../Engine/Gameplay/Actions/ChoiceAvailabilityService.h"
 #include "../Engine/Gameplay/Actions/GameContextChoiceConditionValueProvider.h"
 #include "../Engine/Gameplay/Scenarios/ScenarioExecutionCoordinator.h"
+#include "../Engine/Gameplay/Scenarios/ScenarioWaitState.h"
 #include "../Engine/Gameplay/Scenarios/ScenarioExecutionTrace.h"
 #include "../Engine/Gameplay/Scenarios/ScenarioRegistry.h"
 #include "../Engine/Gameplay/Scenarios/ScenarioGraphAnalyzer.h"
@@ -44,6 +45,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <cstddef>
 #include <functional>
 #include <memory>
 #include <optional>
