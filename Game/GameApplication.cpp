@@ -1,5 +1,7 @@
 #include "GameApplication.h"
 
+#include "../Engine/Presentation/Layout/GameScreenLayout.h"
+
 #include "../Engine/Persistence/WorldSaveSerializer.h"
 #include "../Engine/Persistence/TimeSaveSerializer.h"
 #include "../Engine/Persistence/CharactersSaveSerializer.h"
