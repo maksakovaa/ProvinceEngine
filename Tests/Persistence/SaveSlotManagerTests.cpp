@@ -289,11 +289,11 @@ int runSlotCrashChild(int argc, char* argv[])
             if (!result.succeeded())
             {
                 std::ofstream diagnostic(ready.string() + ".result", std::ios::binary);
-                diagnostic << "save failed\\n";
+                diagnostic << "save failed\n";
                 for (const auto& error : result.errors())
                     diagnostic << "code: " << static_cast<int>(error.code)
-                               << "\\npath: " << error.path
-                               << "\\nmessage: " << error.message << '\\n';
+                               << "\npath: " << error.path
+                               << "\nmessage: " << error.message << '\n';
                 return 121;
             }
             return 0;
@@ -302,11 +302,11 @@ int runSlotCrashChild(int argc, char* argv[])
         if (!result.succeeded())
         {
             std::ofstream diagnostic(ready.string() + ".result", std::ios::binary);
-            diagnostic << "remove failed\\n";
+            diagnostic << "remove failed\n";
             for (const auto& error : result.errors())
                 diagnostic << "code: " << static_cast<int>(error.code)
-                           << "\\npath: " << error.path
-                           << "\\nmessage: " << error.message << '\\n';
+                           << "\npath: " << error.path
+                           << "\nmessage: " << error.message << '\n';
             return 122;
         }
         return 0;
@@ -753,8 +753,8 @@ void testConcurrentSaveAndRemoveAreSerializedAcrossProcesses()
     if (saveExit != 0)
     {
         std::ifstream diagnostic(saveReady.string() + ".result", std::ios::binary);
-        std::cerr << "Concurrent save child exit code: " << saveExit << '\\n'
-                  << std::string(std::istreambuf_iterator<char>(diagnostic), {}) << '\\n';
+        std::cerr << "Concurrent save child exit code: " << saveExit << '\n'
+                  << std::string(std::istreambuf_iterator<char>(diagnostic), {}) << '\n';
     }
     require(saveExit == 0, "concurrent save succeeds");
     require(WaitForSingleObject(remover, 30000) == WAIT_OBJECT_0,
@@ -770,8 +770,8 @@ void testConcurrentSaveAndRemoveAreSerializedAcrossProcesses()
     if (!saveCompleted)
     {
         std::ifstream diagnostic(saveReady.string() + ".result", std::ios::binary);
-        std::cerr << "Concurrent save child status: " << saveStatus << '\\n'
-                  << std::string(std::istreambuf_iterator<char>(diagnostic), {}) << '\\n';
+        std::cerr << "Concurrent save child status: " << saveStatus << '\n'
+                  << std::string(std::istreambuf_iterator<char>(diagnostic), {}) << '\n';
     }
     require(saveCompleted, "concurrent save succeeds");
     require(::waitpid(remover, &removeStatus, 0) == remover
@@ -1854,7 +1854,7 @@ void testDamagedSlotBackupPreservesOriginalAndNeverOverwrites()
     Fixture fixture(directory.path());
     const auto source = directory.path() / "broken.sav";
     const auto backup = std::filesystem::path(source.string() + ".corrupt.bak");
-    const std::string damaged = "{not valid json\\noriginal bytes";
+    const std::string damaged = "{not valid json\noriginal bytes";
     {
         std::ofstream output(source, std::ios::binary);
         output.write(damaged.data(), static_cast<std::streamsize>(damaged.size()));
