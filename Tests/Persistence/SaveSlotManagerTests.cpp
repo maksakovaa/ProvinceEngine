@@ -771,27 +771,28 @@ void testConcurrentSaveAndRemoveAreSerializedAcrossProcesses()
     const DWORD saveWait = WaitForSingleObject(saver, 30000);
     const DWORD saveWaitError = saveWait == WAIT_FAILED ? GetLastError() : ERROR_SUCCESS;
     DWORD saveExit = 1;
-    std::string saveWaitDiagnostic;
     if (saveWait == WAIT_OBJECT_0)
         GetExitCodeProcess(saver, &saveExit);
-    else
+
+    std::ifstream stageInput(saveReady.string() + ".stage", std::ios::binary);
+    std::ifstream diagnosticInput(saveReady.string() + ".result", std::ios::binary);
+    const std::string stageContents(
+        std::istreambuf_iterator<char>(stageInput), {});
+    const std::string childDiagnostic(
+        std::istreambuf_iterator<char>(diagnosticInput), {});
+    const std::string saveWaitMessage =
+        "concurrent save process completes; wait=" + std::to_string(saveWait)
+        + "; waitError=" + std::to_string(saveWaitError)
+        + "; stage=" + stageContents
+        + "; child diagnostic=" + childDiagnostic;
+
+    if (saveWait != WAIT_OBJECT_0)
     {
-        std::ifstream stage(saveReady.string() + ".stage", std::ios::binary);
-        std::ifstream diagnostic(saveReady.string() + ".result", std::ios::binary);
-        saveWaitDiagnostic = "concurrent save process did not signal completion; wait="
-            + std::to_string(saveWait)
-            + "; GetLastError=" + std::to_string(saveWaitError)
-            + "; stage="
-            + std::string(std::istreambuf_iterator<char>(stage), {})
-            + "; child diagnostic="
-            + std::string(std::istreambuf_iterator<char>(diagnostic), {});
         TerminateProcess(saver, 124);
         WaitForSingleObject(saver, INFINITE);
     }
     CloseHandle(saver);
-    require(saveWait == WAIT_OBJECT_0,
-            saveWaitDiagnostic.empty() ? "concurrent save process completes"
-                                       : saveWaitDiagnostic.c_str());
+    require(saveWait == WAIT_OBJECT_0, saveWaitMessage.c_str());
     if (saveExit != 0)
     {
         std::ifstream diagnostic(saveReady.string() + ".result", std::ios::binary);
