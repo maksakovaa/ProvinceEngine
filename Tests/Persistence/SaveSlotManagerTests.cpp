@@ -429,6 +429,13 @@ void testRestoreCrashRecovery(std::string_view phase)
             "slot is loadable after recovery or retry");
     require(state.world.currentLocationId == "restored-after-crash",
             "recovered slot contains complete known-good state");
+    SaveMetadata metadata;
+    require(recovered.slots.readMetadata("slot_restore_crash", metadata).succeeded(),
+            "restored metadata remains readable after process termination");
+    require(metadata.title == "Known good",
+            "restored slot preserves source backup metadata");
+    require(readBytes(backupPath) == readBytes(saveDirectory / "known_good.sav"),
+            "recovery source remains byte-for-byte unchanged");
     require(readBytes(preserved) == damaged,
             "retries and completed restore never alter pre-restore backup");
 }
