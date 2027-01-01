@@ -1,6 +1,7 @@
 #include "CharacterStateIntegrityValidator.h"
 
 #include <string>
+#include <unordered_set>
 
 std::vector<CharacterStateIntegrityIssue> CharacterStateIntegrityValidator::validate(
     const CharactersState& characters,
@@ -36,6 +37,46 @@ std::vector<CharacterStateIntegrityIssue> CharacterStateIntegrityValidator::vali
                 characterKey,
                 {}
             });
+        }
+
+        std::unordered_set<std::string> effectIds;
+        for (const auto& effect : character.activeEffects)
+        {
+            if (effect.id.empty())
+            {
+                issues.push_back({
+                    CharacterStateIntegrityIssueType::EmptyEffectId,
+                    characterKey,
+                    effect.id
+                });
+            }
+            else if (!effectIds.insert(effect.id).second)
+            {
+                issues.push_back({
+                    CharacterStateIntegrityIssueType::DuplicateEffectId,
+                    characterKey,
+                    effect.id
+                });
+            }
+
+            if (effect.remainingGameMinutes
+                && *effect.remainingGameMinutes <= 0)
+            {
+                issues.push_back({
+                    CharacterStateIntegrityIssueType::InvalidEffectDuration,
+                    characterKey,
+                    effect.id
+                });
+            }
+
+            if (effect.stacks < 1)
+            {
+                issues.push_back({
+                    CharacterStateIntegrityIssueType::InvalidEffectStackCount,
+                    characterKey,
+                    effect.id
+                });
+            }
         }
     }
 
