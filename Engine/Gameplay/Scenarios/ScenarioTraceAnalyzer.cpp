@@ -12,6 +12,7 @@ bool isDeclaredGraphTransition(ScenarioTraceEventKind kind)
 {
     return kind == ScenarioTraceEventKind::Continue
         || kind == ScenarioTraceEventKind::WaitForChoice
+        || kind == ScenarioTraceEventKind::WaitForContinue
         || kind == ScenarioTraceEventKind::WaitForGameTime
         || kind == ScenarioTraceEventKind::WaitForEvent;
 }
@@ -49,6 +50,7 @@ ScenarioTraceComparison ScenarioTraceAnalyzer::compare(
                 ++observed[{event.sourceFragmentId, event.targetFragmentId}];
                 ++result.transitionsObserved;
                 if (event.kind == ScenarioTraceEventKind::WaitForChoice
+                    || event.kind == ScenarioTraceEventKind::WaitForContinue
                     || event.kind == ScenarioTraceEventKind::WaitForGameTime
                     || event.kind == ScenarioTraceEventKind::WaitForEvent)
                     ++result.waitsObserved;
