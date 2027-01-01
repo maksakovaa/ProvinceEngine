@@ -1278,8 +1278,27 @@ void testRestoreToMissingSlotAndReplacementFailureAreSafe()
     { std::ofstream output(damagedTarget, std::ios::binary); output << damaged; }
 
     SaveFileStorageHooks hooks;
-    hooks.replaceFile = [](const std::filesystem::path&,
+    hooks.replaceFile = [](const std::filesystem::path& temporary,
                            const std::filesystem::path& target) {
+        // Allow the preservation backup to be atomically published; inject
+        // failure only when replacing the damaged save itself.
+        if (target.filename().string().ends_with(".pre-restore.bak"))
+        {
+#ifdef _WIN32
+            if (MoveFileExW(temporary.c_str(), target.c_str(),
+                    MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
+                return SaveOperationResult{};
+            return SaveOperationResult({SaveError{
+                SaveErrorCode::FileWriteFailed, {}, target.string(),
+                "Could not publish pre-restore backup."}});
+#else
+            std::error_code error;
+            std::filesystem::rename(temporary, target, error);
+            if (!error) return SaveOperationResult{};
+            return SaveOperationResult({SaveError{
+                SaveErrorCode::FileWriteFailed, {}, target.string(), error.message()}});
+#endif
+        }
         return SaveOperationResult({SaveError{
             SaveErrorCode::FileWriteFailed, {}, target.string(),
             "injected recovery replacement failure"}});
