@@ -28,14 +28,13 @@ void testGeneratesDeterministicPathForEveryEdgeAndTerminal()
     const auto result = ScenarioGraphPathGenerator{}.generate(branchingDefinition());
     require(result.succeeded());
     require(!result.truncated);
-    require(result.paths.size() == 5);
+    require(result.paths.size() == 4);
     require(result.unreachableTransitions.empty());
     require(result.unreachableTerminalFragmentIds.empty());
-    require(result.paths[0].pathId == "auto/start/0/edge/0/variant/0");
-    require(result.paths[1].pathId == "auto/start/0/edge/1/variant/0");
-    require(result.paths[2].pathId == "auto/start/0/edge/2/variant/0");
-    require(result.paths[3].pathId == "auto/start/0/terminal/0/variant/0");
-    require(result.paths[4].pathId == "auto/start/0/terminal/1/variant/0");
+    require(result.paths[0].pathId == "auto/start/0/edge/0/terminal/0/variant/0");
+    require(result.paths[1].pathId == "auto/start/0/edge/0/terminal/1/variant/0");
+    require(result.paths[2].pathId == "auto/start/0/edge/1/terminal/0/variant/0");
+    require(result.paths[3].pathId == "auto/start/0/edge/2/terminal/1/variant/0");
 }
 
 void testTransitionBindingsBecomeOrderedResumeSignals()
@@ -52,11 +51,11 @@ void testTransitionBindingsBecomeOrderedResumeSignals()
     const auto result = ScenarioGraphPathGenerator{}.generate(
         branchingDefinition(), bindings);
     require(result.succeeded());
-    require(result.paths[0].resumeSignals.size() == 1);
+    require(result.paths[0].resumeSignals.size() == 2);
     require(result.paths[0].resumeSignals[0].events.front() == "door_opened");
-    require(result.paths[1].resumeSignals.size() == 2);
+    require(result.paths[0].resumeSignals[1].choices.front().optionId == "accept");
+    require(result.paths[1].resumeSignals.size() == 1);
     require(result.paths[1].resumeSignals[0].events.front() == "door_opened");
-    require(result.paths[1].resumeSignals[1].choices.front().optionId == "accept");
 }
 
 void testPathsAreScopedToTheirEntryFragment()
@@ -107,7 +106,7 @@ void testRejectsUnknownSignalBindingsAndGeneratesAlternatives()
         branchingDefinition(),
         {{"start", "decision", accept}, {"start", "decision", decline}});
     require(alternatives.succeeded());
-    require(alternatives.paths.size() == 10);
+    require(alternatives.paths.size() == 8);
     require(alternatives.paths[0].resumeSignals.front().choices.front().optionId == "accept");
     require(alternatives.paths[1].resumeSignals.front().choices.front().optionId == "decline");
 }
