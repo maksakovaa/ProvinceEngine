@@ -7,6 +7,8 @@
 #include "Engine/Persistence/SaveSlotSortOrder.h"
 #include "Engine/Persistence/SaveSlotMetadataStatus.h"
 
+#include <nlohmann/json.hpp>
+
 #include <atomic>
 #include <chrono>
 #include <cstdlib>
@@ -160,6 +162,95 @@ void testLegacySaveIsListedAndCanBeRenamed()
             "upgrading legacy slot preserves renamed title");
     require(upgraded.gameVersion == "0.1.0",
             "upgrading legacy slot records current game version");
+}
+
+void testLegacyScenarioSlotLoadsAndUpgradesOnSave()
+{
+    TemporaryDirectory directory;
+    Fixture fixture(directory.path());
+
+    GameState legacyState;
+    legacyState.world.currentLocationId = "legacy-town";
+    ScenarioInstanceState instance;
+    instance.instanceId = "legacy-instance";
+    instance.scenarioId = "province_intro";
+    instance.scenarioVersion = 1;
+    ScriptFrame frame(
+        "province_intro", "resume", "", VariableStore{}, VariableStore{}, 1);
+    require(instance.execution.push(std::move(frame)),
+            "legacy scenario execution frame is valid");
+    instance.waitState = ContinueWait(
+        "A line from an older save.", "after_line");
+    legacyState.scenarios.instances.push_back(std::move(instance));
+
+    SaveValue legacyDocument;
+    require(fixture.manager.serialize(legacyState, legacyDocument).succeeded(),
+            "serialize base state for legacy slot fixture");
+    auto& scenarioSection = legacyDocument["sections"]["scenarios"];
+    scenarioSection["schemaVersion"] = 1;
+    auto& legacyWait = scenarioSection["data"]["instances"][0]["waitState"];
+    legacyWait = {
+        {"kind", "continue"},
+        {"text", "A line from an older save."},
+        {"resumePointId", "after_line"}
+    };
+
+    std::string legacyContents;
+    require(fixture.codec.encode(legacyDocument, legacyContents).succeeded(),
+            "encode legacy slot document");
+    const auto legacyPath = directory.path() / "legacy_scenario.sav";
+    require(fixture.storage.write(legacyPath, legacyContents).succeeded(),
+            "write legacy slot file");
+
+    const auto listed = fixture.slots.list(SaveSlotSortOrder::IdAscending);
+    require(listed.succeeded() && listed.slots().size() == 1,
+            "legacy scenario slot appears in slot list");
+    require(listed.slots().front().metadataStatus == SaveSlotMetadataStatus::Legacy,
+            "legacy scenario slot is marked as having legacy metadata");
+
+    GameState restored;
+    require(fixture.slots.load("legacy_scenario", restored).succeeded(),
+            "SaveSlotManager loads old scenario slot");
+    require(restored.world.currentLocationId == "legacy-town",
+            "legacy slot restores world state");
+    require(restored.scenarios.instances.size() == 1,
+            "legacy slot restores scenario instance");
+    const auto& restoredWait = std::get<ContinueWait>(
+        restored.scenarios.instances.front().waitState);
+    require(restoredWait.currentLine() != nullptr
+                && restoredWait.currentLine()->text == "A line from an older save.",
+            "legacy slot migrates saved dialogue text");
+
+    SaveMetadata beforeUpgrade;
+    require(fixture.slots.readMetadata("legacy_scenario", beforeUpgrade).succeeded(),
+            "read fallback metadata before upgrade");
+    require(beforeUpgrade.title == "legacy_scenario",
+            "legacy slot title falls back to slot ID");
+
+    require(fixture.slots.save("legacy_scenario", restored).succeeded(),
+            "saving loaded legacy slot upgrades the file");
+
+    SaveMetadata upgradedMetadata;
+    require(fixture.slots.readMetadata("legacy_scenario", upgradedMetadata).succeeded(),
+            "read metadata after legacy slot upgrade");
+    require(upgradedMetadata.title == beforeUpgrade.title,
+            "legacy slot title is preserved during upgrade");
+    require(upgradedMetadata.createdAt == beforeUpgrade.createdAt,
+            "estimated legacy creation date is preserved during upgrade");
+    require(upgradedMetadata.gameVersion == "0.1.0",
+            "upgraded slot records current game version");
+
+    std::string upgradedContents;
+    require(fixture.storage.read(legacyPath, upgradedContents).succeeded(),
+            "read upgraded slot bytes");
+    SaveValue upgradedDocument;
+    require(fixture.codec.decode(upgradedContents, upgradedDocument).succeeded(),
+            "decode upgraded slot document");
+    require(upgradedDocument["sections"]["scenarios"]["schemaVersion"] == 2,
+            "upgraded slot stores current scenario schema");
+    require(upgradedDocument["sections"]["scenarios"]["data"]["instances"][0]
+                ["waitState"]["kind"] == "text_sequence",
+            "upgraded slot stores migrated text sequence");
 }
 
 void testCreateWithTitleAndDuplicateRejection()
@@ -395,6 +486,7 @@ int main()
     testSaveLoadAndOverwriteMetadata();
     testRenamePreservesSaveDates();
     testLegacySaveIsListedAndCanBeRenamed();
+    testLegacyScenarioSlotLoadsAndUpgradesOnSave();
     testCreateWithTitleAndDuplicateRejection();
     testGetInfoForMissingSlotDoesNotMutateOutput();
     testLegacyAndInvalidMetadataStatuses();
