@@ -1310,7 +1310,8 @@ int main(int argc, char* argv[])
     if (argc > 1 && (std::string_view(argv[1]) == "--slot-crash-before"
                      || std::string_view(argv[1]) == "--slot-crash-after"
                      || std::string_view(argv[1]) == "--restore-crash-before"
-                     || std::string_view(argv[1]) == "--restore-crash-after"))
+                     || std::string_view(argv[1]) == "--restore-crash-after"
+                     || std::string_view(argv[1]) == "--restore-backup-create-crash"))
         return runSlotCrashChild(argc, argv);
 #ifdef _WIN32
     std::wstring executable(32768, L'\0');
