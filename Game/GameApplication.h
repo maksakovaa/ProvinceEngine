@@ -23,6 +23,7 @@
 #include "../Engine/Gameplay/Scenarios/ScenarioTestReadinessAnalyzer.h"
 #include "../Engine/Gameplay/Scenarios/ScenarioValidationRunner.h"
 #include "../Engine/Gameplay/Scenarios/ScenarioValidationSuiteReport.h"
+#include "../Engine/Gameplay/Scenarios/ScenarioValidationHistory.h"
 #include "../Engine/Gameplay/Scenarios/ScenarioCoverageReportFileStorage.h"
 #include "../Engine/Gameplay/Scenarios/ScenarioValidationSuiteReportFileStorage.h"
 #include "../Engine/Gameplay/Scenarios/ScenarioValidationRegressionReportFileStorage.h"
@@ -159,6 +160,16 @@ public:
         std::size_t maxPathsPerScenario = 256,
         bool requireCompleteCoverage = false) const;
 
+    bool recordScenarioValidationRegressionRevision(
+        std::string revision,
+        const ScenarioValidationSuiteReport& baseline,
+        const ScenarioValidationSuiteReport& current);
+
+    const ScenarioValidationHistory& scenarioValidationHistory() const noexcept
+    {
+        return m_scenarioValidationHistory;
+    }
+
     ScenarioValidationRegressionReport compareScenarioValidationReports(
         const ScenarioValidationSuiteReport& baseline,
         const ScenarioValidationSuiteReport& current) const;
@@ -242,6 +253,7 @@ private:
     ChoiceRegistry m_choiceRegistry;
     ChoiceAvailabilityService m_choiceAvailabilityService;
     ScenarioRegistry m_scenarioRegistry;
+    ScenarioValidationHistory m_scenarioValidationHistory;
     std::vector<ScenarioGraphAnalysis> m_scenarioGraphDiagnostics;
     std::map<std::pair<std::string, std::uint32_t>,
              std::vector<ScenarioTransitionSignal>> m_scenarioTestSignals;
