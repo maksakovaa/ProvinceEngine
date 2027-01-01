@@ -302,6 +302,7 @@ bool launchStorageWriterProcess(
     const std::filesystem::path& executable,
     const std::filesystem::path& target,
     const std::filesystem::path& gate,
+    const std::filesystem::path& ready,
     char marker,
     std::size_t payloadSize,
     ChildProcess& child)
