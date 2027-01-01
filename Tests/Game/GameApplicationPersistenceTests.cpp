@@ -947,9 +947,9 @@ void testGameApplicationRunsScenarioValidationSuite()
             "validation report export rejects an empty path");
 
     const auto ciHistoryPath = directory.path() / "scenario-ci-history.json";
-    const auto ciSummaryPath = directory.path() / "scenario-ci-final.json";
+    const auto ciFinalSummaryPath = directory.path() / "scenario-ci-final.json";
     auto ciRun = application.runScenarioValidationCi(
-        "ci-build-1", reportPath, ciHistoryPath, ciSummaryPath);
+        "ci-build-1", reportPath, ciHistoryPath, ciFinalSummaryPath);
     require(ciRun.completed() && ciRun.ciPassed(),
             "unified CI run completes and passes a clean baseline");
     require(ciRun.validation.scenarios.size() == 1
@@ -964,7 +964,7 @@ void testGameApplicationRunsScenarioValidationSuite()
             "unified CI run persists regression history");
     nlohmann::json ciArtifact;
     {
-        std::ifstream input(ciSummaryPath);
+        std::ifstream input(ciFinalSummaryPath);
         require(static_cast<bool>(input), "open unified CI summary artifact");
         input >> ciArtifact;
     }
@@ -973,12 +973,12 @@ void testGameApplicationRunsScenarioValidationSuite()
             "unified CI run writes final summary artifact");
 
     ciRun = application.runScenarioValidationCi(
-        "ci-build-2", reportPath, ciHistoryPath, ciSummaryPath);
+        "ci-build-2", reportPath, ciHistoryPath, ciFinalSummaryPath);
     require(ciRun.completed() && ciRun.ciPassed()
                 && ciRun.summary.revision == "ci-build-2",
             "unified CI run loads and advances existing history");
     const auto rejectedCiRun = application.runScenarioValidationCi(
-        "ci-build-2", reportPath, ciHistoryPath, ciSummaryPath);
+        "ci-build-2", reportPath, ciHistoryPath, ciFinalSummaryPath);
     ScenarioValidationHistory afterDuplicate;
     require(rejectedCiRun.status == ScenarioValidationCiRunStatus::HistoryUpdateFailed
                 && ScenarioValidationHistoryFileStorage{}.read(
@@ -987,13 +987,13 @@ void testGameApplicationRunsScenarioValidationSuite()
             "unified CI run rejects duplicate revision without replacing history");
     const auto missingBaselinePath = directory.path() / "missing-baseline.json";
     const auto badBaselineRun = application.runScenarioValidationCi(
-        "ci-build-3", missingBaselinePath, ciHistoryPath, ciSummaryPath);
+        "ci-build-3", missingBaselinePath, ciHistoryPath, ciFinalSummaryPath);
     require(badBaselineRun.status == ScenarioValidationCiRunStatus::BaselineLoadFailed,
             "unified CI run rejects missing baseline before validation");
     const auto corruptHistoryPath = directory.path() / "corrupt-ci-history.json";
     std::ofstream(corruptHistoryPath) << "{not-json";
     const auto badHistoryRun = application.runScenarioValidationCi(
-        "ci-build-3", reportPath, corruptHistoryPath, ciSummaryPath);
+        "ci-build-3", reportPath, corruptHistoryPath, ciFinalSummaryPath);
     require(badHistoryRun.status == ScenarioValidationCiRunStatus::HistoryLoadFailed,
             "unified CI run rejects corrupt history before validation");
     const auto failedSummaryRun = application.runScenarioValidationCi(
