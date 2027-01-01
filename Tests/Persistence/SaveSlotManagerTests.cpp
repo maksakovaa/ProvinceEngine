@@ -200,16 +200,16 @@ int runSlotCrashChild(int argc, char* argv[])
     hooks.replaceFile = [ready, phase](
         const std::filesystem::path& temporary,
         const std::filesystem::path& target) {
-        // The concurrent save/remove test must use a real replacement rather
+        // Concurrent save/rename tests must use a real replacement rather
         // than the crash-test hook that deliberately pauses at this boundary.
-        if (phase == "--race-save")
+        if (phase == "--race-save" || phase == "--race-rename")
         {
             { std::ofstream stage(ready.string() + ".stage", std::ios::trunc); stage << "inside replace hook"; }
 #ifdef _WIN32
             if (!MoveFileExW(temporary.c_str(), target.c_str(),
                     MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
                 return SaveOperationResult({SaveError{SaveErrorCode::FileWriteFailed,
-                    {}, target.string(), "Concurrent-save replacement failed."}});
+                    {}, target.string(), "Concurrent operation replacement failed."}});
 #else
             std::error_code error;
             std::filesystem::rename(temporary, target, error);
