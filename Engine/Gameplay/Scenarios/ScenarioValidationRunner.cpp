@@ -200,6 +200,21 @@ ScenarioValidationResult ScenarioValidationRunner::validate(
                 execution = coordinator.process(
                     isolatedState, resumeInput, 1, remainingBudget);
                 collectExecution(execution);
+
+                // A scripted continue batch may represent several explicit
+                // confirmations (one per line). Drain the scheduler's
+                // bounded deferred requests in order before moving to the
+                // next scripted signal batch.
+                while (!execution.scheduling.deferred.empty()
+                    && remainingBudget > 0)
+                {
+                    ScenarioExecutionInput deferredInput;
+                    deferredInput.deferredResumeRequests =
+                        std::move(execution.scheduling.deferred);
+                    execution = coordinator.process(
+                        isolatedState, deferredInput, 1, remainingBudget);
+                    collectExecution(execution);
+                }
             }
 
             result.trace.insert(
