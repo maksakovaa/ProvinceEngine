@@ -159,6 +159,9 @@ ScenarioRunResult ScenarioRunner::run(
         else if (const auto* wait = std::get_if<WaitForContinueInstruction>(&*instruction))
             referencesValid = hasContinuation(
                 frame->scenarioId(), frame->scenarioVersion(), wait->resumePointId);
+        else if (const auto* sequence = std::get_if<ShowTextSequenceInstruction>(&*instruction))
+            referencesValid = hasContinuation(
+                frame->scenarioId(), frame->scenarioVersion(), sequence->resumePointId);
         else if (const auto* wait = std::get_if<WaitForGameTimeInstruction>(&*instruction))
             referencesValid = hasContinuation(
                 frame->scenarioId(), frame->scenarioVersion(), wait->resumePointId);
@@ -210,6 +213,19 @@ ScenarioRunResult ScenarioRunner::run(
                 sourceScenarioId, sourceVersion, wait->resumePointId, wait->text});
             std::string resumePoint = wait->resumePointId;
             ContinueWait waitState{wait->text, wait->resumePointId};
+            frame->m_fragmentId.swap(resumePoint);
+            instance->waitState = std::move(waitState);
+            return finish(ScenarioRunStatus::Waiting);
+        }
+
+        if (const auto* sequence = std::get_if<ShowTextSequenceInstruction>(&*instruction))
+        {
+            trace.push_back({ScenarioTraceEventKind::WaitForContinue, id,
+                sourceScenarioId, sourceVersion, sourceFragmentId,
+                sourceScenarioId, sourceVersion, sequence->resumePointId,
+                std::to_string(sequence->lines.size()) + " text lines"});
+            std::string resumePoint = sequence->resumePointId;
+            ContinueWait waitState{sequence->lines, sequence->resumePointId};
             frame->m_fragmentId.swap(resumePoint);
             instance->waitState = std::move(waitState);
             return finish(ScenarioRunStatus::Waiting);
