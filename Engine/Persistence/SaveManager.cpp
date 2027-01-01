@@ -152,17 +152,16 @@ SaveOperationResult SaveManager::serialize(
                 "Serializer returned success with a non-empty error");
         }
 
-        sections[std::string(serializer->sectionId())] = {
-            {"required", serializer->required()},
-            {"schemaVersion", serializer->schemaVersion()},
-            {"data", std::move(data)}
-        };
+        SaveValue section = SaveValue::object();
+        section["required"] = serializer->required();
+        section["schemaVersion"] = serializer->schemaVersion();
+        section["data"] = std::move(data);
+        sections[std::string(serializer->sectionId())] = std::move(section);
     }
 
-    SaveValue document = {
-        {"formatVersion", FormatVersion},
-        {"sections", std::move(sections)}
-    };
+    SaveValue document = SaveValue::object();
+    document["formatVersion"] = FormatVersion;
+    document["sections"] = std::move(sections);
     output = std::move(document);
     return {};
 }
