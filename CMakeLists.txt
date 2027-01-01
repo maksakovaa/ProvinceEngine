@@ -83,6 +83,7 @@ add_executable(ProvinceEngine
     Engine/Persistence/CharacterRelationshipsSaveSerializer.cpp
     Engine/Persistence/ScenarioSaveSerializer.cpp
     Engine/Gameplay/Characters/CharacterNeedsSystem.cpp
+    Engine/Gameplay/Characters/CharacterEffectsSystem.cpp
     Engine/Gameplay/Characters/NeedsTimeProcessor.cpp
     Engine/Gameplay/Characters/ProvinceNeedsRules.cpp
     Engine/Gameplay/Characters/ProvinceRestSystem.cpp
@@ -686,6 +687,22 @@ if(BUILD_TESTING)
     add_test(
         NAME ProvinceEngineCharacterRelationshipsTests
         COMMAND ProvinceEngineCharacterRelationshipsTests
+    )
+
+    add_executable(ProvinceEngineCharacterEffectsSystemTests
+        Tests/Gameplay/Characters/CharacterEffectsSystemTests.cpp
+        Engine/Gameplay/Characters/CharacterEffectsSystem.cpp
+        Engine/Gameplay/Characters/CharacterRepository.cpp
+    )
+
+    target_include_directories(ProvinceEngineCharacterEffectsSystemTests
+        PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}
+    )
+
+    add_test(
+        NAME ProvinceEngineCharacterEffectsSystemTests
+        COMMAND ProvinceEngineCharacterEffectsSystemTests
     )
 
     add_executable(ProvinceEngineCharacterStateIntegrityTests
