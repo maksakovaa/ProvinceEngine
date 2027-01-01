@@ -8,6 +8,22 @@
 
 namespace
 {
+SaveOperationResult withDocumentPath(
+    const SaveOperationResult& result,
+    const std::filesystem::path& path)
+{
+    if (result.succeeded())
+        return result;
+
+    auto errors = result.errors();
+    for (auto& error : errors)
+    {
+        if (error.path.empty())
+            error.path = path.string();
+    }
+    return SaveOperationResult(std::move(errors));
+}
+
 SaveOperationResult metadataError(
     SaveErrorCode code,
     const std::filesystem::path& path,
@@ -194,7 +210,7 @@ SaveOperationResult SaveSystem::load(
     SaveValue document;
     result = m_codec.decode(contents, document);
     if (!result.succeeded())
-        return result;
+        return withDocumentPath(result, path);
 
     SaveMetadata parsedMetadata;
     bool metadataFound = false;
@@ -204,7 +220,7 @@ SaveOperationResult SaveSystem::load(
 
     result = m_manager.deserialize(document, state);
     if (!result.succeeded())
-        return result;
+        return withDocumentPath(result, path);
 
     if (metadata != nullptr)
         *metadata = metadataFound ? std::move(parsedMetadata) : SaveMetadata{};
