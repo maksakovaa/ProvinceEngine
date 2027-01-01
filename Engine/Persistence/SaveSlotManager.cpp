@@ -578,6 +578,31 @@ SaveSlotListResult SaveSlotManager::list(SaveSlotSortOrder order) const
                 {
                     return SaveSlotListResult(operationLock.result());
                 }
+                // The directory iterator may have observed this entry before
+                // another process removed it and released the slot lock.
+                std::error_code currentEntryError;
+                const auto currentStatus = std::filesystem::symlink_status(
+                    entry.path(), currentEntryError);
+                if (currentEntryError == std::errc::no_such_file_or_directory
+                    || (!currentEntryError
+                        && currentStatus.type() == std::filesystem::file_type::not_found))
+                {
+                    iterator.increment(error);
+                    continue;
+                }
+                if (currentEntryError)
+                {
+                    return SaveSlotListResult(slotError(
+                        SaveErrorCode::FileReadFailed, entry.path().string(),
+                        "Save slot path could not be inspected: "
+                            + currentEntryError.message()));
+                }
+                if (!std::filesystem::is_regular_file(currentStatus))
+                {
+                    iterator.increment(error);
+                    continue;
+                }
+
                 SaveSlotInfo info;
                 if (!inspectSlot(id, info))
                 {
