@@ -651,18 +651,20 @@ SaveOperationResult SaveSlotManager::diagnoseSlot(
                          "A save directory and a valid slot ID are required.");
 
     const auto path = pathFor(slotId);
-    std::error_code error;
-    const auto status = std::filesystem::symlink_status(path, error);
-    if (error || !std::filesystem::is_regular_file(status))
-        return slotError(SaveErrorCode::SaveSlotNotFound, path.string(),
-                         "Save slot does not exist or is not a regular file.");
-
     std::error_code directoryError;
     if (std::filesystem::is_directory(m_saveDirectory, directoryError) && !directoryError)
     {
         SlotOperationLock operationLock(path);
         if (!operationLock.acquired()) return operationLock.result();
     }
+
+    // Inspect only after acquiring the slot lock. Otherwise a concurrent
+    // remove/replace can invalidate the pre-lock check before the load starts.
+    std::error_code error;
+    const auto status = std::filesystem::symlink_status(path, error);
+    if (error || !std::filesystem::is_regular_file(status))
+        return slotError(SaveErrorCode::SaveSlotNotFound, path.string(),
+                         "Save slot does not exist or is not a regular file.");
 
     // Load into an isolated temporary state so diagnosis cannot mutate the live game.
     GameState probe;
