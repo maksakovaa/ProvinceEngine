@@ -26,7 +26,8 @@ bool WorldSaveSerializer::serialize(
     SaveError& error) const
 {
     value = {
-        {"currentLocationId", state.world.currentLocationId}
+        {"currentLocationId", state.world.currentLocationId},
+        {"activeCharacterId", state.activeCharacterId}
     };
     error = {};
     return true;
@@ -66,7 +67,37 @@ bool WorldSaveSerializer::deserialize(
         return false;
     }
 
+    std::string activeCharacterId;
+    if (value.contains("activeCharacterId"))
+    {
+        if (!value.at("activeCharacterId").is_string())
+        {
+            error = {
+                SaveErrorCode::SectionDeserializationFailed,
+                "world",
+                "world.activeCharacterId",
+                "Expected activeCharacterId to be a string"
+            };
+            return false;
+        }
+        try
+        {
+            activeCharacterId = value.at("activeCharacterId").get<std::string>();
+        }
+        catch (const nlohmann::json::exception&)
+        {
+            error = {
+                SaveErrorCode::SectionDeserializationFailed,
+                "world",
+                "world.activeCharacterId",
+                "Could not read activeCharacterId"
+            };
+            return false;
+        }
+    }
+
     state.world.currentLocationId = std::move(currentLocationId);
+    state.activeCharacterId = std::move(activeCharacterId);
     error = {};
     return true;
 }
