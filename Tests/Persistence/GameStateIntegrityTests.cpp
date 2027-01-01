@@ -103,6 +103,22 @@ void testCharacterIntegrityIssueIsIncluded()
     require(issues.front().characterId == "npc_1");
 }
 
+void testActiveCharacterMustExist()
+{
+    GameState state;
+    state.activeCharacterId = "missing";
+    const GameStateIntegrityValidator validator;
+    const auto issues = validator.validate(state);
+    require(containsIssue(issues,
+        GameStateIntegrityIssueType::ActiveCharacterNotFound,
+        "activeCharacterId"));
+
+    CharacterData character = makeCharacter("present");
+    state.characters.byId.emplace("present", std::move(character));
+    state.activeCharacterId = "present";
+    require(validator.validate(state).empty());
+}
+
 void testInvalidScenarioWaitIsDetected()
 {
     GameState state;
@@ -234,6 +250,7 @@ int main()
     testDefaultStateIsValid();
     testInvalidDayNumberIsDetected();
     testInvalidMinuteOfDayIsDetected();
+    testActiveCharacterMustExist();
     testMultipleTimeIssuesAreReported();
     testCharacterIntegrityIssueIsIncluded();
     testInvalidScenarioWaitIsDetected();
