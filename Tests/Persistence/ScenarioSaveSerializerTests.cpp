@@ -102,6 +102,10 @@ void testWaitStatesRoundTrip()
     choice.waitState = PlayerChoiceWait{"main_choices", "after_choice"};
     source.scenarios.instances.push_back(std::move(choice));
 
+    auto dialogue = makeInstance("dialogue", "story", "line", "");
+    dialogue.waitState = ContinueWait{"A line to display.", "after_line"};
+    source.scenarios.instances.push_back(std::move(dialogue));
+
     auto time = makeInstance("time", "clock", "wait_until", "");
     time.waitState = GameTimeWait{2885, "after_time"};
     source.scenarios.instances.push_back(std::move(time));
@@ -117,19 +121,24 @@ void testWaitStatesRoundTrip()
 
     GameState restored;
     require(serializer.deserialize(encoded, restored, error));
-    require(restored.scenarios.instances.size() == 3);
+    require(restored.scenarios.instances.size() == 4);
 
     const auto& restoredChoice = restored.scenarios.instances[0].waitState;
     require(std::holds_alternative<PlayerChoiceWait>(restoredChoice));
     require(std::get<PlayerChoiceWait>(restoredChoice).choiceSetId == "main_choices");
     require(std::get<PlayerChoiceWait>(restoredChoice).resumePointId == "after_choice");
 
-    const auto& restoredTime = restored.scenarios.instances[1].waitState;
+    const auto& restoredDialogue = restored.scenarios.instances[1].waitState;
+    require(std::holds_alternative<ContinueWait>(restoredDialogue));
+    require(std::get<ContinueWait>(restoredDialogue).text == "A line to display.");
+    require(std::get<ContinueWait>(restoredDialogue).resumePointId == "after_line");
+
+    const auto& restoredTime = restored.scenarios.instances[2].waitState;
     require(std::holds_alternative<GameTimeWait>(restoredTime));
     require(std::get<GameTimeWait>(restoredTime).targetGameMinute == 2885);
     require(std::get<GameTimeWait>(restoredTime).resumePointId == "after_time");
 
-    const auto& restoredEvent = restored.scenarios.instances[2].waitState;
+    const auto& restoredEvent = restored.scenarios.instances[3].waitState;
     require(std::holds_alternative<EventWait>(restoredEvent));
     require(std::get<EventWait>(restoredEvent).eventId == "npc_arrived");
     require(std::get<EventWait>(restoredEvent).resumePointId == "after_event");
