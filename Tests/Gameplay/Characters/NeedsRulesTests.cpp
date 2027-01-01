@@ -1,4 +1,6 @@
 #include "Engine/Gameplay/Characters/NeedsTimeProcessor.h"
+#include "Engine/Gameplay/Characters/CharacterEffectsSystem.h"
+#include "Engine/Gameplay/Characters/CharacterRepository.h"
 #include "Engine/Gameplay/Characters/ProvinceNeedsRules.h"
 #include "Engine/Gameplay/Characters/ProvinceRestSystem.h"
 #include "Engine/Gameplay/Time/GameTimeCoordinator.h"
@@ -127,28 +129,34 @@ void testGameTimeCoordinatorCountsCrossedHours()
     TimeSystem time(state.time);
     RecordingRules rules;
     NeedsTimeProcessor processor(rules);
-    GameTimeCoordinator gameTime(time, processor);
-    CharacterData character;
+    CharactersState charactersState;
+    CharacterRepository characters(charactersState);
+    CharacterData registeredCharacter;
+    registeredCharacter.identity.id = "hero";
+    require(characters.add(registeredCharacter));
+    CharacterEffectsSystem effects(characters);
+    GameTimeCoordinator gameTime(time, processor, effects);
+    CharacterData* character = characters.find("hero");
 
-    require(gameTime.advanceMinutes(30, character));
+    require(gameTime.advanceMinutes(30, *character));
     require(rules.calls == std::vector<std::string>({"after"}));
     require(gameTime.minuteOfDay() == 8 * 60 + 30);
 
     rules.calls.clear();
-    require(gameTime.advanceMinutes(60, character));
+    require(gameTime.advanceMinutes(60, *character));
     require(rules.calls == std::vector<std::string>({
         "before", "hour", "after"
     }));
 
     rules.calls.clear();
-    require(gameTime.advanceMinutes(90, character));
+    require(gameTime.advanceMinutes(90, *character));
     require(rules.calls == std::vector<std::string>({
         "before", "hour", "hour", "after"
     }));
     require(gameTime.minuteOfDay() == 11 * 60);
 
     const int previousDay = gameTime.dayNumber();
-    require(!gameTime.advanceMinutes(-1, character));
+    require(!gameTime.advanceMinutes(-1, *character));
     require(gameTime.dayNumber() == previousDay);
     require(gameTime.minuteOfDay() == 11 * 60);
 }
@@ -161,10 +169,16 @@ void testGameTimeCoordinatorHandlesMidnight()
     TimeSystem time(state.time);
     RecordingRules rules;
     NeedsTimeProcessor processor(rules);
-    GameTimeCoordinator gameTime(time, processor);
-    CharacterData character;
+    CharactersState charactersState;
+    CharacterRepository characters(charactersState);
+    CharacterData registeredCharacter;
+    registeredCharacter.identity.id = "hero";
+    require(characters.add(registeredCharacter));
+    CharacterEffectsSystem effects(characters);
+    GameTimeCoordinator gameTime(time, processor, effects);
+    CharacterData* character = characters.find("hero");
 
-    require(gameTime.advanceMinutes(60, character));
+    require(gameTime.advanceMinutes(60, *character));
     require(gameTime.dayNumber() == 2);
     require(gameTime.minuteOfDay() == 30);
     require(rules.calls == std::vector<std::string>({
