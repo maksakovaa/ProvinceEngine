@@ -946,6 +946,51 @@ void testGameApplicationRunsScenarioValidationSuite()
     require(!application.exportScenarioValidationSuiteReport({}).succeeded(),
             "validation report export rejects an empty path");
 
+    const auto ciHistoryPath = directory.path() / "scenario-ci-history.json";
+    const auto ciSummaryPath = directory.path() / "scenario-ci-final.json";
+    auto ciRun = application.runScenarioValidationCi(
+        "ci-build-1", reportPath, ciHistoryPath, ciSummaryPath);
+    require(ciRun.completed() && ciRun.ciPassed(),
+            "unified CI run completes and passes a clean baseline");
+    require(ciRun.validation.scenarios.size() == 1
+                && ciRun.validation.passedCount == 1
+                && ciRun.summary.revision == "ci-build-1"
+                && ciRun.summary.status == ScenarioValidationCiStatus::Passed,
+            "unified CI result returns validation and summary from one run");
+    ScenarioValidationHistory persistedCiHistory;
+    require(ScenarioValidationHistoryFileStorage{}.read(
+                ciHistoryPath, persistedCiHistory).succeeded()
+                && persistedCiHistory.lastRevision() == "ci-build-1",
+            "unified CI run persists regression history");
+    nlohmann::json ciArtifact;
+    {
+        std::ifstream input(ciSummaryPath);
+        require(static_cast<bool>(input), "open unified CI summary artifact");
+        input >> ciArtifact;
+    }
+    require(ciArtifact["revision"] == "ci-build-1"
+                && ciArtifact["status"] == "passed",
+            "unified CI run writes final summary artifact");
+
+    ciRun = application.runScenarioValidationCi(
+        "ci-build-2", reportPath, ciHistoryPath, ciSummaryPath);
+    require(ciRun.completed() && ciRun.ciPassed()
+                && ciRun.summary.revision == "ci-build-2",
+            "unified CI run loads and advances existing history");
+    const auto rejectedCiRun = application.runScenarioValidationCi(
+        "ci-build-2", reportPath, ciHistoryPath, ciSummaryPath);
+    require(rejectedCiRun.status == ScenarioValidationCiRunStatus::HistoryUpdateFailed
+                && persistedCiHistory.lastRevision() == "ci-build-1",
+            "unified CI run rejects duplicate revision without replacing history");
+    const auto badBaselineRun = application.runScenarioValidationCi(
+        "ci-build-3", malformedPath, ciHistoryPath, ciSummaryPath);
+    require(badBaselineRun.status == ScenarioValidationCiRunStatus::BaselineLoadFailed,
+            "unified CI run rejects malformed baseline before validation");
+    const auto failedSummaryRun = application.runScenarioValidationCi(
+        "ci-build-3", reportPath, ciHistoryPath, {});
+    require(failedSummaryRun.status == ScenarioValidationCiRunStatus::InvalidRequest,
+            "unified CI run validates all output paths before modifying history");
+
     ScenarioValidationSuiteReport loadedBaseline;
     const auto baselineLoad =
         application.loadScenarioValidationSuiteReport(reportPath, loadedBaseline);
