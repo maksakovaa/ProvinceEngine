@@ -764,6 +764,57 @@ void testSlotRenameFailurePreservesPreviousMetadata()
             "failed metadata rename preserves game state");
 }
 
+void testDamagedSlotBackupPreservesOriginalAndNeverOverwrites()
+{
+    TemporaryDirectory directory;
+    Fixture fixture(directory.path());
+    const auto source = directory.path() / "broken.sav";
+    const auto backup = std::filesystem::path(source.string() + ".corrupt.bak");
+    const std::string damaged = "{not valid json\\noriginal bytes";
+    {
+        std::ofstream output(source, std::ios::binary);
+        output.write(damaged.data(), static_cast<std::streamsize>(damaged.size()));
+    }
+
+    const auto result = fixture.slots.backupDamagedSlot("broken");
+    require(result.succeeded(), "unreadable slot is backed up");
+    auto readBytes = [](const std::filesystem::path& path) {
+        std::ifstream input(path, std::ios::binary);
+        return std::string(std::istreambuf_iterator<char>(input),
+                           std::istreambuf_iterator<char>());
+    };
+    require(readBytes(source) == damaged,
+            "backup operation leaves original damaged file byte-for-byte intact");
+    require(readBytes(backup) == damaged,
+            "backup contains exact original damaged bytes");
+
+    const std::string sentinel = "do not replace this backup";
+    {
+        std::ofstream output(backup, std::ios::binary | std::ios::trunc);
+        output << sentinel;
+    }
+    const auto second = fixture.slots.backupDamagedSlot("broken");
+    require(!second.succeeded(), "existing recovery backup is not overwritten");
+    require(readBytes(backup) == sentinel,
+            "existing backup remains byte-for-byte unchanged after repeated attempt");
+    require(readBytes(source) == damaged,
+            "repeated backup attempt still preserves original damaged save");
+}
+
+void testHealthySlotCannotBeMarkedAsDamagedBackup()
+{
+    TemporaryDirectory directory;
+    Fixture fixture(directory.path());
+    GameState state;
+    require(fixture.slots.create("healthy", "Healthy", state).succeeded(),
+            "create healthy slot");
+    const auto result = fixture.slots.backupDamagedSlot("healthy");
+    require(!result.succeeded(), "readable slot is not backed up as damaged");
+    require(!std::filesystem::exists(directory.path() / "healthy.sav.corrupt.bak"),
+            "healthy slot does not produce a recovery backup");
+    require(fixture.slots.exists("healthy"), "healthy original slot remains available");
+}
+
 void testRemoveSlot()
 {
     TemporaryDirectory directory;
@@ -825,6 +876,8 @@ int main(int argc, char* argv[])
     testWriteFailureDoesNotReportSuccessfulSave();
     testSlotMetadataRemainsConsistentWhenSaveReplacementFails();
     testSlotRenameFailurePreservesPreviousMetadata();
+    testDamagedSlotBackupPreservesOriginalAndNeverOverwrites();
+    testHealthySlotCannotBeMarkedAsDamagedBackup();
     testRemoveSlot();
     testInvalidSlotLoadAndRemove();
     std::cout << "All SaveSlotManager tests passed.\n";
