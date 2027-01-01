@@ -151,7 +151,10 @@ void testDialogueInstructionPersistsTextAndResumePoint()
         && run.trace.front().kind == ScenarioTraceEventKind::WaitForContinue);
     const auto* wait = std::get_if<ContinueWait>(
         &state.scenarios.instances.front().waitState);
-    require(wait && wait->text == "A stranger speaks."
+    require(wait && wait->lines.size() == 3 && wait->currentLineIndex == 0
+        && wait->currentLine()
+        && wait->currentLine()->kind == ScenarioTextKind::Narration
+        && wait->currentLine()->text == "The street is quiet."
         && wait->resumePointId == "after_line");
 }
 
