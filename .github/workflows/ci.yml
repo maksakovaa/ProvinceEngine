@@ -61,6 +61,10 @@ jobs:
       - name: Run scenario validation integration tests
         run: ctest --test-dir build --output-on-failure -R ProvinceEngineGameApplicationPersistenceTests
 
+      - name: Validate Province scenario content
+        run: ./ProvinceEngine --validate-scenarios scenario-validation.json
+        working-directory: ${{ github.workspace }}/build
+
       - name: Run complete test suite
         run: ctest --output-on-failure --output-junit ctest-results.xml
         working-directory: ${{ github.workspace }}/build
@@ -73,5 +77,6 @@ jobs:
           if-no-files-found: warn
           path: |
             build/ctest-results.xml
+            build/scenario-validation.json
             build/Testing/Temporary/LastTest.log
             build/Testing/Temporary/LastTestsFailed.log
