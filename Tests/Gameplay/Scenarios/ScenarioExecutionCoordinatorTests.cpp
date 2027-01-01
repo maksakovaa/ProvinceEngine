@@ -104,6 +104,52 @@ void testInstructionBudgetDefersRunnableInstance()
     require(state.scenarios.instances.empty());
 }
 
+void testMultipleDeferredRequestsForOneInstanceKeepTheirOrder()
+{
+    ScenarioRegistry registry;
+    require(registry.registerScenario({"story", 1, {"after_text"}})
+        == ScenarioRegistrationStatus::Registered);
+    require(registry.registerFragmentFactory("story", 1, "after_text", finish)
+        == ScenarioFragmentRegistrationStatus::Registered);
+
+    GameState state;
+    addInstance(state, "text", "after_text");
+    auto& instance = state.scenarios.instances.front();
+    ContinueWait wait{
+        {
+            {ScenarioTextKind::Narration, {}, "First."},
+            {ScenarioTextKind::Dialogue, "Speaker", "Second."},
+            {ScenarioTextKind::Narration, {}, "Third."}
+        },
+        "after_text"
+    };
+    wait.currentLineIndex = 1;
+    instance.waitState = std::move(wait);
+
+    ScenarioExecutionCoordinator coordinator{registry};
+    ScenarioExecutionInput firstInput;
+    firstInput.deferredResumeRequests = {
+        {"text", "after_text", ScenarioResumeReason::PlayerContinue, {}},
+        {"text", "after_text", ScenarioResumeReason::PlayerContinue, {}}
+    };
+
+    const auto first = coordinator.process(state, firstInput, 1, 4);
+    require(first.scheduling.processed.size() == 1);
+    require(first.scheduling.processed.front().status
+        == ScenarioResumeStatus::AdvancedTextLine);
+    require(first.scheduling.deferred.size() == 1);
+    require(std::get<ContinueWait>(instance.waitState).currentLineIndex == 2);
+
+    ScenarioExecutionInput secondInput;
+    secondInput.deferredResumeRequests = first.scheduling.deferred;
+    const auto second = coordinator.process(state, secondInput, 1, 4);
+    require(second.scheduling.processed.size() == 1);
+    require(second.scheduling.processed.front().status == ScenarioResumeStatus::Resumed);
+    require(second.runs.size() == 1);
+    require(second.runs.front().status == ScenarioRunStatus::Completed);
+    require(state.scenarios.instances.empty());
+}
+
 void testDispatchBudgetPreservesDeferredResumeRequests()
 {
     ScenarioRegistry registry;
@@ -147,4 +193,5 @@ int main()
     testSignalWakesAndRunsScenarioInOneCycle();
     testInstructionBudgetDefersRunnableInstance();
     testDispatchBudgetPreservesDeferredResumeRequests();
+    testMultipleDeferredRequestsForOneInstanceKeepTheirOrder();
 }
