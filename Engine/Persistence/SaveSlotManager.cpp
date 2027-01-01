@@ -488,27 +488,33 @@ SaveOperationResult SaveSlotManager::getInfo(
 {
     if (m_saveDirectory.empty() || !isValidSlotId(slotId))
         return slotError(SaveErrorCode::InvalidArgument, {},
-                         "A save directory and a valid slot ID are required.");
+                         "A valid slot ID and a non-empty title are required.");
+
+    const auto readInfo = [&]() -> SaveOperationResult {
+        SaveSlotInfo parsed;
+        if (!inspectSlot(slotId, parsed))
+        {
+            return slotError(SaveErrorCode::SaveSlotNotFound,
+                             pathFor(slotId).string(),
+                             "Save slot does not exist or is not a regular file.");
+        }
+
+        info = std::move(parsed);
+        return {};
+    };
 
     std::error_code directoryError;
     if (std::filesystem::is_directory(m_saveDirectory, directoryError) && !directoryError)
     {
         SlotOperationLock operationLock(pathFor(slotId));
         if (!operationLock.acquired()) return operationLock.result();
+
+        // Keep the lock alive through the complete metadata and file-info read.
+        return readInfo();
     }
 
-    SaveSlotInfo parsed;
-    if (!inspectSlot(slotId, parsed))
-    {
-        return slotError(SaveErrorCode::SaveSlotNotFound,
-                         pathFor(slotId).string(),
-                         "Save slot does not exist or is not a regular file.");
-    }
-
-    info = std::move(parsed);
-    return {};
+    return readInfo();
 }
-
 bool SaveSlotManager::exists(std::string_view slotId) const
 {
     if (m_saveDirectory.empty() || !isValidSlotId(slotId))
