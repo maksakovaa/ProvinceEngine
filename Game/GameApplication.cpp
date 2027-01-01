@@ -1395,7 +1395,7 @@ void GameApplication::render()
     StatsHudViewData statsHudData;
     if (!m_gameState.activeCharacterId.empty())
     {
-        if (const auto* character = m_gameContext.characters().find(m_activeCharacterId))
+        if (const auto* character = m_gameContext.characters().find(m_gameState.activeCharacterId))
         {
             statsHudData.characterName = toDebugAscii(character->identity.displayName);
 
