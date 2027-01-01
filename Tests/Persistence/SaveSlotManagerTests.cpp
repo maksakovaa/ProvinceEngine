@@ -516,14 +516,26 @@ void testConcurrentRestoreOperationsAreSerializedAcrossProcesses()
 #endif
             std::this_thread::sleep_for(std::chrono::milliseconds(2));
         }
+        std::error_code markerError;
+        const auto markerSize = std::filesystem::file_size(ready, markerError);
+        std::cerr << "DIAGNOSTIC: timeout waiting for " << processName
+                  << "; marker exists=" << std::filesystem::exists(ready)
+                  << ", marker size=";
+        if (markerError)
+            std::cerr << "unavailable (" << markerError.message() << ")";
+        else
+            std::cerr << markerSize;
 #ifdef _WIN32
         DWORD exitCode = 0;
         if (GetExitCodeProcess(child, &exitCode))
-            std::cerr << "DIAGNOSTIC: timeout waiting for " << processName
-                      << "; process exit code=" << exitCode
-                      << " (STILL_ACTIVE=" << STILL_ACTIVE << "), marker="
-                      << ready.generic_string() << '\n';
+            std::cerr << ", process exit code=" << exitCode
+                      << " (STILL_ACTIVE=" << STILL_ACTIVE << ")";
+        else
+            std::cerr << ", GetExitCodeProcess error=" << GetLastError();
+#else
+        (void)child;
 #endif
+        std::cerr << ", marker=" << ready.generic_string() << '\\n';
         return false;
     };
     if (!waitReady(firstReady, first, "first restore process"))
