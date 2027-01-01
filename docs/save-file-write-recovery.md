@@ -47,3 +47,7 @@ The pre-restoration copy is now written through SaveFileStorage's temporary-file
 ## Restore failure-injection coverage
 
 SaveSlotManager restoration tests inject failures at each durability boundary of the destination write. A temporary restored file-sync failure and an atomic replacement failure must leave the damaged destination byte-for-byte unchanged while retaining the exact `.pre-restore.bak`. A parent-directory synchronization failure occurs after atomic replacement: the operation reports uncertain durability, but the complete restored document is visible and loadable, the preservation copy remains unchanged, and a retry is rejected because the destination is already healthy. These cases distinguish pre-replacement failures from post-replacement durability failures.
+
+## Preservation-copy failure injection
+
+The restore tests also inject failures while publishing the `.pre-restore.bak` itself. A temporary-file sync failure or atomic replacement failure must leave the damaged destination unchanged and must not publish a final preservation copy; a subsequent retry must succeed. A directory-sync failure happens after the preservation copy is visible: restoration stops before replacing the damaged slot, keeps the exact byte-for-byte copy, and permits retry only when that existing copy matches the damaged source.
