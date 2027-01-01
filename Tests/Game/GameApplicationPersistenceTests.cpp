@@ -979,17 +979,28 @@ void testGameApplicationRunsScenarioValidationSuite()
             "unified CI run loads and advances existing history");
     const auto rejectedCiRun = application.runScenarioValidationCi(
         "ci-build-2", reportPath, ciHistoryPath, ciSummaryPath);
+    ScenarioValidationHistory afterDuplicate;
     require(rejectedCiRun.status == ScenarioValidationCiRunStatus::HistoryUpdateFailed
-                && persistedCiHistory.lastRevision() == "ci-build-1",
+                && ScenarioValidationHistoryFileStorage{}.read(
+                    ciHistoryPath, afterDuplicate).succeeded()
+                && afterDuplicate.lastRevision() == "ci-build-2",
             "unified CI run rejects duplicate revision without replacing history");
+    const auto missingBaselinePath = directory.path() / "missing-baseline.json";
     const auto badBaselineRun = application.runScenarioValidationCi(
-        "ci-build-3", malformedPath, ciHistoryPath, ciSummaryPath);
+        "ci-build-3", missingBaselinePath, ciHistoryPath, ciSummaryPath);
     require(badBaselineRun.status == ScenarioValidationCiRunStatus::BaselineLoadFailed,
-            "unified CI run rejects malformed baseline before validation");
+            "unified CI run rejects missing baseline before validation");
     const auto failedSummaryRun = application.runScenarioValidationCi(
         "ci-build-3", reportPath, ciHistoryPath, {});
     require(failedSummaryRun.status == ScenarioValidationCiRunStatus::InvalidRequest,
             "unified CI run validates all output paths before modifying history");
+
+    const auto summaryWriteFailure = application.runScenarioValidationCi(
+        "ci-build-3", reportPath, ciHistoryPath, directory.path());
+    require(summaryWriteFailure.status == ScenarioValidationCiRunStatus::SummaryWriteFailed
+                && summaryWriteFailure.historyFile.succeeded()
+                && application.scenarioValidationHistory().lastRevision() == "ci-build-3",
+            "history remains committed and aligned when summary export fails");
 
     ScenarioValidationSuiteReport loadedBaseline;
     const auto baselineLoad =
