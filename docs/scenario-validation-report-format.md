@@ -63,8 +63,10 @@ baseline.
 
 ## Regression history tracking
 
-`ScenarioValidationHistory` accepts a revision identifier and the regression
-comparison against the previous revision. It tracks each regression by scenario
+`ScenarioValidationHistory` accepts a revision identifier and a regression
+comparison against a chosen reference baseline. For meaningful lifecycle tracking,
+keep that baseline fixed across the revisions being monitored; compare each new
+validation result against the same baseline. It tracks each regression by scenario
 identity, regression kind, and subject. Every accepted revision emits lifecycle
 events:
 
