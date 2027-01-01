@@ -1,6 +1,7 @@
 #pragma once
 
 #include "VariableStore.h"
+#include "ScenarioWaitState.h"
 
 #include <cmath>
 #include <cstdint>
