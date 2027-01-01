@@ -622,6 +622,16 @@ GameApplication::exportScenarioValidationRegressionAgainstBaseline(
         regressionPath, baseline, current);
 }
 
+bool GameApplication::recordScenarioValidationRegressionRevision(
+    std::string revision,
+    const ScenarioValidationSuiteReport& baseline,
+    const ScenarioValidationSuiteReport& current)
+{
+    const auto comparison = compareScenarioValidationReports(baseline, current);
+    return m_scenarioValidationHistory.record(
+        std::move(revision), comparison);
+}
+
 ScenarioValidationRegressionReport GameApplication::compareScenarioValidationReports(
     const ScenarioValidationSuiteReport& baseline,
     const ScenarioValidationSuiteReport& current) const
