@@ -861,6 +861,177 @@ void testHealthySlotCannotBeMarkedAsDamagedBackup()
     require(fixture.slots.exists("healthy"), "healthy original slot remains available");
 }
 
+void testRestoreFromValidatedBackupRequiresConfirmationAndPreservesDamagedOriginal()
+{
+    TemporaryDirectory directory;
+    Fixture fixture(directory.path());
+
+    GameState expected;
+    expected.world.currentLocationId = "recovered-location";
+    require(fixture.slots.create("known_good", "Known good", expected).succeeded(),
+            "create valid recovery source");
+
+    const auto target = directory.path() / "broken_target.sav";
+    const auto preserved = std::filesystem::path(target.string() + ".pre-restore.bak");
+    const std::string damaged = "{damaged original bytes";
+    {
+        std::ofstream output(target, std::ios::binary);
+        output.write(damaged.data(), static_cast<std::streamsize>(damaged.size()));
+    }
+
+    const auto readBytes = [](const std::filesystem::path& path) {
+        std::ifstream input(path, std::ios::binary);
+        return std::string(std::istreambuf_iterator<char>(input),
+                           std::istreambuf_iterator<char>());
+    };
+
+    const auto unconfirmed = fixture.slots.restoreSlotFromBackup(
+        "broken_target", directory.path() / "known_good.sav");
+    require(!unconfirmed.succeeded(),
+            "replacing an existing damaged slot requires explicit confirmation");
+    require(readBytes(target) == damaged,
+            "unconfirmed restore leaves damaged original unchanged");
+    require(!std::filesystem::exists(preserved),
+            "unconfirmed restore does not create preservation copy");
+
+    const auto restored = fixture.slots.restoreSlotFromBackup(
+        "broken_target", directory.path() / "known_good.sav", true);
+    require(restored.succeeded(), "confirmed restore from valid backup succeeds");
+    require(readBytes(preserved) == damaged,
+            "confirmed restore preserves exact damaged original bytes");
+    require(readBytes(directory.path() / "known_good.sav")
+                == readBytes(target),
+            "restore copies the exact validated backup document");
+
+    GameState loaded;
+    require(fixture.slots.load("broken_target", loaded).succeeded(),
+            "restored slot is loadable");
+    require(loaded.world.currentLocationId == "recovered-location",
+            "restored slot contains backup game state");
+}
+
+void testRestoreRejectsInvalidBackupAndHealthyDestination()
+{
+    TemporaryDirectory directory;
+    Fixture fixture(directory.path());
+
+    const auto target = directory.path() / "damaged.sav";
+    const auto invalidBackup = directory.path() / "invalid-backup.sav";
+    const std::string damaged = "{keep this damaged original";
+    {
+        std::ofstream output(target, std::ios::binary);
+        output << damaged;
+    }
+    {
+        std::ofstream output(invalidBackup, std::ios::binary);
+        output << "not a valid save";
+    }
+
+    const auto invalid = fixture.slots.restoreSlotFromBackup(
+        "damaged", invalidBackup, true);
+    require(!invalid.succeeded(), "invalid backup is rejected");
+    std::ifstream targetInput(target, std::ios::binary);
+    const std::string afterInvalid{std::istreambuf_iterator<char>(targetInput),
+                                   std::istreambuf_iterator<char>()};
+    require(afterInvalid == damaged,
+            "invalid backup cannot change damaged destination");
+    require(!std::filesystem::exists(target.string() + ".pre-restore.bak"),
+            "invalid backup does not trigger preservation or replacement");
+
+    GameState state;
+    state.world.currentLocationId = "healthy-target";
+    require(fixture.slots.create("healthy_target", "Healthy", state).succeeded(),
+            "create healthy destination");
+    const auto healthy = fixture.slots.restoreSlotFromBackup(
+        "healthy_target", invalidBackup, true);
+    require(!healthy.succeeded(),
+            "recovery never replaces a healthy destination slot");
+    GameState loaded;
+    require(fixture.slots.load("healthy_target", loaded).succeeded(),
+            "healthy destination remains loadable");
+    require(loaded.world.currentLocationId == "healthy-target",
+            "healthy destination state remains unchanged");
+}
+
+void testRestoreDoesNotOverwriteExistingPreRestoreBackup()
+{
+    TemporaryDirectory directory;
+    Fixture fixture(directory.path());
+    GameState state;
+    state.world.currentLocationId = "backup-state";
+    require(fixture.slots.create("restore_source", "Source", state).succeeded(),
+            "create restore source");
+
+    const auto target = directory.path() / "damaged_again.sav";
+    const auto preserved = std::filesystem::path(target.string() + ".pre-restore.bak");
+    const std::string damaged = "{original damaged bytes";
+    const std::string sentinel = "existing protected preservation copy";
+    { std::ofstream output(target, std::ios::binary); output << damaged; }
+    { std::ofstream output(preserved, std::ios::binary); output << sentinel; }
+
+    const auto result = fixture.slots.restoreSlotFromBackup(
+        "damaged_again", directory.path() / "restore_source.sav", true);
+    require(!result.succeeded(),
+            "restore fails rather than overwriting an existing preservation backup");
+
+    const auto readBytes = [](const std::filesystem::path& path) {
+        std::ifstream input(path, std::ios::binary);
+        return std::string(std::istreambuf_iterator<char>(input),
+                           std::istreambuf_iterator<char>());
+    };
+    require(readBytes(target) == damaged,
+            "failed restore leaves original damaged slot unchanged");
+    require(readBytes(preserved) == sentinel,
+            "existing preservation backup remains unchanged");
+}
+
+void testRestoreToMissingSlotAndReplacementFailureAreSafe()
+{
+    TemporaryDirectory directory;
+    Fixture normal(directory.path());
+    GameState expected;
+    expected.world.currentLocationId = "newly-restored";
+    require(normal.slots.create("restore_source", "Source", expected).succeeded(),
+            "create source for missing destination restore");
+    const auto missingRestore = normal.slots.restoreSlotFromBackup(
+        "new_destination", directory.path() / "restore_source.sav");
+    require(missingRestore.succeeded(),
+            "valid backup can restore a missing slot without replacement confirmation");
+    GameState loaded;
+    require(normal.slots.load("new_destination", loaded).succeeded(),
+            "newly restored slot loads");
+    require(loaded.world.currentLocationId == "newly-restored",
+            "newly restored slot has backup state");
+
+    const auto damagedTarget = directory.path() / "write_failure_target.sav";
+    const std::string damaged = "{preserve on write failure";
+    { std::ofstream output(damagedTarget, std::ios::binary); output << damaged; }
+
+    SaveFileStorageHooks hooks;
+    hooks.replaceFile = [](const std::filesystem::path&,
+                           const std::filesystem::path&) {
+        return SaveOperationResult({SaveError{
+            SaveErrorCode::FileWriteFailed, {}, {},
+            "injected recovery replacement failure"}});
+    };
+    Fixture failing(directory.path(), std::move(hooks));
+    const auto failed = failing.slots.restoreSlotFromBackup(
+        "write_failure_target", directory.path() / "restore_source.sav", true);
+    require(!failed.succeeded(), "injected restore replacement failure is reported");
+
+    std::ifstream targetInput(damagedTarget, std::ios::binary);
+    const std::string after{std::istreambuf_iterator<char>(targetInput),
+                            std::istreambuf_iterator<char>()};
+    require(after == damaged,
+            "failed atomic replacement leaves damaged destination unchanged");
+    std::ifstream preservedInput(damagedTarget.string() + ".pre-restore.bak",
+                                 std::ios::binary);
+    const std::string preserved{std::istreambuf_iterator<char>(preservedInput),
+                                std::istreambuf_iterator<char>()};
+    require(preserved == damaged,
+            "failed restore retains exact pre-restoration copy");
+}
+
 void testRemoveSlot()
 {
     TemporaryDirectory directory;
@@ -926,6 +1097,10 @@ int main(int argc, char* argv[])
     testDiagnoseHealthyAndMissingSlots();
     testDamagedSlotBackupPreservesOriginalAndNeverOverwrites();
     testHealthySlotCannotBeMarkedAsDamagedBackup();
+    testRestoreFromValidatedBackupRequiresConfirmationAndPreservesDamagedOriginal();
+    testRestoreRejectsInvalidBackupAndHealthyDestination();
+    testRestoreDoesNotOverwriteExistingPreRestoreBackup();
+    testRestoreToMissingSlotAndReplacementFailureAreSafe();
     testRemoveSlot();
     testInvalidSlotLoadAndRemove();
     std::cout << "All SaveSlotManager tests passed.\n";
