@@ -60,6 +60,118 @@ std::filesystem::path makeTemporaryPath(
     return temporary;
 }
 
+struct TemporaryWriteResult
+{
+    bool created = false;
+    SaveOperationResult result;
+};
+
+TemporaryWriteResult writeTemporaryFile(
+    const std::filesystem::path& path,
+    std::string_view contents)
+{
+#ifdef _WIN32
+    HANDLE file = CreateFileW(
+        path.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW,
+        FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (file == INVALID_HANDLE_VALUE)
+    {
+        const DWORD error = GetLastError();
+        if (error == ERROR_FILE_EXISTS || error == ERROR_ALREADY_EXISTS)
+            return {};
+        return {false, makeError(
+            SaveErrorCode::FileWriteFailed, path,
+            "The temporary save file could not be created (Windows error "
+                + std::to_string(error) + ").")};
+    }
+
+    std::size_t offset = 0;
+    while (offset < contents.size())
+    {
+        const auto chunkSize = static_cast<DWORD>(std::min(
+            contents.size() - offset,
+            static_cast<std::size_t>(std::numeric_limits<DWORD>::max())));
+        DWORD written = 0;
+        if (!WriteFile(file, contents.data() + offset, chunkSize,
+                       &written, nullptr) || written == 0)
+        {
+            const DWORD error = GetLastError();
+            CloseHandle(file);
+            removeTemporaryFile(path);
+            return {true, makeError(
+                SaveErrorCode::FileWriteFailed, path,
+                "The temporary save file could not be written (Windows error "
+                    + std::to_string(error) + ").")};
+        }
+        offset += written;
+    }
+
+    if (!CloseHandle(file))
+    {
+        const DWORD error = GetLastError();
+        removeTemporaryFile(path);
+        return {true, makeError(
+            SaveErrorCode::FileWriteFailed, path,
+            "The temporary save file could not be closed (Windows error "
+                + std::to_string(error) + ").")};
+    }
+#else
+    const int descriptor = ::open(
+        path.c_str(), O_WRONLY | O_CREAT | O_EXCL, S_IRUSR | S_IWUSR);
+    if (descriptor < 0)
+    {
+        if (errno == EEXIST)
+            return {};
+        return {false, makeError(
+            SaveErrorCode::FileWriteFailed, path,
+            "The temporary save file could not be created: "
+                + std::string(std::strerror(errno)))};
+    }
+
+    std::size_t offset = 0;
+    while (offset < contents.size())
+    {
+        const auto chunkSize = std::min(
+            contents.size() - offset,
+            static_cast<std::size_t>(std::numeric_limits<ssize_t>::max()));
+        const auto written = ::write(
+            descriptor, contents.data() + offset, chunkSize);
+        if (written < 0)
+        {
+            if (errno == EINTR)
+                continue;
+            const int error = errno;
+            ::close(descriptor);
+            removeTemporaryFile(path);
+            return {true, makeError(
+                SaveErrorCode::FileWriteFailed, path,
+                "The temporary save file could not be written: "
+                    + std::string(std::strerror(error)))};
+        }
+        if (written == 0)
+        {
+            ::close(descriptor);
+            removeTemporaryFile(path);
+            return {true, makeError(
+                SaveErrorCode::FileWriteFailed, path,
+                "The temporary save file write made no progress.")};
+        }
+        offset += static_cast<std::size_t>(written);
+    }
+
+    if (::close(descriptor) != 0)
+    {
+        const int error = errno;
+        removeTemporaryFile(path);
+        return {true, makeError(
+            SaveErrorCode::FileWriteFailed, path,
+            "The temporary save file could not be closed: "
+                + std::string(std::strerror(error)))};
+    }
+#endif
+    return {true, {}};
+}
+
 
 SaveOperationResult syncFileToDisk(
     const std::filesystem::path& path)
@@ -237,75 +349,25 @@ SaveOperationResult SaveFileStorage::write(
         }
     }
 
-    // The temporary file is kept beside the target so the final rename stays
-    // on the same filesystem. The application currently writes saves from a
-    // single process; the counter also avoids collisions between its writes.
+    // Create the temporary file exclusively. A candidate is never opened
+    // with truncation, so a collision cannot overwrite another writer's file.
     std::filesystem::path temporaryPath;
     bool temporaryCreated = false;
 
     for (int attempt = 0; attempt < 32; ++attempt)
     {
         temporaryPath = makeTemporaryPath(path);
-
-        filesystemError.clear();
-        const bool exists = std::filesystem::exists(
-            temporaryPath, filesystemError);
-
-        if (filesystemError)
+        auto temporaryWrite = writeTemporaryFile(temporaryPath, contents);
+        if (!temporaryWrite.created)
         {
-            return makeError(
-                SaveErrorCode::FileWriteFailed,
-                path,
-                "The temporary file path could not be checked: "
-                    + filesystemError.message());
+            if (temporaryWrite.result.succeeded())
+                continue; // Candidate already exists; try another unique name.
+            return temporaryWrite.result;
         }
-
-        if (exists)
-            continue;
-
-        std::ofstream output(
-            temporaryPath,
-            std::ios::binary | std::ios::out | std::ios::trunc);
-
-        if (!output.is_open())
-            continue;
 
         temporaryCreated = true;
-
-        std::size_t offset = 0;
-        const auto maxChunk = static_cast<std::size_t>(
-            std::numeric_limits<std::streamsize>::max());
-
-        while (offset < contents.size())
-        {
-            const std::size_t chunkSize =
-                std::min(maxChunk, contents.size() - offset);
-
-            output.write(
-                contents.data() + offset,
-                static_cast<std::streamsize>(chunkSize));
-
-            if (!output)
-                break;
-
-            offset += chunkSize;
-        }
-
-        output.flush();
-        const bool writeSucceeded = output.good();
-        output.close();
-        const bool closeSucceeded = !output.fail();
-
-        if (!writeSucceeded || !closeSucceeded
-            || offset != contents.size())
-        {
-            removeTemporaryFile(temporaryPath);
-            return makeError(
-                SaveErrorCode::FileWriteFailed,
-                path,
-                "The temporary save file could not be written completely.");
-        }
-
+        if (!temporaryWrite.result.succeeded())
+            return temporaryWrite.result;
         break;
     }
 
