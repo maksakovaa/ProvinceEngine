@@ -7,6 +7,7 @@
 enum class ScenarioResumeReason
 {
     PlayerChoice,
+    PlayerContinue,
     GameTime,
     Event
 };
@@ -30,6 +31,12 @@ struct PlayerChoiceWait
     std::string resumePointId;
 };
 
+struct ContinueWait
+{
+    std::string text;
+    std::string resumePointId;
+};
+
 struct GameTimeWait
 {
     // Absolute in-game minute, with day 1 minute 0 represented by zero.
@@ -46,5 +53,6 @@ struct EventWait
 using ScenarioWaitState = std::variant<
     NoScenarioWait,
     PlayerChoiceWait,
+    ContinueWait,
     GameTimeWait,
     EventWait>;
