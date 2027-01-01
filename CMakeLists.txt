@@ -128,6 +128,25 @@ if(BUILD_TESTING)
         COMMAND ProvinceEngineGameScreenLayoutTests
     )
 
+    add_executable(ProvinceEngineStatsHudTests
+        Tests/Presentation/StatsHudTests.cpp
+    )
+
+    target_include_directories(ProvinceEngineStatsHudTests
+        PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}
+    )
+
+    target_link_libraries(ProvinceEngineStatsHudTests
+        PRIVATE
+            SDL3::SDL3
+    )
+
+    add_test(
+        NAME ProvinceEngineStatsHudTests
+        COMMAND ProvinceEngineStatsHudTests
+    )
+
     add_executable(ProvinceEngineChoiceAvailabilityTests
         Tests/Gameplay/Actions/ChoiceAvailabilityTests.cpp
         Engine/Gameplay/Actions/ChoiceAvailabilityService.cpp
