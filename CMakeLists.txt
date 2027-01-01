@@ -346,6 +346,21 @@ if(BUILD_TESTING)
         COMMAND ProvinceEngineScenarioGraphPathGeneratorTests
     )
 
+    add_executable(ProvinceEngineScenarioValidationHistoryTests
+        Tests/Gameplay/Scenarios/ScenarioValidationHistoryTests.cpp
+        Engine/Gameplay/Scenarios/ScenarioValidationHistory.cpp
+    )
+
+    target_include_directories(ProvinceEngineScenarioValidationHistoryTests
+        PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}
+    )
+
+    add_test(
+        NAME ProvinceEngineScenarioValidationHistoryTests
+        COMMAND ProvinceEngineScenarioValidationHistoryTests
+    )
+
     add_executable(ProvinceEngineScenarioTestReadinessAnalyzerTests
         Tests/Gameplay/Scenarios/ScenarioTestReadinessAnalyzerTests.cpp
         Engine/Gameplay/Scenarios/ScenarioTestReadinessAnalyzer.cpp
