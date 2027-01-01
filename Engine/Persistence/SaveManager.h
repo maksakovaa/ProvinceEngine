@@ -26,7 +26,8 @@ public:
     SaveOperationResult registerFormatMigration(
         std::uint32_t fromVersion,
         SaveDocumentMigrationRegistry::Migration migration);
-\n    // Prevents further changes to both persistence registries.
+
+    // Prevents further changes to both persistence registries.
     SaveOperationResult finalizeRegistration();
 
     bool registrationFinalized() const noexcept
