@@ -1,6 +1,7 @@
 #include "SaveManager.h"
 
 #include <cstdint>
+#include <exception>
 
 #include <limits>
 #include <string>
