@@ -8,6 +8,8 @@
 #include "CharacterRestState.h"
 #include "CharacterEffect.h"
 
+#include <vector>
+
 // Persistent, presentation-independent data describing one character.
 struct CharacterData
 {
