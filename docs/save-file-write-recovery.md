@@ -51,3 +51,9 @@ SaveSlotManager restoration tests inject failures at each durability boundary of
 ## Preservation-copy failure injection
 
 The restore tests also inject failures while publishing the `.pre-restore.bak` itself. A temporary-file sync failure or atomic replacement failure must leave the damaged destination unchanged and must not publish a final preservation copy; a subsequent retry must succeed. A directory-sync failure happens after the preservation copy is visible: restoration stops before replacing the damaged slot, keeps the exact byte-for-byte copy, and permits retry only when that existing copy matches the damaged source.
+
+## Per-slot mutation locks
+
+SaveSlotManager serializes operations that can change a slot or its recovery artifacts: create, save, rename, remove, damaged-slot backup, and explicit restore. Each operation acquires an exclusive OS-level lock associated with the slot before inspecting or changing its files. Linux uses flock on a no-follow regular lock file; Windows uses LockFileEx on a handle opened without following reparse points. The lock file is deliberately persistent: deleting it after unlock could let concurrent processes lock different file objects under the same name. Lock files use a non-.sav suffix and are ignored by normal slot discovery. Process termination releases the OS lock automatically.
+
+A process-level regression test pauses one restore after it has acquired the slot lock, starts a second restore for the same slot, verifies that the second process remains blocked, then releases the first. The first restore commits the validated save; the second then observes a healthy destination and refuses to replace it. The final slot remains complete and loadable.
