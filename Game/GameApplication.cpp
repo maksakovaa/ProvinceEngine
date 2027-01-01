@@ -1399,16 +1399,13 @@ void GameApplication::render()
         {
             statsHudData.characterName = toDebugAscii(character->identity.displayName);
 
-            statsHudData.metrics.push_back({
-                "Food", character->needs.food, 0});
-            statsHudData.metrics.push_back({
-                "Water", character->needs.water, 0});
-            statsHudData.metrics.push_back({
-                "Energy", character->needs.energy, 0});
-            statsHudData.metrics.push_back({
-                "Health", character->condition.health, 0});
-            statsHudData.metrics.push_back({
-                "Mood", character->condition.mood, 0});
+            statsHudData.primaryMetrics = {
+                {"food", "Food", character->needs.food, 10, true},
+                {"water", "Water", character->needs.water, 20, true},
+                {"energy", "Energy", character->needs.energy, 30, true},
+                {"health", "Health", character->condition.health, 40, true},
+                {"mood", "Mood", character->condition.mood, 50, true}
+            };
 
             std::vector<std::pair<std::string, int>> attributes(
                 character->attributes.values.begin(),
@@ -1423,8 +1420,8 @@ void GameApplication::render()
 
             for (const auto& [id, value] : attributes)
             {
-                statsHudData.metrics.push_back({
-                    toDebugAscii(id), value, 0});
+                statsHudData.additionalMetrics.push_back({
+                    id, toDebugAscii(id), value, 0, true});
             }
         }
     }
