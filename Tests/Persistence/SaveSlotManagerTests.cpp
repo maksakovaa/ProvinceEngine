@@ -150,11 +150,19 @@ int runSlotCrashChild(int argc, char* argv[])
             (directory / "slot_restore_crash.sav").string() + ".pre-restore.bak");
         hooks.syncFile = [ready, preserved](
             const std::filesystem::path& temporary) {
-            if (temporary.string().rfind(preserved.string() + ".tmp-", 0) != 0)
+            auto preservationPrefix = preserved.filename().native();
+            preservationPrefix += std::filesystem::path(".tmp-").native();
+            if (temporary.parent_path() != preserved.parent_path()
+                || temporary.filename().native().rfind(preservationPrefix, 0) != 0)
                 return SaveOperationResult{};
             {
                 std::ofstream signal(ready, std::ios::binary);
                 signal << "ready";
+                signal.close();
+                if (!signal.good())
+                    return SaveOperationResult({SaveError{
+                        SaveErrorCode::FileWriteFailed, {}, ready.string(),
+                        "Could not signal restore lock ownership."}});
             }
             const auto release = std::filesystem::path(ready.string() + ".release");
             while (!std::filesystem::exists(release))
