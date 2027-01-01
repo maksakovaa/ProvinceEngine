@@ -112,6 +112,7 @@ struct ScenarioChoicePresentation
     std::string scenarioId;
     std::string choiceSetId;
     std::string resumePointId;
+    std::string prompt;
     std::vector<ChoiceOption> options;
 };
 
