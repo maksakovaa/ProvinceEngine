@@ -500,7 +500,7 @@ void testConcurrentRestoreOperationsAreSerializedAcrossProcesses()
                 if (GetExitCodeProcess(child, &exitCode))
                     std::cerr << "DIAGNOSTIC: " << processName
                               << " exited before ready marker; exit code="
-                              << exitCode << ", marker=" << ready.u8string() << '\n';
+                              << exitCode << ", marker=" << ready.generic_string() << '\n';
                 else
                     std::cerr << "DIAGNOSTIC: " << processName
                               << " exited before ready marker; GetExitCodeProcess failed, error="
@@ -522,7 +522,7 @@ void testConcurrentRestoreOperationsAreSerializedAcrossProcesses()
             std::cerr << "DIAGNOSTIC: timeout waiting for " << processName
                       << "; process exit code=" << exitCode
                       << " (STILL_ACTIVE=" << STILL_ACTIVE << "), marker="
-                      << ready.u8string() << '\n';
+                      << ready.generic_string() << '\n';
 #endif
         return false;
     };
