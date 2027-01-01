@@ -1322,6 +1322,55 @@ void testRestoreToMissingSlotAndReplacementFailureAreSafe()
 }
 
 
+
+void testRestoreRejectsSymlinkRecoverySourceAndDestination()
+{
+    TemporaryDirectory directory;
+    const auto root = directory.path();
+    Fixture fixture(root);
+    GameState sourceState;
+    sourceState.world.currentLocationId = "symlink-source-state";
+    require(fixture.slots.create("real_source", "Real source", sourceState).succeeded(),
+            "create real recovery source");
+
+    const auto sourceLink = root / "source-link.sav";
+    std::error_code linkError;
+    std::filesystem::create_symlink(root / "real_source.sav", sourceLink, linkError);
+    if (!linkError)
+    {
+        const auto rejected = fixture.slots.restoreSlotFromBackup(
+            "missing_from_symlink", sourceLink);
+        require(!rejected.succeeded(),
+                "recovery rejects a symlink as its source");
+        require(rejected.errors().front().code == SaveErrorCode::InvalidArgument,
+                "symlink recovery source reports InvalidArgument");
+        require(!fixture.slots.exists("missing_from_symlink"),
+                "rejected symlink source does not create destination");
+    }
+
+    const auto externalTarget = root / "external-target.sav";
+    const std::string externalBytes = "{external file must not be replaced";
+    { std::ofstream output(externalTarget, std::ios::binary); output << externalBytes; }
+    const auto destinationLink = root / "linked_destination.sav";
+    linkError.clear();
+    std::filesystem::create_symlink(externalTarget, destinationLink, linkError);
+    if (!linkError)
+    {
+        const auto rejected = fixture.slots.restoreSlotFromBackup(
+            "linked_destination", root / "real_source.sav", true);
+        require(!rejected.succeeded(),
+                "recovery rejects a symlink destination");
+        std::ifstream input(externalTarget, std::ios::binary);
+        const std::string after{std::istreambuf_iterator<char>(input),
+                                std::istreambuf_iterator<char>()};
+        require(after == externalBytes,
+                "rejected symlink destination leaves external target unchanged");
+        require(!std::filesystem::exists(
+                    destinationLink.string() + ".pre-restore.bak"),
+                "rejected symlink destination creates no preservation copy");
+    }
+}
+
 void testRestoreFileSyncFailurePreservesDamagedSlotAndBackup()
 {
     TemporaryDirectory directory;
@@ -1558,6 +1607,7 @@ int main(int argc, char* argv[])
     testRestoreRejectsInvalidBackupAndHealthyDestination();
     testRestoreDoesNotOverwriteExistingPreRestoreBackup();
     testRestoreToMissingSlotAndReplacementFailureAreSafe();
+    testRestoreRejectsSymlinkRecoverySourceAndDestination();
     testRestoreFileSyncFailurePreservesDamagedSlotAndBackup();
     testRestoreAtomicReplaceFailurePreservesDamagedSlotAndBackup();
     testRestoreDirectorySyncFailureReportsVisibleCompleteReplacement();
