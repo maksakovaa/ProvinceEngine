@@ -1,5 +1,7 @@
 #include "Engine/Persistence/SaveDocumentMigrationRegistry.h"
 
+#include <nlohmann/json.hpp>
+
 #include <cstdlib>
 #include <iostream>
 #include <limits>
