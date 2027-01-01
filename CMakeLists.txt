@@ -52,6 +52,9 @@ add_executable(ProvinceEngine
     Engine/Gameplay/Scenarios/ScenarioValidationHistoryJsonExporter.cpp
     Engine/Gameplay/Scenarios/ScenarioValidationHistoryJsonLoader.cpp
     Engine/Gameplay/Scenarios/ScenarioValidationHistoryFileStorage.cpp
+    Engine/Gameplay/Scenarios/ScenarioValidationCiSummary.cpp
+    Engine/Gameplay/Scenarios/ScenarioValidationCiSummaryJsonExporter.cpp
+    Engine/Gameplay/Scenarios/ScenarioValidationCiSummaryFileStorage.cpp
     Engine/Gameplay/Scenarios/ScenarioScheduler.cpp
     Engine/Gameplay/Scenarios/ScenarioWaitResolver.cpp
     Engine/Gameplay/Scenarios/ScenarioWakeupCoordinator.cpp
@@ -372,6 +375,37 @@ if(BUILD_TESTING)
     add_test(
         NAME ProvinceEngineScenarioValidationHistoryTests
         COMMAND ProvinceEngineScenarioValidationHistoryTests
+    )
+
+    add_executable(ProvinceEngineScenarioValidationCiSummaryTests
+        Tests/Gameplay/Scenarios/ScenarioValidationCiSummaryTests.cpp
+        Engine/Gameplay/Scenarios/ScenarioValidationCiSummary.cpp
+        Engine/Gameplay/Scenarios/ScenarioValidationCiSummaryJsonExporter.cpp
+        Engine/Gameplay/Scenarios/ScenarioValidationCiSummaryFileStorage.cpp
+        Engine/Gameplay/Scenarios/ScenarioValidationHistory.cpp
+        Engine/Gameplay/Scenarios/ScenarioValidationRegressionAnalyzer.cpp
+        Engine/Gameplay/Scenarios/ScenarioValidationSuiteReportFileStorage.cpp
+        Engine/Gameplay/Scenarios/ScenarioValidationSuiteJsonExporter.cpp
+        Engine/Gameplay/Scenarios/ScenarioValidationSuiteJsonLoader.cpp
+        Engine/Gameplay/Scenarios/ScenarioValidationHistoryJsonExporter.cpp
+        Engine/Gameplay/Scenarios/ScenarioValidationHistoryJsonLoader.cpp
+        Engine/Gameplay/Scenarios/ScenarioValidationHistoryFileStorage.cpp
+        Engine/Persistence/SaveFileStorage.cpp
+    )
+
+    target_include_directories(ProvinceEngineScenarioValidationCiSummaryTests
+        PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}
+    )
+
+    target_link_libraries(ProvinceEngineScenarioValidationCiSummaryTests
+        PRIVATE
+            nlohmann_json::nlohmann_json
+    )
+
+    add_test(
+        NAME ProvinceEngineScenarioValidationCiSummaryTests
+        COMMAND ProvinceEngineScenarioValidationCiSummaryTests
     )
 
     add_executable(ProvinceEngineScenarioTestReadinessAnalyzerTests
@@ -917,6 +951,9 @@ if(BUILD_TESTING)
         Engine/Gameplay/Scenarios/ScenarioValidationHistoryJsonExporter.cpp
         Engine/Gameplay/Scenarios/ScenarioValidationHistoryJsonLoader.cpp
         Engine/Gameplay/Scenarios/ScenarioValidationHistoryFileStorage.cpp
+        Engine/Gameplay/Scenarios/ScenarioValidationCiSummary.cpp
+        Engine/Gameplay/Scenarios/ScenarioValidationCiSummaryJsonExporter.cpp
+        Engine/Gameplay/Scenarios/ScenarioValidationCiSummaryFileStorage.cpp
         Engine/Core/GameLoop/GameLoop.cpp
         Engine/Gameplay/Characters/CharacterRepository.cpp
         Engine/Gameplay/Characters/CharacterRelationshipsRepository.cpp
