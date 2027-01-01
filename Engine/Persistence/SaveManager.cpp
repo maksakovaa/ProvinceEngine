@@ -1,4 +1,6 @@
-#include "SaveManager.h"\n\n#include <cstdint>
+#include "SaveManager.h"
+
+#include <cstdint>
 
 #include <limits>
 #include <string>
