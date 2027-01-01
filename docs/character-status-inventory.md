@@ -44,19 +44,17 @@ The old numeric comments are not the actual array positions.
 | 23 | `debt` | `debt` | financial reminder |
 | 24 | `work` | `work` | work schedule |
 | 25 | `info` | `info` | quest/task reminder |
-| 26 | `vagina_estrus` | `vagina_estrus` | cycle state |
-| 27 | `vagina_issues` | `vagina_issues` | disease state |
-| 28 | `rose` | `rose` | meeting reminder |
-| 29 | `hangover` | `hangover` | after-effect |
-| 30 | `closed_door` | `closed_door` | schedule/promise |
-| 31 | `tryst_house` | `tryst_house` | meeting reminder |
-| 32 | `christmas` | `christmas` | calendar event |
-| 33 | `no_alcohol` | `no_alcohol` | gameplay commitment |
-| 34 | `bad_sex` | `bad_sex` | gameplay condition |
-| 35 | `gel_rubbing` | `gel_rubbing` | active-use reminder |
-| 36 | `pregnancy` | `pregnancy` | pregnancy state |
-| 37 | `bell` | `bell` | vacation reminder |
-| 38 | `bugs` | `bugs` | debug-only |
+| 26 | `vagina_issues` | `vagina_issues` | disease state |
+| 27 | `rose` | `rose` | meeting reminder |
+| 28 | `hangover` | `hangover` | after-effect |
+| 29 | `closed_door` | `closed_door` | schedule/promise |
+| 30 | `tryst_house` | `tryst_house` | meeting reminder |
+| 31 | `christmas` | `christmas` | calendar event |
+| 32 | `no_alcohol` | `no_alcohol` | gameplay commitment |
+| 33 | `gel_rubbing` | `gel_rubbing` | active-use reminder |
+| 34 | `pregnancy` | `pregnancy` | pregnancy state |
+| 35 | `bell` | `bell` | vacation reminder |
+| 36 | `bugs` | `bugs` | debug-only |
 
 The QSP renderer emits non-empty entries in array order. The first eleven
 visible entries go to the primary strip; remaining entries go to a secondary
@@ -93,7 +91,9 @@ strip.
 - `work`: aggregates job/day/hour predicates; one overdue branch updates the
   legacy missed-shift counter.
 - `info`: aggregates office assignment and quest-stage reminders.
-- `vagina_estrus`: shown when the cycle counter reaches its threshold.
+- `vagina_estrus`: the display condition exists, but its `ind_vagina_estrus`
+  position assignment is commented out in this `set_statuses` implementation.
+  Treat this as an unresolved legacy inconsistency, not as a valid ordered slot.
 - `vagina_issues`: composed from several disease counters.
 - `rose`: shown for an active date; text changes before/at meeting hour.
 - `PillsAndCondoms`: shown when either related flag is active; icon and text
