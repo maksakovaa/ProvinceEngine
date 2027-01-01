@@ -40,3 +40,43 @@ GameApplication::exportScenarioValidationCiSummary runs a fresh offline
 validation and writes the resulting summary. The revision is taken from the
 loaded/recorded ScenarioValidationHistory; therefore update the history for
 the current revision before exporting the CI summary.
+
+
+## Unified CI operation
+
+Use one call to validate, compare against the baseline, update persisted lifecycle
+history, and export the final summary:
+
+```cpp
+const auto result = application.runScenarioValidationCi(
+    revision,
+    baselineReportPath,
+    historyPath,
+    summaryPath,
+    256,   // instruction budget per entry
+    256,   // maximum generated paths per scenario
+    false  // require complete coverage
+);
+
+if (!result.completed()) {
+    // Inspect result.status and result.message: an input, read, history,
+    // or summary artifact operation failed.
+} else if (!result.ciPassed()) {
+    // The operation completed, but result.summary.status is warnings or failed.
+}
+```
+
+The operation runs the validation suite exactly once and returns the detailed
+suite, regression comparison, CI summary, and both file-operation results.
+A completed operation is not necessarily a passing CI result.
+
+The baseline must be a previously exported validation-suite JSON report.
+If the history file does not exist, a new history is started. If it exists,
+it is loaded and validated before the new revision is recorded.
+
+History is written before the separate summary artifact. If history writing
+fails, the in-memory history is not changed. If summary writing fails after
+history succeeds, the history remains committed and the in-memory state stays
+aligned with it; the result is SummaryWriteFailed and contains the successful
+history write result. The two independent files cannot be committed as one
+filesystem transaction.
