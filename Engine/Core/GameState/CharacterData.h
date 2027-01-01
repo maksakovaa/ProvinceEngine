@@ -6,6 +6,7 @@
 #include "CharacterNeeds.h"
 #include "CharacterNeedsProgress.h"
 #include "CharacterRestState.h"
+#include "CharacterEffect.h"
 
 // Persistent, presentation-independent data describing one character.
 struct CharacterData
@@ -16,4 +17,5 @@ struct CharacterData
     CharacterNeedsProgress needsProgress;
     CharacterRestState rest;
     CharacterCondition condition;
+    std::vector<CharacterEffect> activeEffects;
 };
