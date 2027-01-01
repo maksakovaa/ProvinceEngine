@@ -61,6 +61,11 @@ jobs:
       - name: Run scenario validation integration tests
         run: ctest --test-dir build --output-on-failure -R ProvinceEngineGameApplicationPersistenceTests
 
+      - name: Run save migration compatibility tests
+        run: >-
+          ctest --test-dir build --output-on-failure
+          -R "ProvinceEngine(SaveDocumentMigrationRegistry|SaveManager|SaveSlotManager|SaveFileStorage|SaveSystem)Tests"
+
       - name: Validate Province scenario content
         run: ./ProvinceEngine --validate-scenarios scenario-validation.json
         working-directory: ${{ github.workspace }}/build
