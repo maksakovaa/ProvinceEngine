@@ -1,0 +1,70 @@
+#include "Engine/Gameplay/Scenarios/ScenarioValidationHistory.h"
+
+#include <cstdlib>
+#include <iostream>
+#include <string>
+
+namespace
+{
+void require(bool condition, const char* message)
+{
+    if (!condition)
+    {
+        std::cerr << "FAILED: " << message << '\\n';
+        std::exit(1);
+    }
+}
+
+ScenarioValidationRegressionReport report(bool issue)
+{
+    ScenarioValidationRegressionReport result;
+    if (issue)
+        result.regressions.push_back({
+            ScenarioValidationRegressionKind::StatusWorsened,
+            "intro", 1, "", "Scenario status worsened."});
+    return result;
+}
+
+void testIssueLifecycle()
+{
+    ScenarioValidationHistory history;
+    require(history.record("build-100", report(true)), "first history record accepted");
+    require(history.activeIssueCount() == 1 && history.records().size() == 1,
+            "new regression becomes active");
+    require(history.updates().back().event == ScenarioValidationHistoryEvent::FirstDetected,
+            "first detection event emitted");
+
+    require(history.record("build-101", report(true)), "second history record accepted");
+    require(history.records().front().recurrenceCount == 1
+                && history.updates().back().event == ScenarioValidationHistoryEvent::StillPresent,
+            "persistent issue retains its original lifecycle");
+
+    require(history.record("build-102", report(false)), "resolution record accepted");
+    require(history.activeIssueCount() == 0
+                && history.records().front().resolvedRevision == "build-102",
+            "disappearing regression is marked resolved");
+
+    require(history.record("build-103", report(true)), "reappearance record accepted");
+    require(history.activeIssueCount() == 1
+                && history.records().front().recurrenceCount == 2
+                && history.updates().back().event == ScenarioValidationHistoryEvent::Reappeared,
+            "resolved issue is recognized when it returns");
+}
+
+void testRejectsInvalidRevision()
+{
+    ScenarioValidationHistory history;
+    require(!history.record("", report(true)), "empty revision rejected");
+    require(history.record("build-1", report(true)), "valid revision accepted");
+    require(!history.record("build-1", report(false)), "duplicate revision rejected");
+    require(history.activeIssueCount() == 1, "duplicate revision leaves history unchanged");
+}
+}
+
+int main()
+{
+    testIssueLifecycle();
+    testRejectsInvalidRevision();
+    std::cout << "All ScenarioValidationHistory tests passed.\\n";
+    return 0;
+}
