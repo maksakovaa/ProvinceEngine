@@ -36,10 +36,9 @@ all currently active regressions, regressions resolved in the current revision,
 and regressions that reappeared. A persistent issue is included in active,
 but does not by itself fail the build.
 
-GameApplication::exportScenarioValidationCiSummary runs a fresh offline
-validation and writes the resulting summary. The revision is taken from the
-loaded/recorded ScenarioValidationHistory; therefore update the history for
-the current revision before exporting the CI summary.
+GameApplication::exportScenarioValidationCiSummary remains available for
+summary-only export when history has already been updated separately.
+For the complete lifecycle, prefer runScenarioValidationCi below.
 
 
 ## Unified CI operation
