@@ -37,7 +37,7 @@ struct ScenarioGraphPathGenerationResult
 // Builds deterministic test paths from each entry through every declared edge
 // to each reachable terminal. This keeps generated validation runs complete
 // instead of intentionally stopping at intermediate wait states. Externally
-// gated transitions are supplied with event/choice/time signal batches.
+// gated transitions are supplied with event/choice/continue/time signal batches.
 class ScenarioGraphPathGenerator final
 {
 public:
