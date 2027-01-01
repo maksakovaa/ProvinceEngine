@@ -230,6 +230,28 @@ void testMissingDocumentMigrationRejectsWithoutChangingState()
             "missing migration does not mutate live game state");
 }
 
+void testFailedRootMigrationDoesNotChangeLiveState()
+{
+    auto manager = makeManager();
+    require(manager.registerFormatMigration(
+        0, [](SaveValue& document, SaveError& error)
+        {
+            document["partial"] = true;
+            error = {SaveErrorCode::FormatMigrationFailed, {}, "legacy", "broken legacy document"};
+            return false;
+        }).succeeded(), "register failing root migration");
+
+    GameState live;
+    live.world.currentLocationId = "preserve-live-state";
+    SaveValue legacy = {{"formatVersion", 0}, {"legacy", true}};
+    const auto result = manager.deserialize(legacy, live);
+    require(!result.succeeded(), "failed root migration rejects load");
+    require(result.errors().front().code == SaveErrorCode::FormatMigrationFailed,
+            "root migration failure is reported");
+    require(live.world.currentLocationId == "preserve-live-state",
+            "failed root migration leaves live GameState unchanged");
+}
+
 void testFailedDeserializeDoesNotChangeLiveState()
 {
     auto manager = makeManager();
@@ -370,6 +392,7 @@ int main()
     testVersionOneScenarioSectionMigratesThroughSaveManager();
     testLegacyDocumentFormatMigratesBeforeSectionDeserialization();
     testMissingDocumentMigrationRejectsWithoutChangingState();
+    testFailedRootMigrationDoesNotChangeLiveState();
     testFailedDeserializeDoesNotChangeLiveState();
     testUnknownOptionalSectionIsPreserved();
     testUnknownRequiredSectionRejectedAtomically();
