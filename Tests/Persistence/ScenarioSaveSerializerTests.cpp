@@ -194,6 +194,33 @@ void testPendingResumeInputRoundTrips()
     require(eventInput->payload == "npc_arrived");
 }
 
+void testVersionOneDialogueWaitMigratesToNarration()
+{
+    GameState source;
+    auto dialogue = makeInstance("legacy", "story", "line", "");
+    dialogue.waitState = ContinueWait{"A legacy line.", "after_line"};
+    source.scenarios.instances.push_back(std::move(dialogue));
+
+    ScenarioSaveSerializer serializer;
+    SaveValue encoded;
+    SaveError error;
+    require(serializer.serialize(source, encoded, error));
+    encoded["instances"][0]["waitState"] = {
+        {"kind", "continue"},
+        {"text", "A legacy line."},
+        {"resumePointId", "after_line"}
+    };
+
+    GameState restored;
+    require(serializer.deserializeVersioned(encoded, 1, restored, error));
+    const auto& wait = std::get<ContinueWait>(
+        restored.scenarios.instances.front().waitState);
+    require(wait.lines.size() == 1);
+    require(wait.currentLineIndex == 0);
+    require(wait.currentLine()->kind == ScenarioTextKind::Narration);
+    require(wait.currentLine()->text == "A legacy line.");
+}
+
 void testOldScenarioSectionWithoutWaitStateRemainsLoadable()
 {
     auto instance = makeInstance("legacy", "main", "entry", "");
@@ -354,6 +381,7 @@ int main()
 {
     testRoundTripGlobalsInstancesAndNestedFrames();
     testWaitStatesRoundTrip();
+    testVersionOneDialogueWaitMigratesToNarration();
     testOldScenarioSectionWithoutWaitStateRemainsLoadable();
     testPendingResumeInputRoundTrips();
     testInvalidPendingResumeInputIsRejectedAtomically();
