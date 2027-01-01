@@ -59,3 +59,22 @@ baseline, runs validation against the current registered scenario content,
 compares the two reports, and writes the regression JSON. A missing, malformed,
 or unsupported baseline prevents comparison; it is never treated as an empty
 baseline.
+
+
+## Regression history tracking
+
+`ScenarioValidationHistory` accepts a revision identifier and the regression
+comparison against the previous revision. It tracks each regression by scenario
+identity, regression kind, and subject. Every accepted revision emits lifecycle
+events:
+
+- `first_detected` — the regression was seen for the first time;
+- `still_present` — it remains in the next comparison;
+- `resolved` — it is absent from the next comparison;
+- `reappeared` — a previously resolved regression returned.
+
+Each record retains its first-seen revision, last-seen revision, resolution
+revision, recurrence count, and active state. Empty and duplicate consecutive
+revision identifiers are rejected. The history tracker is deliberately
+independent of file storage and CI orchestration; the caller owns the sequence
+of reports and the persistence policy.
