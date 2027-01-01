@@ -8,8 +8,24 @@ namespace
 {
 ScenarioTask introStart(ScriptExecutionContext)
 {
-    co_yield WaitForContinueInstruction{
-        "На тихой улице незнакомец останавливается рядом и обращается к вам.",
+    co_yield ShowTextSequenceInstruction{
+        {
+            {
+                ScenarioTextKind::Narration,
+                {},
+                "На тихой улице незнакомец останавливается рядом."
+            },
+            {
+                ScenarioTextKind::Dialogue,
+                "Незнакомец",
+                "Извините, вы не могли бы мне помочь?"
+            },
+            {
+                ScenarioTextKind::Narration,
+                {},
+                "Он ждёт вашего ответа."
+            }
+        },
         "decision"
     };
 }
