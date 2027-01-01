@@ -848,7 +848,7 @@ int main(int argc, char* argv[])
                      || std::string_view(argv[1]) == "--slot-crash-after"))
         return runSlotCrashChild(argc, argv);
 #ifdef _WIN32
-    std::wstring executable(32768, L'\\0');
+    std::wstring executable(32768, L'\0');
     const DWORD length = GetModuleFileNameW(nullptr, executable.data(),
                                             static_cast<DWORD>(executable.size()));
     if (length == 0 || length >= executable.size()) return 120;
