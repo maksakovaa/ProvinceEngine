@@ -485,13 +485,18 @@ void testGameApplicationExposesAvailableChoicePresentation()
     GameApplication application(directory.path());
 
     auto& registry = application.scenarioRegistry();
-    require(registry.registerScenario({"choice-presentation-scenario", 1, {"start"}})
+    require(registry.registerScenario({
+                "choice-presentation-scenario", 1, {"start", "after-choice"}})
                 == ScenarioRegistrationStatus::Registered,
             "register choice presentation scenario");
     require(registry.registerFragmentFactory(
                 "choice-presentation-scenario", 1, "start", &waitForChoiceFragment)
                 == ScenarioFragmentRegistrationStatus::Registered,
             "register choice presentation fragment");
+    require(registry.registerFragmentFactory(
+                "choice-presentation-scenario", 1, "after-choice", &completeScenarioFragment)
+                == ScenarioFragmentRegistrationStatus::Registered,
+            "register choice presentation continuation");
 
     require(application.choiceRegistry().registerChoiceSet({
                 "main-choice",
