@@ -42,6 +42,7 @@
 #include "../Engine/Persistence/SaveSlotManager.h"
 #include "../Engine/Persistence/SaveSlotSortOrder.h"
 #include "../Engine/Platform/SDL/SdlApplication.h"
+#include "../Engine/Presentation/Overlay/CharacterEffectsOverlay.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -152,6 +153,16 @@ public:
     // Selects the character whose current values are shown in StatsHud.
     // An empty ID clears the selection; unknown IDs are rejected.
     bool setActiveCharacterId(std::string_view characterId);
+
+    // Overlay visibility is presentation-only and does not change active effects.
+    void setCharacterEffectsOverlayVisible(bool visible) noexcept
+    {
+        m_characterEffectsOverlayVisible = visible;
+    }
+    bool characterEffectsOverlayVisible() const noexcept
+    {
+        return m_characterEffectsOverlayVisible;
+    }
 
     // Scenario definitions and fragment factories are registered during game setup.
     ChoiceRegistry& choiceRegistry() noexcept { return m_choiceRegistry; }
@@ -378,6 +389,9 @@ private:
     std::string m_choiceInputPendingSetId;
     std::string m_choiceInputPendingResumePointId;
     std::string m_choiceStatusMessage;
+    bool m_characterEffectsOverlayVisible = true;
+    int m_mouseX = -1;
+    int m_mouseY = -1;
 
     SaveManager m_saveManager;
     SaveDocumentCodec m_saveCodec;
