@@ -7,6 +7,7 @@
 #include <string>
 #include <type_traits>
 #include <variant>
+#include <vector>
 
 struct ContinueInstruction
 {
@@ -107,6 +108,8 @@ inline bool isValidScenarioInstruction(const ScenarioInstruction& instruction)
                 for (const auto& line : value.lines)
                 {
                     if (line.text.empty()
+                        || (line.kind != ScenarioTextKind::Narration
+                            && line.kind != ScenarioTextKind::Dialogue)
                         || (line.kind == ScenarioTextKind::Dialogue && line.speaker.empty())
                         || (line.kind == ScenarioTextKind::Narration && !line.speaker.empty()))
                         return false;
