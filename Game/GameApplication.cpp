@@ -4,6 +4,7 @@
 #include "../Engine/Presentation/Hud/GameHud.h"
 #include "../Engine/Presentation/Hud/StatsHud.h"
 #include "../Engine/Presentation/Hud/StatsHudConfig.h"
+#include "../Engine/Presentation/Overlay/CharacterEffectsOverlay.h"
 
 #include "../Engine/Persistence/WorldSaveSerializer.h"
 #include "../Engine/Persistence/TimeSaveSerializer.h"
@@ -1167,6 +1168,11 @@ void GameApplication::processEvents()
         {
             m_gameLoop.stop();
         }
+        else if (event.type == SDL_EVENT_MOUSE_MOTION)
+        {
+            m_mouseX = static_cast<int>(event.motion.x);
+            m_mouseY = static_cast<int>(event.motion.y);
+        }
         else if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat)
         {
             if (const auto dialogue = currentScenarioText())
@@ -1553,6 +1559,31 @@ void GameApplication::render()
             static_cast<float>(layout.descriptionPanel.y + 34),
             status.c_str());
     }
+
+    std::vector<CharacterEffectOverlayItem> effectItems;
+    if (!m_gameState.activeCharacterId.empty())
+    {
+        if (const auto* character = m_gameContext.characters().find(
+                m_gameState.activeCharacterId))
+        {
+            static const CharacterEffectsOverlayConfig effectConfig;
+            effectItems = CharacterEffectsOverlay::buildItems(
+                character->activeEffects, effectConfig);
+        }
+    }
+
+    const auto hoveredEffect = CharacterEffectsOverlay::hitTest(
+        layout.viewport,
+        effectItems,
+        m_mouseX,
+        m_mouseY,
+        m_characterEffectsOverlayVisible);
+    CharacterEffectsOverlay::render(
+        renderer,
+        layout.viewport,
+        effectItems,
+        m_characterEffectsOverlayVisible,
+        hoveredEffect);
 
     SDL_RenderPresent(renderer);
 }
