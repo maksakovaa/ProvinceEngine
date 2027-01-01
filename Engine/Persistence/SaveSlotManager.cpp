@@ -253,14 +253,13 @@ SaveOperationResult SaveSlotManager::create(
         return slotError(SaveErrorCode::InvalidArgument, {},
                          "A save directory, valid slot ID and non-empty title are required.");
     }
-    SlotOperationLock operationLock(pathFor(slotId));
-    if (!operationLock.acquired()) return operationLock.result();
 
 
 
 
     SlotOperationLock operationLock(pathFor(slotId));
     if (!operationLock.acquired()) return operationLock.result();
+
     const auto path = pathFor(slotId);
     std::error_code error;
     const auto status = std::filesystem::symlink_status(path, error);
@@ -287,8 +286,7 @@ SaveOperationResult SaveSlotManager::save(
                          "A save directory and a valid slot ID are required.");
 
 
-    SlotOperationLock operationLock(pathFor(slotId));
-    if (!operationLock.acquired()) return operationLock.result();
+
 
 
     SlotOperationLock operationLock(pathFor(slotId));
@@ -316,8 +314,6 @@ SaveOperationResult SaveSlotManager::save(
     }
 
 
-    SlotOperationLock operationLock(pathFor(slotId));
-    if (!operationLock.acquired()) return operationLock.result();
     if (!metadataFound)
     {
         metadata = SaveMetadata{};
@@ -373,14 +369,13 @@ SaveOperationResult SaveSlotManager::rename(
         return slotError(SaveErrorCode::InvalidArgument, {},
                          "A valid slot ID and a non-empty title are required.");
     }
-    SlotOperationLock operationLock(pathFor(slotId));
-    if (!operationLock.acquired()) return operationLock.result();
 
 
 
 
     SlotOperationLock operationLock(pathFor(slotId));
     if (!operationLock.acquired()) return operationLock.result();
+
     SaveMetadata metadata;
     auto result = readMetadata(slotId, metadata);
     if (!result.succeeded())
@@ -604,6 +599,9 @@ SaveOperationResult SaveSlotManager::backupDamagedSlot(
         return slotError(SaveErrorCode::InvalidArgument, {},
                          "A save directory and a valid slot ID are required.");
 
+    SlotOperationLock operationLock(pathFor(slotId));
+    if (!operationLock.acquired()) return operationLock.result();
+
     const auto source = pathFor(slotId);
     std::error_code error;
     const auto status = std::filesystem::symlink_status(source, error);
@@ -629,8 +627,6 @@ SaveOperationResult SaveSlotManager::backupDamagedSlot(
     }
 
 
-    SlotOperationLock operationLock(pathFor(slotId));
-    if (!operationLock.acquired()) return operationLock.result();
     return {};
 }
 
@@ -642,6 +638,7 @@ SaveOperationResult SaveSlotManager::restoreSlotFromBackup(
     if (m_saveDirectory.empty() || !isValidSlotId(slotId) || backupPath.empty())
         return slotError(SaveErrorCode::InvalidArgument, backupPath.string(),
                          "A save directory, valid slot ID and backup path are required.");
+
 
 
     SlotOperationLock operationLock(pathFor(slotId));
@@ -726,8 +723,6 @@ SaveOperationResult SaveSlotManager::restoreSlotFromBackup(
     }
 
 
-    SlotOperationLock operationLock(pathFor(slotId));
-    if (!operationLock.acquired()) return operationLock.result();
     return m_saveSystem.restoreFromFile(backupPath, target);
 }
 
@@ -737,9 +732,10 @@ SaveOperationResult SaveSlotManager::remove(std::string_view slotId)
         return slotError(SaveErrorCode::InvalidArgument, {},
                          "Save slot ID must contain 1-64 ASCII letters, digits, '_' or '-'.");
 
+
+
     SlotOperationLock operationLock(pathFor(slotId));
     if (!operationLock.acquired()) return operationLock.result();
-
 
     const auto path = pathFor(slotId);
     std::error_code error;
