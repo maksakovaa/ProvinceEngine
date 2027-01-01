@@ -79,10 +79,20 @@ CharacterEffectOperationResult CharacterEffectsSystem::advanceMinutes(
     if (!character)
         return CharacterEffectOperationResult::CharacterNotFound;
 
+    return advanceMinutes(*character, minutes);
+}
+
+CharacterEffectOperationResult CharacterEffectsSystem::advanceMinutes(
+    CharacterData& character,
+    int minutes)
+{
+    if (minutes < 0)
+        return CharacterEffectOperationResult::InvalidDuration;
+
     if (minutes == 0)
         return CharacterEffectOperationResult::Success;
 
-    auto& effects = character->activeEffects;
+    auto& effects = character.activeEffects;
     effects.erase(
         std::remove_if(
             effects.begin(),
