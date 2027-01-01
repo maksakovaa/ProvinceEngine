@@ -1307,14 +1307,14 @@ bool GameApplication::setActiveCharacterId(std::string_view characterId)
 {
     if (characterId.empty())
     {
-        m_activeCharacterId.clear();
+        m_gameState.activeCharacterId.clear();
         return true;
     }
 
     if (!m_gameContext.characters().find(characterId))
         return false;
 
-    m_activeCharacterId.assign(characterId);
+    m_gameState.activeCharacterId.assign(characterId);
     return true;
 }
 
@@ -1393,7 +1393,7 @@ void GameApplication::render()
     GameHud::render(renderer, layout.gameHud, gameHudData);
 
     StatsHudViewData statsHudData;
-    if (!m_activeCharacterId.empty())
+    if (!m_gameState.activeCharacterId.empty())
     {
         if (const auto* character = m_gameContext.characters().find(m_activeCharacterId))
         {
