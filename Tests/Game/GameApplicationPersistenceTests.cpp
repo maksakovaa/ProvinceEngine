@@ -990,6 +990,12 @@ void testGameApplicationRunsScenarioValidationSuite()
         "ci-build-3", missingBaselinePath, ciHistoryPath, ciSummaryPath);
     require(badBaselineRun.status == ScenarioValidationCiRunStatus::BaselineLoadFailed,
             "unified CI run rejects missing baseline before validation");
+    const auto corruptHistoryPath = directory.path() / "corrupt-ci-history.json";
+    std::ofstream(corruptHistoryPath) << "{not-json";
+    const auto badHistoryRun = application.runScenarioValidationCi(
+        "ci-build-3", reportPath, corruptHistoryPath, ciSummaryPath);
+    require(badHistoryRun.status == ScenarioValidationCiRunStatus::HistoryLoadFailed,
+            "unified CI run rejects corrupt history before validation");
     const auto failedSummaryRun = application.runScenarioValidationCi(
         "ci-build-3", reportPath, ciHistoryPath, {});
     require(failedSummaryRun.status == ScenarioValidationCiRunStatus::InvalidRequest,
