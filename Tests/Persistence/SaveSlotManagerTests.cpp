@@ -942,8 +942,12 @@ void testRestoreRejectsInvalidBackupAndHealthyDestination()
     state.world.currentLocationId = "healthy-target";
     require(fixture.slots.create("healthy_target", "Healthy", state).succeeded(),
             "create healthy destination");
+    GameState recoveryState;
+    recoveryState.world.currentLocationId = "valid-recovery-source";
+    require(fixture.slots.create("valid_recovery", "Recovery source", recoveryState).succeeded(),
+            "create valid source for healthy-destination rejection");
     const auto healthy = fixture.slots.restoreSlotFromBackup(
-        "healthy_target", invalidBackup, true);
+        "healthy_target", directory.path() / "valid_recovery.sav", true);
     require(!healthy.succeeded(),
             "recovery never replaces a healthy destination slot");
     GameState loaded;
