@@ -43,6 +43,12 @@ public:
         SaveMetadata& metadata,
         bool& found) const;
 
+    // Validates a source save and copies its exact document bytes to the destination
+    // using the normal atomic, durable storage path. The destination may be replaced.
+    SaveOperationResult restoreFromFile(
+        const std::filesystem::path& source,
+        const std::filesystem::path& destination);
+
     // Rewrites only the root metadata while preserving all game sections.
     SaveOperationResult writeMetadata(
         const std::filesystem::path& path,
