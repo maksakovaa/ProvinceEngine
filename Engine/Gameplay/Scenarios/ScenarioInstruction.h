@@ -25,6 +25,12 @@ struct WaitForContinueInstruction
     std::string resumePointId;
 };
 
+struct ShowTextSequenceInstruction
+{
+    std::vector<ScenarioTextLine> lines;
+    std::string resumePointId;
+};
+
 struct WaitForGameTimeInstruction
 {
     std::int64_t targetGameMinute = 0;
@@ -58,6 +64,7 @@ using ScenarioInstruction = std::variant<
     ContinueInstruction,
     WaitForChoiceInstruction,
     WaitForContinueInstruction,
+    ShowTextSequenceInstruction,
     WaitForGameTimeInstruction,
     WaitForEventInstruction,
     CallInstruction,
@@ -93,6 +100,19 @@ inline bool isValidScenarioInstruction(const ScenarioInstruction& instruction)
                     && !value.resumePointId.empty();
             else if constexpr (std::is_same_v<T, WaitForContinueInstruction>)
                 return !value.text.empty() && !value.resumePointId.empty();
+            else if constexpr (std::is_same_v<T, ShowTextSequenceInstruction>)
+            {
+                if (value.lines.empty() || value.resumePointId.empty())
+                    return false;
+                for (const auto& line : value.lines)
+                {
+                    if (line.text.empty()
+                        || (line.kind == ScenarioTextKind::Dialogue && line.speaker.empty())
+                        || (line.kind == ScenarioTextKind::Narration && !line.speaker.empty()))
+                        return false;
+                }
+                return true;
+            }
             else if constexpr (std::is_same_v<T, WaitForGameTimeInstruction>)
                 return value.targetGameMinute >= 0
                     && !value.resumePointId.empty();
