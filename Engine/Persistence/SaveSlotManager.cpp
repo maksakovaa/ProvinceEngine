@@ -705,7 +705,8 @@ SaveOperationResult SaveSlotManager::restoreSlotFromBackup(
             return slotError(SaveErrorCode::InvalidArgument, target.string(),
                              "Replacing a damaged slot requires explicit confirmation.");
 
-        const auto preserved = std::filesystem::path(target.string() + ".pre-restore.bak");
+        auto preserved = target;
+        preserved += ".pre-restore.bak";
         error.clear();
         const auto preservedStatus = std::filesystem::symlink_status(preserved, error);
         const bool preservationExists = !error
