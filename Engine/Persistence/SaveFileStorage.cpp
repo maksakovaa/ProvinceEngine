@@ -66,7 +66,7 @@ SaveOperationResult syncFileToDisk(
 {
 #ifdef _WIN32
     HANDLE file = CreateFileW(
-        path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr,
+        path.c_str(), GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ, nullptr,
         OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (file == INVALID_HANDLE_VALUE)
         return makeError(SaveErrorCode::FileDurabilityFailed, path,
