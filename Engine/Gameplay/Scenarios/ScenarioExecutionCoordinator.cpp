@@ -15,15 +15,22 @@ ScenarioExecutionResult ScenarioExecutionCoordinator::process(
     // requests for the same instance, preventing an old request from masking
     // a newer wait state.
     auto ready = m_resolver.resolve(state, input.signals);
+    const std::size_t freshlyResolvedCount = ready.size();
     for (const auto& deferred : input.deferredResumeRequests)
     {
-        const auto duplicate = std::find_if(
-            ready.begin(), ready.end(),
+        // Only a fresh signal for the same instance supersedes a deferred
+        // request. Multiple deferred requests for one instance are meaningful
+        // (for example, one continue signal per line in a text sequence) and
+        // must retain their order.
+        const auto superseded = std::find_if(
+            ready.begin(),
+            ready.begin() + static_cast<std::ptrdiff_t>(freshlyResolvedCount),
             [&](const ScenarioResumeRequest& request)
             {
                 return request.instanceId == deferred.instanceId;
             });
-        if (duplicate == ready.end())
+        if (superseded == ready.begin()
+            + static_cast<std::ptrdiff_t>(freshlyResolvedCount))
             ready.push_back(deferred);
     }
 
