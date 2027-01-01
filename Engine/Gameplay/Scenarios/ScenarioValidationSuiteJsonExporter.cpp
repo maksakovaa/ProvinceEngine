@@ -47,6 +47,7 @@ const char* traceKindName(ScenarioTraceEventKind kind)
     {
     case ScenarioTraceEventKind::Continue: return "continue";
     case ScenarioTraceEventKind::WaitForChoice: return "wait_for_choice";
+    case ScenarioTraceEventKind::WaitForContinue: return "wait_for_continue";
     case ScenarioTraceEventKind::WaitForGameTime: return "wait_for_game_time";
     case ScenarioTraceEventKind::WaitForEvent: return "wait_for_event";
     case ScenarioTraceEventKind::Call: return "call";
