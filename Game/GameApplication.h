@@ -46,6 +46,7 @@
 #include <filesystem>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <map>
 #include <string>
 #include <string_view>
@@ -105,6 +106,15 @@ struct ScenarioValidationCiRunResult
     }
 };
 
+struct ScenarioChoicePresentation
+{
+    std::string instanceId;
+    std::string scenarioId;
+    std::string choiceSetId;
+    std::string resumePointId;
+    std::vector<ChoiceOption> options;
+};
+
 class GameApplication
 {
 public:
@@ -137,6 +147,7 @@ public:
     ChoiceAvailabilityResult availableChoiceOptions(
         std::string_view instanceId,
         std::string_view choiceSetId) const;
+    std::optional<ScenarioChoicePresentation> currentScenarioChoice() const;
 
     ScenarioRegistry& scenarioRegistry() noexcept { return m_scenarioRegistry; }
     const ScenarioRegistry& scenarioRegistry() const noexcept { return m_scenarioRegistry; }
@@ -296,6 +307,8 @@ private:
     void update(double deltaTime);
     void render();
     void resetScenarioDispatchStateAfterLoad();
+    void handleChoiceKey(SDL_Keycode key);
+    void synchronizeChoiceSelection(const ScenarioChoicePresentation& presentation);
 
     SdlApplication m_platform;
     GameLoop m_gameLoop;
@@ -335,6 +348,15 @@ private:
     std::vector<ScenarioResumeRequest> m_deferredScenarioResumeRequests;
     std::vector<std::string> m_pendingScenarioRunnableInstanceIds;
     std::vector<std::string> m_deferredScenarioRunnableInstanceIds;
+    std::string m_choiceSelectionInstanceId;
+    std::string m_choiceSelectionSetId;
+    std::string m_choiceSelectionResumePointId;
+    std::size_t m_selectedChoiceIndex = 0;
+    bool m_choiceInputPending = false;
+    std::string m_choiceInputPendingInstanceId;
+    std::string m_choiceInputPendingSetId;
+    std::string m_choiceInputPendingResumePointId;
+    std::string m_choiceStatusMessage;
 
     SaveManager m_saveManager;
     SaveDocumentCodec m_saveCodec;
