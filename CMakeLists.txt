@@ -114,6 +114,20 @@ target_link_libraries(ProvinceEngine
 )
 
 if(BUILD_TESTING)
+    add_executable(ProvinceEngineGameScreenLayoutTests
+        Tests/Presentation/GameScreenLayoutTests.cpp
+    )
+
+    target_include_directories(ProvinceEngineGameScreenLayoutTests
+        PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}
+    )
+
+    add_test(
+        NAME ProvinceEngineGameScreenLayoutTests
+        COMMAND ProvinceEngineGameScreenLayoutTests
+    )
+
     add_executable(ProvinceEngineChoiceAvailabilityTests
         Tests/Gameplay/Actions/ChoiceAvailabilityTests.cpp
         Engine/Gameplay/Actions/ChoiceAvailabilityService.cpp
