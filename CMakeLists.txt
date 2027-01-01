@@ -148,6 +148,20 @@ if(BUILD_TESTING)
         COMMAND ProvinceEngineStatsHudTests
     )
 
+    add_executable(ProvinceEngineCharacterStatusTests
+        Tests/Presentation/CharacterStatusTests.cpp
+    )
+
+    target_include_directories(ProvinceEngineCharacterStatusTests
+        PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}
+    )
+
+    add_test(
+        NAME ProvinceEngineCharacterStatusTests
+        COMMAND ProvinceEngineCharacterStatusTests
+    )
+
     add_executable(ProvinceEngineCharacterEffectsOverlayTests
         Tests/Presentation/CharacterEffectsOverlayTests.cpp
     )
