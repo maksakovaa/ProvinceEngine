@@ -1323,6 +1323,162 @@ void testRestoreToMissingSlotAndReplacementFailureAreSafe()
 
 
 
+
+void testPreservationCopyFileSyncFailureLeavesTargetAndAllowsRetry()
+{
+    TemporaryDirectory directory;
+    const auto root = directory.path();
+    Fixture normal(root);
+    GameState recovery;
+    recovery.world.currentLocationId = "preservation-sync-recovery";
+    require(normal.slots.create("pres_sync_source", "Source", recovery).succeeded(),
+            "create source for preservation sync failure");
+
+    const auto target = root / "pres_sync_target.sav";
+    const auto preserved = std::filesystem::path(target.string() + ".pre-restore.bak");
+    const std::string damaged = "{damaged before preservation sync failure";
+    { std::ofstream output(target, std::ios::binary); output << damaged; }
+
+    SaveFileStorageHooks hooks;
+    hooks.syncFile = [preserved](const std::filesystem::path& temporary) {
+        if (temporary.string().rfind(preserved.string() + ".tmp-", 0) == 0)
+            return SaveOperationResult({SaveError{
+                SaveErrorCode::FileDurabilityFailed, {}, temporary.string(),
+                "injected preservation file-sync failure"}});
+        return SaveOperationResult{};
+    };
+    Fixture failing(root, std::move(hooks));
+    const auto failed = failing.slots.restoreSlotFromBackup(
+        "pres_sync_target", root / "pres_sync_source.sav", true);
+    require(!failed.succeeded(), "preservation file-sync failure is reported");
+
+    const auto readBytes = [](const std::filesystem::path& path) {
+        std::ifstream input(path, std::ios::binary);
+        return std::string(std::istreambuf_iterator<char>(input),
+                           std::istreambuf_iterator<char>());
+    };
+    require(readBytes(target) == damaged,
+            "preservation file-sync failure leaves damaged target unchanged");
+    require(!std::filesystem::exists(preserved),
+            "failed preservation file sync does not publish final backup");
+
+    const auto retry = normal.slots.restoreSlotFromBackup(
+        "pres_sync_target", root / "pres_sync_source.sav", true);
+    require(retry.succeeded(), "restore can be retried after preservation file-sync failure");
+    require(readBytes(preserved) == damaged,
+            "retry creates exact preservation copy");
+}
+
+void testPreservationCopyReplaceFailureLeavesTargetAndAllowsRetry()
+{
+    TemporaryDirectory directory;
+    const auto root = directory.path();
+    Fixture normal(root);
+    GameState recovery;
+    recovery.world.currentLocationId = "preservation-replace-recovery";
+    require(normal.slots.create("pres_replace_source", "Source", recovery).succeeded(),
+            "create source for preservation replace failure");
+
+    const auto target = root / "pres_replace_target.sav";
+    const auto preserved = std::filesystem::path(target.string() + ".pre-restore.bak");
+    const std::string damaged = "{damaged before preservation replacement failure";
+    { std::ofstream output(target, std::ios::binary); output << damaged; }
+
+    SaveFileStorageHooks hooks;
+    hooks.replaceFile = [preserved](
+        const std::filesystem::path& temporary,
+        const std::filesystem::path& destination) {
+        if (destination == preserved)
+            return SaveOperationResult({SaveError{
+                SaveErrorCode::FileWriteFailed, {}, destination.string(),
+                "injected preservation atomic-replace failure"}});
+#ifdef _WIN32
+        if (MoveFileExW(temporary.c_str(), destination.c_str(),
+                MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
+            return SaveOperationResult{};
+        return SaveOperationResult({SaveError{
+            SaveErrorCode::FileWriteFailed, {}, destination.string(),
+            "could not replace destination"}});
+#else
+        std::error_code error;
+        std::filesystem::rename(temporary, destination, error);
+        if (!error) return SaveOperationResult{};
+        return SaveOperationResult({SaveError{
+            SaveErrorCode::FileWriteFailed, {}, destination.string(), error.message()}});
+#endif
+    };
+    Fixture failing(root, std::move(hooks));
+    const auto failed = failing.slots.restoreSlotFromBackup(
+        "pres_replace_target", root / "pres_replace_source.sav", true);
+    require(!failed.succeeded(), "preservation replacement failure is reported");
+
+    const auto readBytes = [](const std::filesystem::path& path) {
+        std::ifstream input(path, std::ios::binary);
+        return std::string(std::istreambuf_iterator<char>(input),
+                           std::istreambuf_iterator<char>());
+    };
+    require(readBytes(target) == damaged,
+            "preservation replacement failure leaves damaged target unchanged");
+    require(!std::filesystem::exists(preserved),
+            "failed preservation replacement does not publish final backup");
+
+    const auto retry = normal.slots.restoreSlotFromBackup(
+        "pres_replace_target", root / "pres_replace_source.sav", true);
+    require(retry.succeeded(), "restore can be retried after preservation replacement failure");
+    require(readBytes(preserved) == damaged,
+            "retry publishes exact preservation copy");
+}
+
+void testPreservationCopyDirectorySyncFailureRetainsBackupAndAllowsRetry()
+{
+    TemporaryDirectory directory;
+    const auto root = directory.path();
+    Fixture normal(root);
+    GameState recovery;
+    recovery.world.currentLocationId = "preservation-directory-recovery";
+    require(normal.slots.create("pres_dir_source", "Source", recovery).succeeded(),
+            "create source for preservation directory-sync failure");
+
+    const auto target = root / "pres_dir_target.sav";
+    const auto preserved = std::filesystem::path(target.string() + ".pre-restore.bak");
+    const std::string damaged = "{damaged before preservation directory sync failure";
+    { std::ofstream output(target, std::ios::binary); output << damaged; }
+
+    auto syncCount = std::make_shared<std::atomic_int>(0);
+    SaveFileStorageHooks hooks;
+    hooks.syncDirectory = [syncCount](const std::filesystem::path& path) {
+        if (syncCount->fetch_add(1) == 0)
+            return SaveOperationResult({SaveError{
+                SaveErrorCode::FileDurabilityFailed, {}, path.string(),
+                "injected preservation directory-sync failure"}});
+        return SaveOperationResult{};
+    };
+    Fixture failing(root, std::move(hooks));
+    const auto failed = failing.slots.restoreSlotFromBackup(
+        "pres_dir_target", root / "pres_dir_source.sav", true);
+    require(!failed.succeeded(),
+            "preservation directory-sync failure is reported");
+    require(syncCount->load() == 1,
+            "restore stops after preservation directory-sync failure");
+
+    const auto readBytes = [](const std::filesystem::path& path) {
+        std::ifstream input(path, std::ios::binary);
+        return std::string(std::istreambuf_iterator<char>(input),
+                           std::istreambuf_iterator<char>());
+    };
+    require(readBytes(target) == damaged,
+            "preservation directory-sync failure leaves damaged target unchanged");
+    require(readBytes(preserved) == damaged,
+            "published preservation copy remains byte-identical after sync failure");
+
+    const auto retry = normal.slots.restoreSlotFromBackup(
+        "pres_dir_target", root / "pres_dir_source.sav", true);
+    require(retry.succeeded(),
+            "restore can retry using identical preservation copy after directory-sync failure");
+    require(readBytes(preserved) == damaged,
+            "retry never overwrites preservation copy");
+}
+
 void testRestoreRejectsSymlinkRecoverySourceAndDestination()
 {
     TemporaryDirectory directory;
@@ -1607,6 +1763,9 @@ int main(int argc, char* argv[])
     testRestoreRejectsInvalidBackupAndHealthyDestination();
     testRestoreDoesNotOverwriteExistingPreRestoreBackup();
     testRestoreToMissingSlotAndReplacementFailureAreSafe();
+    testPreservationCopyFileSyncFailureLeavesTargetAndAllowsRetry();
+    testPreservationCopyReplaceFailureLeavesTargetAndAllowsRetry();
+    testPreservationCopyDirectorySyncFailureRetainsBackupAndAllowsRetry();
     testRestoreRejectsSymlinkRecoverySourceAndDestination();
     testRestoreFileSyncFailurePreservesDamagedSlotAndBackup();
     testRestoreAtomicReplaceFailurePreservesDamagedSlotAndBackup();
