@@ -43,3 +43,7 @@ Before replacing a damaged destination, SaveSlotManager copies its bytes to `.pr
 ## Interrupted preservation-copy creation
 
 The pre-restoration copy is now written through SaveFileStorage's temporary-file, synchronization, and atomic-publication path rather than copied directly into its final name. If the process stops while the temporary copy is being written or synchronized, the damaged slot remains unchanged and no partial `.pre-restore.bak` is published. The orphaned temporary file is ignored by slot discovery and later writes use a distinct temporary name. A subsequent restore attempt can create the preservation copy and continue. A process-termination test stops the child while the temporary preservation file is awaiting synchronization, then verifies the original bytes, unpublished temporary residue, successful retry, and final restored state.
+
+## Restore failure-injection coverage
+
+SaveSlotManager restoration tests inject failures at each durability boundary of the destination write. A temporary restored file-sync failure and an atomic replacement failure must leave the damaged destination byte-for-byte unchanged while retaining the exact `.pre-restore.bak`. A parent-directory synchronization failure occurs after atomic replacement: the operation reports uncertain durability, but the complete restored document is visible and loadable, the preservation copy remains unchanged, and a retry is rejected because the destination is already healthy. These cases distinguish pre-replacement failures from post-replacement durability failures.
