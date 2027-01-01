@@ -48,6 +48,7 @@ add_executable(ProvinceEngine
     Engine/Gameplay/Scenarios/ScenarioValidationRegressionAnalyzer.cpp
     Engine/Gameplay/Scenarios/ScenarioValidationRegressionJsonExporter.cpp
     Engine/Gameplay/Scenarios/ScenarioValidationRegressionReportFileStorage.cpp
+    Engine/Gameplay/Scenarios/ScenarioValidationHistory.cpp
     Engine/Gameplay/Scenarios/ScenarioScheduler.cpp
     Engine/Gameplay/Scenarios/ScenarioWaitResolver.cpp
     Engine/Gameplay/Scenarios/ScenarioWakeupCoordinator.cpp
@@ -900,6 +901,7 @@ if(BUILD_TESTING)
         Engine/Gameplay/Scenarios/ScenarioValidationRegressionAnalyzer.cpp
         Engine/Gameplay/Scenarios/ScenarioValidationRegressionJsonExporter.cpp
         Engine/Gameplay/Scenarios/ScenarioValidationRegressionReportFileStorage.cpp
+        Engine/Gameplay/Scenarios/ScenarioValidationHistory.cpp
         Engine/Core/GameLoop/GameLoop.cpp
         Engine/Gameplay/Characters/CharacterRepository.cpp
         Engine/Gameplay/Characters/CharacterRelationshipsRepository.cpp
