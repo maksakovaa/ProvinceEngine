@@ -15,3 +15,10 @@ The current implementation provides same-filesystem atomic replacement semantics
 ## Automated coverage
 
 The SaveFileStorage test suite verifies that an orphaned temporary file cannot replace or obscure the committed target, and that a subsequent write succeeds without modifying that residue. CI runs this test alongside SaveSystem and SaveSlotManager persistence tests.
+
+
+## Crash durability
+
+Before replacement, `SaveFileStorage` flushes and closes the stream, then synchronizes the temporary file to stable storage. Linux uses `fsync` on the temporary file, performs an atomic same-directory rename, and then `fsync` on the parent directory. Windows uses `FlushFileBuffers` for the temporary file and `MoveFileExW` with `MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH` for replacement.
+
+A failure before replacement leaves the old target untouched and reports `FileDurabilityFailed` or `FileWriteFailed`. A failure synchronizing the directory occurs after the rename: the new target is visible, but crash durability is uncertain, so the operation reports `FileDurabilityFailed`. Windows relies on the write-through replacement contract rather than a directory-handle flush, which is not consistently supported by Windows filesystems.
