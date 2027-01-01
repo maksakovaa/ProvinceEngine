@@ -108,6 +108,47 @@ std::size_t ScenarioValidationHistory::activeIssueCount() const noexcept
         [](const ScenarioValidationHistoryRecord& item) { return item.active; }));
 }
 
+bool ScenarioValidationHistory::restore(
+    std::vector<ScenarioValidationHistoryRecord> records,
+    std::vector<ScenarioValidationHistoryUpdate> updates,
+    std::string lastRevision)
+{
+    if (lastRevision.empty())
+        return false;
+
+    std::set<Key> keys;
+    for (const auto& item : records)
+    {
+        if (item.regression.scenarioId.empty()
+            || item.regression.version == 0
+            || item.firstSeenRevision.empty()
+            || item.lastSeenRevision.empty()
+            || item.recurrenceCount == 0
+            || !isRegression(item.regression.kind)
+            || !keys.insert(keyOf(item.regression)).second)
+            return false;
+        if (item.active && !item.resolvedRevision.empty())
+            return false;
+        if (!item.active && item.resolvedRevision.empty())
+            return false;
+    }
+
+    for (const auto& update : updates)
+    {
+        if (update.revision.empty() || update.regression.scenarioId.empty()
+            || update.regression.version == 0 || !isRegression(update.regression.kind))
+            return false;
+    }
+
+    if (!updates.empty() && updates.back().revision != lastRevision)
+        return false;
+
+    m_records = std::move(records);
+    m_updates = std::move(updates);
+    m_lastRevision = std::move(lastRevision);
+    return true;
+}
+
 void ScenarioValidationHistory::clear() noexcept
 {
     m_records.clear();
