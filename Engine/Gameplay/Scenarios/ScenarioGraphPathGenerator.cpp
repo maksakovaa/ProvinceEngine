@@ -186,27 +186,44 @@ ScenarioGraphPathGenerationResult ScenarioGraphPathGenerator::generate(
              edgeIndex < definition.graph->transitions.size(); ++edgeIndex)
         {
             const auto& targetEdge = definition.graph->transitions[edgeIndex];
-            auto path = shortestPath(adjacency, entry, targetEdge.fromFragmentId);
-            if (entry != targetEdge.fromFragmentId && path.empty())
+            auto prefix = shortestPath(adjacency, entry, targetEdge.fromFragmentId);
+            if (entry != targetEdge.fromFragmentId && prefix.empty())
                 continue;
-            path.push_back(targetEdge);
-            appendPath(entry, entrySuffix + "/edge/" + std::to_string(edgeIndex), path);
+
+            prefix.push_back(targetEdge);
+            for (std::size_t terminalIndex = 0;
+                 terminalIndex < definition.graph->terminalFragmentIds.size();
+                 ++terminalIndex)
+            {
+                const auto& terminal = definition.graph->terminalFragmentIds[terminalIndex];
+                auto suffix = shortestPath(
+                    adjacency, targetEdge.toFragmentId, terminal);
+                if (targetEdge.toFragmentId != terminal && suffix.empty())
+                    continue;
+
+                auto completePath = prefix;
+                completePath.insert(
+                    completePath.end(), suffix.begin(), suffix.end());
+                appendPath(
+                    entry,
+                    entrySuffix + "/edge/" + std::to_string(edgeIndex)
+                        + "/terminal/" + std::to_string(terminalIndex),
+                    completePath);
+                if (result.truncated)
+                    break;
+            }
             if (result.truncated)
                 break;
         }
         if (result.truncated)
             break;
 
-        for (std::size_t terminalIndex = 0;
-             terminalIndex < definition.graph->terminalFragmentIds.size(); ++terminalIndex)
+        if (std::find(
+                definition.graph->terminalFragmentIds.begin(),
+                definition.graph->terminalFragmentIds.end(),
+                entry) != definition.graph->terminalFragmentIds.end())
         {
-            const auto& terminal = definition.graph->terminalFragmentIds[terminalIndex];
-            auto path = shortestPath(adjacency, entry, terminal);
-            if (entry != terminal && path.empty())
-                continue;
-            appendPath(entry, entrySuffix + "/terminal/" + std::to_string(terminalIndex), path);
-            if (result.truncated)
-                break;
+            appendPath(entry, entrySuffix + "/terminal/self", {});
         }
         if (result.truncated)
             break;
