@@ -61,12 +61,14 @@ void testLoadsDefaultsForOptionalFields()
 {
     ChoiceRegistry registry;
     const auto result = ChoiceSetJsonLoader{}.load(
-        R"({"schemaVersion":1,"choiceSets":[{"id":"menu","options":[{"id":"start","text":"Start"}]}]})",
+        R"({"schemaVersion":1,"choiceSets":[{"id":"menu","prompt":"Welcome","options":[{"id":"start","text":"Start"}]}]})",
         registry);
     const auto* option = registry.findOption("menu", "start");
+    const auto* set = registry.find("menu");
     require(result.succeeded() && option && option->enabled
-                && !option->condition.has_value(),
-            "optional fields receive defaults");
+                && !option->condition.has_value() && set
+                && set->prompt == "Welcome",
+            "optional prompt and option fields are loaded");
 }
 
 void testRejectsMalformedJsonAndUnsupportedVersion()
