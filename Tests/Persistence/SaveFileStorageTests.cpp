@@ -13,6 +13,19 @@
 #include <utility>
 #include <vector>
 
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#else
+#include <cerrno>
+#include <csignal>
+#include <sys/types.h>
+#include <sys/wait.h>
+#include <unistd.h>
+#endif
+
 namespace
 {
 void require(bool condition, const char* message)
@@ -63,6 +76,363 @@ std::string readRawFile(const std::filesystem::path& path)
     return std::string(
         std::istreambuf_iterator<char>(input),
         std::istreambuf_iterator<char>());
+}
+
+std::filesystem::path testExecutablePath;
+
+std::string encodePath(const std::filesystem::path& path)
+{
+    const auto utf8Path = path.u8string();
+    const std::string bytes(
+        reinterpret_cast<const char*>(utf8Path.data()), utf8Path.size());
+    constexpr char digits[] = "0123456789ABCDEF";
+
+    std::string encoded;
+    encoded.reserve(bytes.size() * 2);
+    for (const unsigned char byte : bytes)
+    {
+        encoded.push_back(digits[byte >> 4]);
+        encoded.push_back(digits[byte & 0x0F]);
+    }
+    return encoded;
+}
+
+int hexDigitValue(char value)
+{
+    if (value >= '0' && value <= '9')
+        return value - '0';
+    if (value >= 'A' && value <= 'F')
+        return value - 'A' + 10;
+    if (value >= 'a' && value <= 'f')
+        return value - 'a' + 10;
+    return -1;
+}
+
+std::filesystem::path decodePath(std::string_view encoded)
+{
+    if (encoded.empty() || encoded.size() % 2 != 0)
+        return {};
+
+    std::string bytes;
+    bytes.reserve(encoded.size() / 2);
+    for (std::size_t i = 0; i < encoded.size(); i += 2)
+    {
+        const int high = hexDigitValue(encoded[i]);
+        const int low = hexDigitValue(encoded[i + 1]);
+        if (high < 0 || low < 0)
+            return {};
+        bytes.push_back(static_cast<char>((high << 4) | low));
+    }
+    return std::filesystem::u8path(bytes);
+}
+
+int runStorageWriterChild(int argc, char* argv[])
+{
+    if (argc != 6 || argv[4][0] == '\0' || argv[4][1] != '\0')
+        return 90;
+
+    const auto targetPath = decodePath(argv[2]);
+    const auto gatePath = decodePath(argv[3]);
+    if (targetPath.empty() || gatePath.empty())
+        return 91;
+
+    std::size_t payloadSize = 0;
+    try
+    {
+        const auto parsedSize = std::stoull(argv[5]);
+        if (parsedSize > 16ULL * 1024ULL * 1024ULL)
+            return 92;
+        payloadSize = static_cast<std::size_t>(parsedSize);
+    }
+    catch (...)
+    {
+        return 92;
+    }
+
+    const auto deadline = std::chrono::steady_clock::now()
+        + std::chrono::seconds(30);
+    while (true)
+    {
+        std::error_code error;
+        const bool released = std::filesystem::exists(gatePath, error);
+        if (error)
+            return 93;
+        if (released)
+            break;
+        if (std::chrono::steady_clock::now() >= deadline)
+            return 94;
+        std::this_thread::sleep_for(std::chrono::milliseconds(2));
+    }
+
+    const std::string payload(payloadSize, argv[4][0]);
+    SaveFileStorage storage;
+    return storage.write(targetPath, payload).succeeded() ? 0 : 95;
+}
+
+#ifdef _WIN32
+using ChildProcess = HANDLE;
+
+std::wstring quoteWindowsArgument(const std::wstring& argument)
+{
+    std::wstring quoted = L"\"";
+    std::size_t backslashes = 0;
+    for (const wchar_t character : argument)
+    {
+        if (character == L'\\')
+        {
+            ++backslashes;
+            continue;
+        }
+
+        if (character == L'"')
+        {
+            quoted.append(backslashes * 2 + 1, L'\\');
+            quoted.push_back(L'"');
+        }
+        else
+        {
+            quoted.append(backslashes, L'\\');
+            quoted.push_back(character);
+        }
+        backslashes = 0;
+    }
+
+    quoted.append(backslashes * 2, L'\\');
+    quoted.push_back(L'"');
+    return quoted;
+}
+
+std::filesystem::path currentExecutablePath()
+{
+    std::wstring buffer(32768, L'\0');
+    const DWORD length = GetModuleFileNameW(
+        nullptr, buffer.data(), static_cast<DWORD>(buffer.size()));
+    if (length == 0 || length >= buffer.size())
+        return {};
+    buffer.resize(length);
+    return std::filesystem::path(buffer);
+}
+
+bool launchStorageWriterProcess(
+    const std::filesystem::path& executable,
+    const std::filesystem::path& target,
+    const std::filesystem::path& gate,
+    char marker,
+    std::size_t payloadSize,
+    ChildProcess& child)
+{
+    std::wstring commandLine = quoteWindowsArgument(executable.native());
+    const auto appendAsciiArgument = [&commandLine](std::string_view argument) {
+        commandLine.push_back(L' ');
+        for (const char character : argument)
+            commandLine.push_back(static_cast<wchar_t>(character));
+    };
+
+    appendAsciiArgument("--storage-child-write");
+    appendAsciiArgument(encodePath(target));
+    appendAsciiArgument(encodePath(gate));
+    appendAsciiArgument(std::string(1, marker));
+    appendAsciiArgument(std::to_string(payloadSize));
+
+    STARTUPINFOW startup{};
+    startup.cb = sizeof(startup);
+    PROCESS_INFORMATION processInfo{};
+    if (!CreateProcessW(
+            executable.c_str(), commandLine.data(),
+            nullptr, nullptr, FALSE, CREATE_NO_WINDOW,
+            nullptr, nullptr, &startup, &processInfo))
+    {
+        return false;
+    }
+
+    CloseHandle(processInfo.hThread);
+    child = processInfo.hProcess;
+    return true;
+}
+
+bool waitForChildProcess(ChildProcess child, int& exitCode)
+{
+    const DWORD waitResult = WaitForSingleObject(child, 60000);
+    if (waitResult != WAIT_OBJECT_0)
+    {
+        TerminateProcess(child, 124);
+        WaitForSingleObject(child, INFINITE);
+        CloseHandle(child);
+        exitCode = -1;
+        return false;
+    }
+
+    DWORD nativeExitCode = 0;
+    const BOOL readExitCode = GetExitCodeProcess(child, &nativeExitCode);
+    CloseHandle(child);
+    if (!readExitCode)
+    {
+        exitCode = -1;
+        return false;
+    }
+
+    exitCode = static_cast<int>(nativeExitCode);
+    return true;
+}
+#else
+using ChildProcess = pid_t;
+
+std::filesystem::path currentExecutablePath(const char* argv0)
+{
+    std::error_code error;
+    const auto absolutePath = std::filesystem::absolute(argv0, error);
+    return error ? std::filesystem::path(argv0) : absolutePath;
+}
+
+bool launchStorageWriterProcess(
+    const std::filesystem::path& executable,
+    const std::filesystem::path& target,
+    const std::filesystem::path& gate,
+    char marker,
+    std::size_t payloadSize,
+    ChildProcess& child)
+{
+    const pid_t process = ::fork();
+    if (process < 0)
+        return false;
+    if (process == 0)
+    {
+        const std::string executableArgument = executable.string();
+        const std::string targetArgument = encodePath(target);
+        const std::string gateArgument = encodePath(gate);
+        const std::string markerArgument(1, marker);
+        const std::string sizeArgument = std::to_string(payloadSize);
+
+        char* arguments[] = {
+            const_cast<char*>(executableArgument.c_str()),
+            const_cast<char*>("--storage-child-write"),
+            const_cast<char*>(targetArgument.c_str()),
+            const_cast<char*>(gateArgument.c_str()),
+            const_cast<char*>(markerArgument.c_str()),
+            const_cast<char*>(sizeArgument.c_str()),
+            nullptr
+        };
+        ::execv(executableArgument.c_str(), arguments);
+        ::_exit(127);
+    }
+
+    child = process;
+    return true;
+}
+
+bool waitForChildProcess(ChildProcess child, int& exitCode)
+{
+    const auto deadline = std::chrono::steady_clock::now()
+        + std::chrono::seconds(60);
+    int status = 0;
+    while (true)
+    {
+        const pid_t result = ::waitpid(child, &status, WNOHANG);
+        if (result == child)
+            break;
+        if (result < 0 && errno != EINTR)
+        {
+            exitCode = -1;
+            return false;
+        }
+        if (std::chrono::steady_clock::now() >= deadline)
+        {
+            ::kill(child, SIGKILL);
+            while (::waitpid(child, &status, 0) < 0 && errno == EINTR)
+            {
+            }
+            exitCode = -1;
+            return false;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+
+    if (!WIFEXITED(status))
+    {
+        exitCode = -1;
+        return false;
+    }
+    exitCode = WEXITSTATUS(status);
+    return true;
+}
+#endif
+
+void testInterprocessWrites(bool sameSlot)
+{
+    TemporaryDirectory directory;
+    constexpr int writerCount = 4;
+    constexpr std::size_t payloadSize = 512 * 1024;
+    const auto gatePath = directory.path() / "release-writers.signal";
+    const auto sharedTarget = directory.path() / "shared-interprocess-slot.sav";
+
+    std::vector<std::string> payloads;
+    std::vector<ChildProcess> children;
+    payloads.reserve(writerCount);
+    children.reserve(writerCount);
+
+    bool allProcessesStarted = true;
+    for (int i = 0; i < writerCount; ++i)
+    {
+        const char marker = static_cast<char>('A' + i);
+        payloads.emplace_back(payloadSize, marker);
+        const auto target = sameSlot
+            ? sharedTarget
+            : directory.path() / ("interprocess-slot-" + std::to_string(i) + ".sav");
+
+        ChildProcess child{};
+        if (!launchStorageWriterProcess(
+                testExecutablePath, target, gatePath,
+                marker, payloadSize, child))
+        {
+            allProcessesStarted = false;
+            break;
+        }
+        children.push_back(child);
+    }
+
+    // Every child waits for this file, so all processes are alive before
+    // any of them starts writing.
+    {
+        std::ofstream release(gatePath, std::ios::binary);
+        release << "start";
+        release.close();
+        require(release.good(), "interprocess writers are released");
+    }
+
+    bool allProcessesCompleted = true;
+    for (const auto child : children)
+    {
+        int exitCode = -1;
+        if (!waitForChildProcess(child, exitCode) || exitCode != 0)
+            allProcessesCompleted = false;
+    }
+
+    require(allProcessesStarted, "all independent writer processes start");
+    require(allProcessesCompleted, "all independent writer processes complete successfully");
+
+    if (sameSlot)
+    {
+        const auto finalContents = readRawFile(sharedTarget);
+        bool matchesOneWriter = false;
+        for (const auto& payload : payloads)
+            matchesOneWriter = matchesOneWriter || finalContents == payload;
+
+        require(matchesOneWriter,
+                "interprocess shared slot contains one complete writer payload");
+    }
+    else
+    {
+        for (int i = 0; i < writerCount; ++i)
+        {
+            const auto target = directory.path()
+                / ("interprocess-slot-" + std::to_string(i) + ".sav");
+            require(readRawFile(target) == payloads[static_cast<std::size_t>(i)],
+                    "each interprocess slot contains its own complete payload");
+        }
+    }
+
+    require(!hasTemporarySaveFiles(directory.path()),
+            "interprocess writes leave no temporary files");
 }
 
 void testWriteAndReadRoundTrip()
@@ -340,6 +710,16 @@ void testConcurrentWritesToSameSlotRemainWhole()
             "same-slot concurrent writes leave no temporary files");
 }
 
+void testInterprocessWritesToDifferentSlots()
+{
+    testInterprocessWrites(false);
+}
+
+void testInterprocessWritesToSameSlotRemainWhole()
+{
+    testInterprocessWrites(true);
+}
+
 void testFailedReadPreservesOutput()
 {
     TemporaryDirectory directory;
@@ -396,8 +776,18 @@ void testWriteToDirectoryFailsWithoutRemovingDirectory()
 }
 }
 
-int main()
+int main(int argc, char* argv[])
 {
+    if (argc > 1 && std::string_view(argv[1]) == "--storage-child-write")
+        return runStorageWriterChild(argc, argv);
+
+#ifdef _WIN32
+    testExecutablePath = currentExecutablePath();
+#else
+    testExecutablePath = currentExecutablePath(argv[0]);
+#endif
+    require(!testExecutablePath.empty(), "test executable path is available");
+
     testWriteAndReadRoundTrip();
     testWriteCreatesParentDirectories();
     testEmptyFileCanBeWrittenAndRead();
@@ -408,6 +798,8 @@ int main()
     testDirectorySyncFailureReportsVisibleReplacement();
     testConcurrentWritesToDifferentSlots();
     testConcurrentWritesToSameSlotRemainWhole();
+    testInterprocessWritesToDifferentSlots();
+    testInterprocessWritesToSameSlotRemainWhole();
     testFailedReadPreservesOutput();
     testReadDirectoryFailsAndPreservesOutput();
     testInvalidPathsAreRejected();
