@@ -43,6 +43,7 @@ add_executable(ProvinceEngine
     Engine/Gameplay/Scenarios/ScenarioCoverageJsonExporter.cpp
     Engine/Gameplay/Scenarios/ScenarioCoverageReportFileStorage.cpp
     Engine/Gameplay/Scenarios/ScenarioValidationSuiteJsonExporter.cpp
+    Engine/Gameplay/Scenarios/ScenarioValidationSuiteJsonLoader.cpp
     Engine/Gameplay/Scenarios/ScenarioValidationSuiteReportFileStorage.cpp
     Engine/Gameplay/Scenarios/ScenarioValidationRegressionAnalyzer.cpp
     Engine/Gameplay/Scenarios/ScenarioValidationRegressionJsonExporter.cpp
@@ -879,6 +880,7 @@ if(BUILD_TESTING)
         Engine/Gameplay/Scenarios/ScenarioCoverageJsonExporter.cpp
         Engine/Gameplay/Scenarios/ScenarioCoverageReportFileStorage.cpp
         Engine/Gameplay/Scenarios/ScenarioValidationSuiteJsonExporter.cpp
+        Engine/Gameplay/Scenarios/ScenarioValidationSuiteJsonLoader.cpp
         Engine/Gameplay/Scenarios/ScenarioValidationSuiteReportFileStorage.cpp
         Engine/Gameplay/Scenarios/ScenarioValidationRegressionAnalyzer.cpp
         Engine/Gameplay/Scenarios/ScenarioValidationRegressionJsonExporter.cpp
