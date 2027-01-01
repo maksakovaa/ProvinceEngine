@@ -175,3 +175,39 @@ A transition may optionally declare `"requiresSignal": true`:
 This means the transition is gated by an external wait input (for example, a player choice or event) and automated test plans must provide at least one matching signal binding. The field defaults to `false`, so existing scenario JSON remains compatible. The loader accepts only a boolean value.
 
 The declaration is metadata for test-plan analysis; runtime instructions and `ScenarioRunner` remain authoritative. The analyzer cannot infer the actual event ID, choice-set ID, or option ID, so those must be provided explicitly in `ScenarioTransitionSignal` bindings.
+
+
+## First integrated Province scenario
+
+The initial game content is stored in
+`Game/Content/Scenarios/scenarios.json`. It declares `province_intro`
+(version 1), with the flow:
+
+`start -> decision -> after_choice -> accepted | declined`
+
+The decision fragment waits on the `intro_choice` choice set. The two option
+IDs are `accept` and `decline`; `after_choice` consumes the persisted
+`ScenarioResumeInput` and chooses the matching continuation. Both branches
+end explicitly with `CompleteInstruction`.
+
+Executable factories are implemented in `Game/Scenarios/IntroScenario.cpp`.
+`Game/main.cpp` registers those factories, registers the presentation choice
+labels, and binds both choice alternatives as test signals before content
+initialization. The scenario is started by the normal application entry point;
+it currently pauses at the choice wait because a player-facing choice widget
+has not yet been implemented.
+
+## Headless scenario validation
+
+The built executable can load the same production JSON and C++ factories
+without initializing SDL:
+
+```sh
+./build/ProvinceEngine --validate-scenarios build/scenario-validation.json
+```
+
+The command exits nonzero if the scenario cannot load, the report cannot be
+written, or any registered scenario does not pass validation. GitHub Actions
+runs this command and uploads `scenario-validation.json` alongside CTest
+reports. This makes the first checked-in game scenario part of CI rather than
+validating only synthetic test fixtures.
