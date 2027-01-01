@@ -22,3 +22,13 @@ The SaveFileStorage test suite verifies that an orphaned temporary file cannot r
 Before replacement, `SaveFileStorage` flushes and closes the stream, then synchronizes the temporary file to stable storage. Linux uses `fsync` on the temporary file, performs an atomic same-directory rename, and then `fsync` on the parent directory. Windows uses `FlushFileBuffers` for the temporary file and `MoveFileExW` with `MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH` for replacement.
 
 A failure before replacement leaves the old target untouched and reports `FileDurabilityFailed` or `FileWriteFailed`. A failure synchronizing the directory occurs after the rename: the new target is visible, but crash durability is uncertain, so the operation reports `FileDurabilityFailed`. Windows relies on the write-through replacement contract rather than a directory-handle flush, which is not consistently supported by Windows filesystems.
+
+
+## Fault-injection tests
+
+`SaveFileStorageHooks` allows the storage test suite to inject failures at the file-sync, atomic-replacement, and directory-sync stages without depending on filesystem permissions or platform-specific failure tricks.
+
+The tests assert the distinct outcomes:
+- File-sync failure: the old committed save remains intact and the temporary file is removed.
+- Replacement failure: the old committed save remains intact and the temporary file is removed.
+- Directory-sync failure: the new file is already visible; the operation reports uncertain durability rather than claiming rollback.
