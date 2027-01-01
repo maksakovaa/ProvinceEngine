@@ -421,14 +421,14 @@ void testInterprocessWrites(bool sameSlot)
             while (true)
             {
                 std::error_code error;
-                const bool ready = std::filesystem::exists(readyPath, error);
-                if (error)
+                const auto readySize = std::filesystem::file_size(readyPath, error);
+                if (!error && readySize == 5)
+                    break;
+                if (error && error != std::errc::no_such_file_or_directory)
                 {
                     allProcessesReady = false;
                     break;
                 }
-                if (ready)
-                    break;
                 if (std::chrono::steady_clock::now() >= readyDeadline)
                 {
                     allProcessesReady = false;
