@@ -6,6 +6,7 @@
 #include <iostream>
 #include <limits>
 #include <string>
+#include <stdexcept>
 
 namespace
 {
@@ -103,6 +104,46 @@ void testDuplicateAndInvalidRegistrationsRejected()
     }).succeeded(), "duplicate source version rejected");
 }
 
+void testThrowingMigrationIsAtomic()
+{
+    SaveDocumentMigrationRegistry registry;
+    require(registry.registerMigration(1, [](SaveValue& value, SaveError&)
+    {
+        value["partial"] = true;
+        throw std::runtime_error("migration exploded");
+        return true;
+    }).succeeded(), "register throwing migration");
+
+    SaveValue output = {{"sentinel", "preserved"}};
+    const auto result = registry.migrate(
+        SaveValue{{"formatVersion", 1}}, 2, output);
+    require(!result.succeeded(), "throwing migration is rejected");
+    require(result.errors().front().code == SaveErrorCode::FormatMigrationFailed,
+            "throwing migration reports format migration failure");
+    require(output.contains("sentinel") && !output.contains("partial"),
+            "throwing migration leaves output unchanged");
+}
+
+void testSuccessfulCallbackWithErrorIsRejected()
+{
+    SaveDocumentMigrationRegistry registry;
+    require(registry.registerMigration(1, [](SaveValue& value, SaveError& error)
+    {
+        value["partial"] = true;
+        error = {SaveErrorCode::FormatMigrationFailed, {}, "payload", "inconsistent result"};
+        return true;
+    }).succeeded(), "register inconsistent migration");
+
+    SaveValue output = {{"sentinel", 7}};
+    const auto result = registry.migrate(
+        SaveValue{{"formatVersion", 1}}, 2, output);
+    require(!result.succeeded(), "success with diagnostic is rejected");
+    require(result.errors().front().path == "payload",
+            "callback diagnostic is retained");
+    require(output.contains("sentinel") && !output.contains("partial"),
+            "inconsistent callback result leaves output unchanged");
+}
+
 void testInvalidAndNewerVersionsRejected()
 {
     SaveDocumentMigrationRegistry registry;
@@ -126,6 +167,8 @@ int main()
     testFailedMigrationIsAtomic();
     testDuplicateAndInvalidRegistrationsRejected();
     testInvalidAndNewerVersionsRejected();
+    testThrowingMigrationIsAtomic();
+    testSuccessfulCallbackWithErrorIsRejected();
     std::cout << "All save document migration registry tests passed.\n";
     return 0;
 }
