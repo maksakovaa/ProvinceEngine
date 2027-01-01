@@ -133,7 +133,8 @@ int runSlotCrashChild(int argc, char* argv[])
 {
     const std::string_view phase(argv[1]);
     const bool restoreMode = phase == "--restore-crash-before"
-        || phase == "--restore-crash-after";
+        || phase == "--restore-crash-after"
+        || phase == "--restore-backup-create-crash";
     if ((!restoreMode && argc != 4) || (restoreMode && argc != 5)) return 110;
     const auto directory = decodePath(argv[2]);
     const auto ready = decodePath(argv[3]);
@@ -141,9 +142,32 @@ int runSlotCrashChild(int argc, char* argv[])
     if (directory.empty() || ready.empty() || (restoreMode && backup.empty())) return 111;
 
     SaveFileStorageHooks hooks;
+    if (phase == "--restore-backup-create-crash")
+    {
+        const auto preserved = std::filesystem::path(
+            (directory / "slot_restore_crash.sav").string() + ".pre-restore.bak");
+        hooks.syncFile = [ready, preserved](
+            const std::filesystem::path& temporary) {
+            const std::string prefix = preserved.string() + ".tmp-";
+            if (temporary.string().rfind(prefix, 0) != 0)
+                return SaveOperationResult{};
+            {
+                std::ofstream signal(ready, std::ios::binary);
+                signal << "ready";
+                signal.close();
+                if (!signal.good())
+                    return SaveOperationResult({SaveError{SaveErrorCode::FileWriteFailed,
+                        {}, ready.string(), "Could not signal preservation-copy boundary."}});
+            }
+            while (true) std::this_thread::sleep_for(std::chrono::seconds(1));
+            return SaveOperationResult{};
+        };
+    }
     hooks.replaceFile = [ready, phase, restoreMode](
         const std::filesystem::path& temporary,
         const std::filesystem::path& target) {
+        if (phase == "--restore-backup-create-crash")
+            return SaveOperationResult{};
         const bool replaceBeforeCrash = phase == "--slot-crash-after"
             || phase == "--restore-crash-after";
         if (replaceBeforeCrash)
@@ -438,6 +462,78 @@ void testRestoreCrashRecovery(std::string_view phase)
             "recovery source remains byte-for-byte unchanged");
     require(readBytes(preserved) == damaged,
             "retries and completed restore never alter pre-restore backup");
+}
+
+void testRestoreCrashDuringPreservationCopyCanBeRetried()
+{
+    TemporaryDirectory directory;
+    const auto saveDirectory = directory.path() / "saves";
+    const auto backupPath = directory.path() / "known-good.sav";
+    const auto ready = directory.path() / "preservation-child.ready";
+    Fixture initial(saveDirectory);
+
+    GameState recoveryState;
+    recoveryState.world.currentLocationId = "restored-after-preservation-crash";
+    require(initial.slots.create("known_good", "Known good", recoveryState).succeeded(),
+            "create known-good source for preservation-copy crash");
+    std::filesystem::copy_file(saveDirectory / "known_good.sav", backupPath);
+
+    const auto target = saveDirectory / "slot_restore_crash.sav";
+    const auto preserved = std::filesystem::path(target.string() + ".pre-restore.bak");
+    const std::string damaged = "{damaged bytes during preservation copy";
+    { std::ofstream output(target, std::ios::binary); output << damaged; }
+
+    ChildProcess child{};
+    require(launchRestoreCrash(saveDirectory, ready, backupPath,
+                               "--restore-backup-create-crash", child),
+            "preservation-copy crash child starts");
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(30);
+    bool reached = false;
+    while (std::chrono::steady_clock::now() < deadline)
+    {
+        std::error_code error;
+        if (std::filesystem::file_size(ready, error) == 5 && !error)
+        { reached = true; break; }
+        std::this_thread::sleep_for(std::chrono::milliseconds(2));
+    }
+    if (!reached)
+    {
+        killChild(child);
+        require(false, "child reaches temporary preservation-file synchronization");
+    }
+    killChild(child);
+
+    const auto readBytes = [](const std::filesystem::path& path) {
+        std::ifstream input(path, std::ios::binary);
+        return std::string(std::istreambuf_iterator<char>(input),
+                           std::istreambuf_iterator<char>());
+    };
+    require(readBytes(target) == damaged,
+            "interrupted preservation copy leaves damaged original unchanged");
+    require(!std::filesystem::exists(preserved),
+            "incomplete preservation temporary is never published as backup");
+
+    bool orphanTemporaryFound = false;
+    for (const auto& entry : std::filesystem::directory_iterator(saveDirectory))
+        if (entry.path().filename().string().find(
+                "slot_restore_crash.sav.pre-restore.bak.tmp-") == 0)
+            orphanTemporaryFound = true;
+    require(orphanTemporaryFound,
+            "process interruption leaves an unpublished temporary artifact");
+
+    Fixture recovered(saveDirectory);
+    const auto retried = recovered.slots.restoreSlotFromBackup(
+        "slot_restore_crash", backupPath, true);
+    require(retried.succeeded(),
+            "retry creates preservation copy and completes restoration");
+    require(readBytes(preserved) == damaged,
+            "retry publishes exact original bytes as preservation backup");
+
+    GameState restored;
+    require(recovered.slots.load("slot_restore_crash", restored).succeeded(),
+            "slot loads after retry");
+    require(restored.world.currentLocationId == "restored-after-preservation-crash",
+            "retry restores complete known-good state");
 }
 
 void testRestoreCrashBeforeReplacementCanBeRetried()
@@ -1230,6 +1326,7 @@ int main(int argc, char* argv[])
 #endif
     testSlotCrashBeforeReplacementPreservesOldDocument();
     testSlotCrashAfterReplacementKeepsNewDocument();
+    testRestoreCrashDuringPreservationCopyCanBeRetried();
     testRestoreCrashBeforeReplacementCanBeRetried();
     testRestoreCrashAfterReplacementIsComplete();
     testSaveLoadAndOverwriteMetadata();
