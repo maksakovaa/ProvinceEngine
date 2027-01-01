@@ -12,7 +12,12 @@ struct SelectScenarioOptionAction
     std::string optionId;
 };
 
-using PlayerAction = std::variant<SelectScenarioOptionAction>;
+struct ContinueScenarioAction
+{
+    std::string instanceId;
+};
+
+using PlayerAction = std::variant<SelectScenarioOptionAction, ContinueScenarioAction>;
 
 enum class PlayerActionStatus
 {
