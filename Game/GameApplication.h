@@ -148,7 +148,7 @@ public:
         std::size_t maxPathsPerScenario = 256,
         bool requireCompleteCoverage = false) const;
 
-    ScenarioValidationRegressionReport compareScenarioValidationReports(
+    ScenarioValidationSuiteFileResult loadScenarioValidationSuiteReport(\n        const std::filesystem::path& path,\n        ScenarioValidationSuiteReport& output) const;\n\n    ScenarioValidationRegressionFileResult exportScenarioValidationRegressionAgainstBaseline(\n        const std::filesystem::path& regressionPath,\n        const std::filesystem::path& baselinePath,\n        std::size_t instructionBudgetPerEntry = 256,\n        std::size_t maxPathsPerScenario = 256,\n        bool requireCompleteCoverage = false) const;\n\n    ScenarioValidationRegressionReport compareScenarioValidationReports(
         const ScenarioValidationSuiteReport& baseline,
         const ScenarioValidationSuiteReport& current) const;
 
