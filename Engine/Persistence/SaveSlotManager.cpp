@@ -2,11 +2,25 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cstring>
 #include <fstream>
 #include <iterator>
 #include <cctype>
 #include <system_error>
 #include <utility>
+
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#else
+#include <cerrno>
+#include <fcntl.h>
+#include <sys/file.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#endif
 
 namespace
 {
@@ -59,6 +73,107 @@ bool filesHaveSameContents(
         std::istreambuf_iterator<char>(rightInput),
         std::istreambuf_iterator<char>());
 }
+
+class SlotOperationLock final
+{
+public:
+    explicit SlotOperationLock(const std::filesystem::path& slotPath)
+        : m_lockPath(slotPath.string() + ".lock")
+    {
+#ifdef _WIN32
+        m_handle = CreateFileW(m_lockPath.c_str(), GENERIC_READ | GENERIC_WRITE,
+            FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
+            OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL | FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+        if (m_handle == INVALID_HANDLE_VALUE)
+        {
+            m_result = slotError(SaveErrorCode::FileWriteFailed, m_lockPath.string(),
+                "Could not open the slot operation lock.");
+            return;
+        }
+        BY_HANDLE_FILE_INFORMATION info{};
+        if (!GetFileInformationByHandle(m_handle, &info)
+            || (info.dwFileAttributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)) != 0)
+        {
+            CloseHandle(m_handle);
+            m_handle = INVALID_HANDLE_VALUE;
+            m_result = slotError(SaveErrorCode::InvalidArgument, m_lockPath.string(),
+                "The slot operation lock must be a regular non-reparse file.");
+            return;
+        }
+        OVERLAPPED overlapped{};
+        if (!LockFileEx(m_handle, LOCKFILE_EXCLUSIVE_LOCK, 0, MAXDWORD, MAXDWORD, &overlapped))
+        {
+            CloseHandle(m_handle);
+            m_handle = INVALID_HANDLE_VALUE;
+            m_result = slotError(SaveErrorCode::FileWriteFailed, m_lockPath.string(),
+                "Could not acquire the slot operation lock.");
+            return;
+        }
+        m_locked = true;
+#else
+        m_fd = ::open(m_lockPath.c_str(), O_CREAT | O_RDWR | O_CLOEXEC | O_NOFOLLOW, 0600);
+        if (m_fd < 0)
+        {
+            m_result = slotError(SaveErrorCode::FileWriteFailed, m_lockPath.string(),
+                "Could not open the slot operation lock: " + std::string(std::strerror(errno)));
+            return;
+        }
+        struct stat info{};
+        if (::fstat(m_fd, &info) != 0 || !S_ISREG(info.st_mode))
+        {
+            ::close(m_fd);
+            m_fd = -1;
+            m_result = slotError(SaveErrorCode::InvalidArgument, m_lockPath.string(),
+                "The slot operation lock must be a regular file.");
+            return;
+        }
+        while (::flock(m_fd, LOCK_EX) != 0)
+        {
+            if (errno == EINTR) continue;
+            const std::string message = std::strerror(errno);
+            ::close(m_fd);
+            m_fd = -1;
+            m_result = slotError(SaveErrorCode::FileWriteFailed, m_lockPath.string(),
+                "Could not acquire the slot operation lock: " + message);
+            return;
+        }
+        m_locked = true;
+#endif
+    }
+
+    ~SlotOperationLock()
+    {
+#ifdef _WIN32
+        if (m_locked)
+        {
+            OVERLAPPED overlapped{};
+            UnlockFileEx(m_handle, 0, MAXDWORD, MAXDWORD, &overlapped);
+        }
+        if (m_handle != INVALID_HANDLE_VALUE) CloseHandle(m_handle);
+#else
+        if (m_fd >= 0)
+        {
+            if (m_locked) ::flock(m_fd, LOCK_UN);
+            ::close(m_fd);
+        }
+#endif
+    }
+
+    SlotOperationLock(const SlotOperationLock&) = delete;
+    SlotOperationLock& operator=(const SlotOperationLock&) = delete;
+    bool acquired() const noexcept { return m_locked; }
+    const SaveOperationResult& result() const noexcept { return m_result; }
+
+private:
+    std::filesystem::path m_lockPath;
+    SaveOperationResult m_result;
+    bool m_locked = false;
+#ifdef _WIN32
+    HANDLE m_handle = INVALID_HANDLE_VALUE;
+#else
+    int m_fd = -1;
+#endif
+};
 
 bool isWhitespaceOnly(std::string_view value) noexcept
 {
@@ -138,6 +253,9 @@ SaveOperationResult SaveSlotManager::create(
                          "A save directory, valid slot ID and non-empty title are required.");
     }
 
+
+    SlotOperationLock operationLock(pathFor(slotId));
+    if (!operationLock.acquired()) return operationLock.result();
     const auto path = pathFor(slotId);
     std::error_code error;
     const auto status = std::filesystem::symlink_status(path, error);
@@ -184,6 +302,9 @@ SaveOperationResult SaveSlotManager::save(
         }
     }
 
+
+    SlotOperationLock operationLock(pathFor(slotId));
+    if (!operationLock.acquired()) return operationLock.result();
     if (!metadataFound)
     {
         metadata = SaveMetadata{};
@@ -240,6 +361,9 @@ SaveOperationResult SaveSlotManager::rename(
                          "A valid slot ID and a non-empty title are required.");
     }
 
+
+    SlotOperationLock operationLock(pathFor(slotId));
+    if (!operationLock.acquired()) return operationLock.result();
     SaveMetadata metadata;
     auto result = readMetadata(slotId, metadata);
     if (!result.succeeded())
@@ -487,6 +611,9 @@ SaveOperationResult SaveSlotManager::backupDamagedSlot(
                   : "Damaged save backup already exists; it was not overwritten.");
     }
 
+
+    SlotOperationLock operationLock(pathFor(slotId));
+    if (!operationLock.acquired()) return operationLock.result();
     return {};
 }
 
@@ -577,6 +704,9 @@ SaveOperationResult SaveSlotManager::restoreSlotFromBackup(
         }
     }
 
+
+    SlotOperationLock operationLock(pathFor(slotId));
+    if (!operationLock.acquired()) return operationLock.result();
     return m_saveSystem.restoreFromFile(backupPath, target);
 }
 
@@ -585,6 +715,9 @@ SaveOperationResult SaveSlotManager::remove(std::string_view slotId)
     if (m_saveDirectory.empty() || !isValidSlotId(slotId))
         return slotError(SaveErrorCode::InvalidArgument, {},
                          "Save slot ID must contain 1-64 ASCII letters, digits, '_' or '-'.");
+
+    SlotOperationLock operationLock(pathFor(slotId));
+    if (!operationLock.acquired()) return operationLock.result();
 
     const auto path = pathFor(slotId);
     std::error_code error;
