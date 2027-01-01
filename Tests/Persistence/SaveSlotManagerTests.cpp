@@ -721,7 +721,7 @@ void testConcurrentSaveAndRemoveAreSerializedAcrossProcesses()
         require(false, "concurrent save/remove processes reach the start gate");
     }
 
-    { std::ofstream gate(directory.path() / "race.go", std::ios::binary); gate << "go"; }
+    { std::ofstream gate(saveDirectory / "race.go", std::ios::binary); gate << "go"; }
 #ifdef _WIN32
     require(WaitForSingleObject(saver, 30000) == WAIT_OBJECT_0,
             "concurrent save process completes");
