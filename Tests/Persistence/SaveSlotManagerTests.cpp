@@ -769,22 +769,29 @@ void testConcurrentSaveAndRemoveAreSerializedAcrossProcesses()
     { std::ofstream gate(saveDirectory / "race.go", std::ios::binary); gate << "go"; }
 #ifdef _WIN32
     const DWORD saveWait = WaitForSingleObject(saver, 30000);
+    const DWORD saveWaitError = saveWait == WAIT_FAILED ? GetLastError() : ERROR_SUCCESS;
     DWORD saveExit = 1;
+    std::string saveWaitDiagnostic;
     if (saveWait == WAIT_OBJECT_0)
         GetExitCodeProcess(saver, &saveExit);
     else
     {
         std::ifstream stage(saveReady.string() + ".stage", std::ios::binary);
         std::ifstream diagnostic(saveReady.string() + ".result", std::ios::binary);
-        std::cerr << "Concurrent save timed out; stage: "
-                  << std::string(std::istreambuf_iterator<char>(stage), {})
-                  << "\n" << std::string(std::istreambuf_iterator<char>(diagnostic), {})
-                  << '\n' << std::flush;
+        saveWaitDiagnostic = "concurrent save process did not signal completion; wait="
+            + std::to_string(saveWait)
+            + "; GetLastError=" + std::to_string(saveWaitError)
+            + "; stage="
+            + std::string(std::istreambuf_iterator<char>(stage), {})
+            + "; child diagnostic="
+            + std::string(std::istreambuf_iterator<char>(diagnostic), {});
         TerminateProcess(saver, 124);
         WaitForSingleObject(saver, INFINITE);
     }
     CloseHandle(saver);
-    require(saveWait == WAIT_OBJECT_0, "concurrent save process completes");
+    require(saveWait == WAIT_OBJECT_0,
+            saveWaitDiagnostic.empty() ? "concurrent save process completes"
+                                       : saveWaitDiagnostic.c_str());
     if (saveExit != 0)
     {
         std::ifstream diagnostic(saveReady.string() + ".result", std::ios::binary);
