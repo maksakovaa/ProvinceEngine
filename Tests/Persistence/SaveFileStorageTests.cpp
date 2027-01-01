@@ -1,6 +1,7 @@
 #include "Engine/Persistence/SaveFileStorage.h"
 
 #include <atomic>
+#include <barrier>
 #include <chrono>
 #include <cstdlib>
 #include <filesystem>
@@ -8,7 +9,9 @@
 #include <iostream>
 #include <iterator>
 #include <string>
+#include <thread>
 #include <utility>
+#include <vector>
 
 namespace
 {
@@ -254,6 +257,89 @@ void testDirectorySyncFailureReportsVisibleReplacement()
             "no temporary file remains after replacement");
 }
 
+void testConcurrentWritesToDifferentSlots()
+{
+    TemporaryDirectory directory;
+    constexpr int writerCount = 8;
+    constexpr std::size_t payloadSize = 256 * 1024;
+    std::barrier start(writerCount);
+    std::atomic_int failures{0};
+    std::vector<std::thread> writers;
+    std::vector<std::string> payloads;
+    payloads.reserve(writerCount);
+
+    for (int i = 0; i < writerCount; ++i)
+        payloads.emplace_back(payloadSize, static_cast<char>('A' + i));
+
+    for (int i = 0; i < writerCount; ++i)
+    {
+        writers.emplace_back([&, i] {
+            SaveFileStorage storage;
+            const auto path = directory.path()
+                / ("parallel-slot-" + std::to_string(i) + ".sav");
+            start.arrive_and_wait();
+            if (!storage.write(path, payloads[static_cast<std::size_t>(i)]).succeeded())
+                ++failures;
+        });
+    }
+
+    for (auto& writer : writers)
+        writer.join();
+
+    require(failures.load() == 0,
+            "concurrent writes to different slots all succeed");
+    for (int i = 0; i < writerCount; ++i)
+    {
+        const auto path = directory.path()
+            / ("parallel-slot-" + std::to_string(i) + ".sav");
+        require(readRawFile(path) == payloads[static_cast<std::size_t>(i)],
+                "each concurrent slot contains its own complete payload");
+    }
+    require(!hasTemporarySaveFiles(directory.path()),
+            "concurrent writes leave no temporary files");
+}
+
+void testConcurrentWritesToSameSlotRemainWhole()
+{
+    TemporaryDirectory directory;
+    constexpr int writerCount = 8;
+    constexpr std::size_t payloadSize = 512 * 1024;
+    std::barrier start(writerCount);
+    std::atomic_int failures{0};
+    std::vector<std::thread> writers;
+    std::vector<std::string> payloads;
+    payloads.reserve(writerCount);
+
+    for (int i = 0; i < writerCount; ++i)
+        payloads.emplace_back(payloadSize, static_cast<char>('a' + i));
+
+    const auto path = directory.path() / "shared-slot.sav";
+    for (int i = 0; i < writerCount; ++i)
+    {
+        writers.emplace_back([&, i] {
+            SaveFileStorage storage;
+            start.arrive_and_wait();
+            if (!storage.write(path, payloads[static_cast<std::size_t>(i)]).succeeded())
+                ++failures;
+        });
+    }
+
+    for (auto& writer : writers)
+        writer.join();
+
+    require(failures.load() == 0,
+            "concurrent writes to the same slot all complete");
+    const auto finalContents = readRawFile(path);
+    bool matchesOneWriter = false;
+    for (const auto& payload : payloads)
+        matchesOneWriter = matchesOneWriter || finalContents == payload;
+
+    require(matchesOneWriter,
+            "shared target contains one complete writer payload, never interleaved data");
+    require(!hasTemporarySaveFiles(directory.path()),
+            "same-slot concurrent writes leave no temporary files");
+}
+
 void testFailedReadPreservesOutput()
 {
     TemporaryDirectory directory;
@@ -320,6 +406,8 @@ int main()
     testFileSyncFailurePreservesCommittedSave();
     testAtomicReplaceFailurePreservesCommittedSave();
     testDirectorySyncFailureReportsVisibleReplacement();
+    testConcurrentWritesToDifferentSlots();
+    testConcurrentWritesToSameSlotRemainWhole();
     testFailedReadPreservesOutput();
     testReadDirectoryFailsAndPreservesOutput();
     testInvalidPathsAreRejected();
