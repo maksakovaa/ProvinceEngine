@@ -128,6 +128,51 @@ std::filesystem::path decodePath(std::string_view encoded)
     return std::filesystem::path(bytes);
 }
 
+int runStorageCrashChild(int argc, char* argv[])
+{
+    if (argc != 5 || (std::string_view(argv[4]) != "before-replace"
+                      && std::string_view(argv[4]) != "after-replace"))
+        return 110;
+
+    const auto targetPath = decodePath(argv[2]);
+    const auto readyPath = decodePath(argv[3]);
+    if (targetPath.empty() || readyPath.empty())
+        return 111;
+
+    SaveFileStorageHooks hooks;
+    hooks.replaceFile = [readyPath, phase = std::string_view(argv[4])](
+        const std::filesystem::path& temporary,
+        const std::filesystem::path& target) {
+        if (phase == "after-replace")
+        {
+            std::error_code error;
+            std::filesystem::rename(temporary, target, error);
+            if (error)
+                return SaveOperationResult({SaveError{
+                    SaveErrorCode::FileWriteFailed, {}, target.string(), error.message()}});
+        }
+
+        {
+            std::ofstream ready(readyPath, std::ios::binary);
+            ready << "ready";
+            ready.close();
+            if (!ready.good())
+                return SaveOperationResult({SaveError{
+                    SaveErrorCode::FileWriteFailed, {}, readyPath.string(),
+                    "Could not publish crash-test readiness signal."}});
+        }
+
+        // The parent terminates this process at this exact persistence boundary.
+        while (true)
+            std::this_thread::sleep_for(std::chrono::seconds(1));
+
+        return SaveOperationResult{};
+    };
+
+    SaveFileStorage storage(std::move(hooks));
+    return storage.write(targetPath, "new committed payload").succeeded() ? 0 : 112;
+}
+
 int runStorageWriterChild(int argc, char* argv[])
 {
     if (argc != 7 || argv[5][0] == '\0' || argv[5][1] != '\0')
@@ -263,6 +308,43 @@ bool launchStorageWriterProcess(
     return true;
 }
 
+bool launchStorageCrashProcess(
+    const std::filesystem::path& executable,
+    const std::filesystem::path& target,
+    const std::filesystem::path& ready,
+    std::string_view phase,
+    ChildProcess& child)
+{
+    std::wstring commandLine = quoteWindowsArgument(executable.native());
+    const auto append = [&commandLine](std::string_view value) {
+        commandLine.push_back(L' ');
+        for (const char character : value)
+            commandLine.push_back(static_cast<wchar_t>(character));
+    };
+    append("--storage-child-crash");
+    append(encodePath(target));
+    append(encodePath(ready));
+    append(phase);
+
+    STARTUPINFOW startup{};
+    startup.cb = sizeof(startup);
+    PROCESS_INFORMATION processInfo{};
+    if (!CreateProcessW(executable.c_str(), commandLine.data(),
+                        nullptr, nullptr, FALSE, CREATE_NO_WINDOW,
+                        nullptr, nullptr, &startup, &processInfo))
+        return false;
+    CloseHandle(processInfo.hThread);
+    child = processInfo.hProcess;
+    return true;
+}
+
+void terminateChildProcess(ChildProcess child)
+{
+    TerminateProcess(child, 137);
+    WaitForSingleObject(child, INFINITE);
+    CloseHandle(child);
+}
+
 bool waitForChildProcess(ChildProcess child, int& exitCode)
 {
     const DWORD waitResult = WaitForSingleObject(child, 60000);
@@ -334,6 +416,46 @@ bool launchStorageWriterProcess(
 
     child = process;
     return true;
+}
+
+bool launchStorageCrashProcess(
+    const std::filesystem::path& executable,
+    const std::filesystem::path& target,
+    const std::filesystem::path& ready,
+    std::string_view phase,
+    ChildProcess& child)
+{
+    const pid_t process = ::fork();
+    if (process < 0)
+        return false;
+    if (process == 0)
+    {
+        const std::string executableArgument = executable.string();
+        const std::string targetArgument = encodePath(target);
+        const std::string readyArgument = encodePath(ready);
+        const std::string phaseArgument(phase);
+        char* arguments[] = {
+            const_cast<char*>(executableArgument.c_str()),
+            const_cast<char*>("--storage-child-crash"),
+            const_cast<char*>(targetArgument.c_str()),
+            const_cast<char*>(readyArgument.c_str()),
+            const_cast<char*>(phaseArgument.c_str()),
+            nullptr
+        };
+        ::execv(executableArgument.c_str(), arguments);
+        ::_exit(127);
+    }
+    child = process;
+    return true;
+}
+
+void terminateChildProcess(ChildProcess child)
+{
+    ::kill(child, SIGKILL);
+    int status = 0;
+    while (::waitpid(child, &status, 0) < 0 && errno == EINTR)
+    {
+    }
 }
 
 bool waitForChildProcess(ChildProcess child, int& exitCode)
@@ -772,6 +894,75 @@ void testInterprocessWritesToSameSlotRemainWhole()
     testInterprocessWrites(true);
 }
 
+void testCrashRecoveryAtReplacementBoundary(std::string_view phase)
+{
+    TemporaryDirectory directory;
+    SaveFileStorage storage;
+    const auto target = directory.path() / "crash-recovery.sav";
+    const auto ready = directory.path() / "crash-child.ready";
+
+    require(storage.write(target, "old committed payload").succeeded(),
+            "old save is committed before crash simulation");
+
+    ChildProcess child{};
+    require(launchStorageCrashProcess(
+                testExecutablePath, target, ready, phase, child),
+            "crash simulation child process starts");
+
+    const auto deadline = std::chrono::steady_clock::now()
+        + std::chrono::seconds(30);
+    bool reachedBoundary = false;
+    while (std::chrono::steady_clock::now() < deadline)
+    {
+        std::error_code error;
+        const auto size = std::filesystem::file_size(ready, error);
+        if (!error && size == 5)
+        {
+            reachedBoundary = true;
+            break;
+        }
+        if (error && error != std::errc::no_such_file_or_directory)
+            break;
+        std::this_thread::sleep_for(std::chrono::milliseconds(2));
+    }
+
+    if (!reachedBoundary)
+    {
+        terminateChildProcess(child);
+        require(false, "crash child reaches requested persistence boundary");
+    }
+
+    terminateChildProcess(child);
+
+    std::string recovered;
+    require(storage.read(target, recovered).succeeded(),
+            "save remains readable after abrupt process termination");
+    if (phase == "before-replace")
+    {
+        require(recovered == "old committed payload",
+                "crash before replacement preserves previous committed save");
+        require(hasTemporarySaveFiles(directory.path()),
+                "crash before replacement may leave an ignored temporary file");
+    }
+    else
+    {
+        require(recovered == "new committed payload",
+                "crash after replacement leaves the new complete save visible");
+        require(!hasTemporarySaveFiles(directory.path()),
+                "crash after replacement leaves no temporary save file");
+    }
+}
+
+void testCrashBeforeReplacementPreservesOldSave()
+{
+    testCrashRecoveryAtReplacementBoundary("before-replace");
+}
+
+void testCrashAfterReplacementKeepsNewSave()
+{
+    testCrashRecoveryAtReplacementBoundary("after-replace");
+}
+
 void testFailedReadPreservesOutput()
 {
     TemporaryDirectory directory;
@@ -832,6 +1023,8 @@ int main(int argc, char* argv[])
 {
     if (argc > 1 && std::string_view(argv[1]) == "--storage-child-write")
         return runStorageWriterChild(argc, argv);
+    if (argc > 1 && std::string_view(argv[1]) == "--storage-child-crash")
+        return runStorageCrashChild(argc, argv);
 
 #ifdef _WIN32
     testExecutablePath = currentExecutablePath();
@@ -852,6 +1045,8 @@ int main(int argc, char* argv[])
     testConcurrentWritesToSameSlotRemainWhole();
     testInterprocessWritesToDifferentSlots();
     testInterprocessWritesToSameSlotRemainWhole();
+    testCrashBeforeReplacementPreservesOldSave();
+    testCrashAfterReplacementKeepsNewSave();
     testFailedReadPreservesOutput();
     testReadDirectoryFailsAndPreservesOutput();
     testInvalidPathsAreRejected();
