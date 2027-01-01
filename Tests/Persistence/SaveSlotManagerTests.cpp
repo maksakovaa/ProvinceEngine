@@ -484,18 +484,49 @@ void testConcurrentRestoreOperationsAreSerializedAcrossProcesses()
     require(launchRestoreCrash(saveDirectory, firstReady, backupPath,
                                "--restore-lock-hold", first),
             "first restore process starts");
-    const auto waitReady = [](const std::filesystem::path& ready) {
+    const auto waitReady = [](const std::filesystem::path& ready,
+                              ChildProcess child, const char* processName) {
         const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(30);
         while (std::chrono::steady_clock::now() < deadline)
         {
             std::error_code error;
             if (std::filesystem::file_size(ready, error) == 5 && !error)
                 return true;
+#ifdef _WIN32
+            const DWORD waitResult = WaitForSingleObject(child, 0);
+            if (waitResult == WAIT_OBJECT_0)
+            {
+                DWORD exitCode = 0;
+                if (GetExitCodeProcess(child, &exitCode))
+                    std::cerr << "DIAGNOSTIC: " << processName
+                              << " exited before ready marker; exit code="
+                              << exitCode << ", marker=" << ready.u8string() << '\n';
+                else
+                    std::cerr << "DIAGNOSTIC: " << processName
+                              << " exited before ready marker; GetExitCodeProcess failed, error="
+                              << GetLastError() << '\n';
+                return false;
+            }
+            if (waitResult == WAIT_FAILED)
+            {
+                std::cerr << "DIAGNOSTIC: WaitForSingleObject failed for "
+                          << processName << "; error=" << GetLastError() << '\n';
+                return false;
+            }
+#endif
             std::this_thread::sleep_for(std::chrono::milliseconds(2));
         }
+#ifdef _WIN32
+        DWORD exitCode = 0;
+        if (GetExitCodeProcess(child, &exitCode))
+            std::cerr << "DIAGNOSTIC: timeout waiting for " << processName
+                      << "; process exit code=" << exitCode
+                      << " (STILL_ACTIVE=" << STILL_ACTIVE << "), marker="
+                      << ready.u8string() << '\n';
+#endif
         return false;
     };
-    if (!waitReady(firstReady))
+    if (!waitReady(firstReady, first, "first restore process"))
     {
         killChild(first);
         require(false, "first restore process holds the per-slot lock");
@@ -505,7 +536,7 @@ void testConcurrentRestoreOperationsAreSerializedAcrossProcesses()
     require(launchRestoreCrash(saveDirectory, secondReady, backupPath,
                                "--restore-lock-contender", second),
             "competing restore process starts");
-    if (!waitReady(secondReady))
+    if (!waitReady(secondReady, second, "competing restore process"))
     {
         killChild(first);
         killChild(second);
