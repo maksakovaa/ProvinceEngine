@@ -632,6 +632,22 @@ bool GameApplication::recordScenarioValidationRegressionRevision(
         std::move(revision), comparison);
 }
 
+ScenarioValidationHistoryFileResult GameApplication::saveScenarioValidationHistory(
+    const std::filesystem::path& path) const
+{
+    return ScenarioValidationHistoryFileStorage{}.write(path, m_scenarioValidationHistory);
+}
+
+ScenarioValidationHistoryFileResult GameApplication::loadScenarioValidationHistory(
+    const std::filesystem::path& path)
+{
+    ScenarioValidationHistory loaded;
+    const auto result = ScenarioValidationHistoryFileStorage{}.read(path, loaded);
+    if (result.succeeded())
+        m_scenarioValidationHistory = std::move(loaded);
+    return result;
+}
+
 ScenarioValidationRegressionReport GameApplication::compareScenarioValidationReports(
     const ScenarioValidationSuiteReport& baseline,
     const ScenarioValidationSuiteReport& current) const
