@@ -103,7 +103,14 @@ void testWaitStatesRoundTrip()
     source.scenarios.instances.push_back(std::move(choice));
 
     auto dialogue = makeInstance("dialogue", "story", "line", "");
-    dialogue.waitState = ContinueWait{"A line to display.", "after_line"};
+    dialogue.waitState = ContinueWait{
+        {
+            {ScenarioTextKind::Narration, {}, "A line to display."},
+            {ScenarioTextKind::Dialogue, "Anna", "Hello."}
+        },
+        "after_line"
+    };
+    std::get<ContinueWait>(dialogue.waitState).currentLineIndex = 1;
     source.scenarios.instances.push_back(std::move(dialogue));
 
     auto time = makeInstance("time", "clock", "wait_until", "");
@@ -130,7 +137,12 @@ void testWaitStatesRoundTrip()
 
     const auto& restoredDialogue = restored.scenarios.instances[1].waitState;
     require(std::holds_alternative<ContinueWait>(restoredDialogue));
-    require(std::get<ContinueWait>(restoredDialogue).text == "A line to display.");
+    require(std::get<ContinueWait>(restoredDialogue).lines.size() == 2);
+    require(std::get<ContinueWait>(restoredDialogue).currentLineIndex == 1);
+    require(std::get<ContinueWait>(restoredDialogue).currentLine()->kind
+        == ScenarioTextKind::Dialogue);
+    require(std::get<ContinueWait>(restoredDialogue).currentLine()->speaker == "Anna");
+    require(std::get<ContinueWait>(restoredDialogue).currentLine()->text == "Hello.");
     require(std::get<ContinueWait>(restoredDialogue).resumePointId == "after_line");
 
     const auto& restoredTime = restored.scenarios.instances[2].waitState;
