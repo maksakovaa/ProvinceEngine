@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <chrono>
+#include <fstream>
+#include <iterator>
 #include <cctype>
 #include <system_error>
 #include <utility>
@@ -40,6 +42,22 @@ std::int64_t toUnixTime(std::filesystem::file_time_type fileTime)
     const auto systemTime = SystemClock::now() + offset;
     return std::chrono::duration_cast<std::chrono::seconds>(
         systemTime.time_since_epoch()).count();
+}
+
+bool filesHaveSameContents(
+    const std::filesystem::path& left,
+    const std::filesystem::path& right)
+{
+    std::ifstream leftInput(left, std::ios::binary);
+    std::ifstream rightInput(right, std::ios::binary);
+    if (!leftInput || !rightInput)
+        return false;
+
+    return std::equal(
+        std::istreambuf_iterator<char>(leftInput),
+        std::istreambuf_iterator<char>(),
+        std::istreambuf_iterator<char>(rightInput),
+        std::istreambuf_iterator<char>());
 }
 
 bool isWhitespaceOnly(std::string_view value) noexcept
@@ -522,13 +540,31 @@ SaveOperationResult SaveSlotManager::restoreSlotFromBackup(
 
         const auto preserved = std::filesystem::path(target.string() + ".pre-restore.bak");
         error.clear();
-        const bool copied = std::filesystem::copy_file(
-            target, preserved, std::filesystem::copy_options::none, error);
-        if (!copied)
+        const auto preservedStatus = std::filesystem::symlink_status(preserved, error);
+        const bool preservationExists = !error
+            && preservedStatus.type() != std::filesystem::file_type::not_found;
+        if (error == std::errc::no_such_file_or_directory)
+            error.clear();
+        if (error)
+            return slotError(SaveErrorCode::FileReadFailed, preserved.string(),
+                             "The pre-restoration backup could not be inspected: " + error.message());
+
+        if (preservationExists)
         {
-            return slotError(SaveErrorCode::FileWriteFailed, preserved.string(),
-                error ? "The damaged original could not be preserved: " + error.message()
-                      : "A pre-restoration backup already exists; it was not overwritten.");
+            if (!std::filesystem::is_regular_file(preservedStatus)
+                || !filesHaveSameContents(target, preserved))
+            {
+                return slotError(SaveErrorCode::FileWriteFailed, preserved.string(),
+                    "A different pre-restoration backup already exists; it was not overwritten.");
+            }
+            // An identical copy means a previous attempt reached the preservation
+            // boundary. Allow retry after a crash before the atomic replacement.
+        }
+        else
+        {
+            const auto preserveResult = m_saveSystem.preserveFile(target, preserved);
+            if (!preserveResult.succeeded())
+                return preserveResult;
         }
     }
 
