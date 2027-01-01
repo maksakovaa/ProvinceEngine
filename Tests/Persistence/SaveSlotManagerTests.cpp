@@ -131,16 +131,24 @@ std::filesystem::path decodePath(std::string_view value)
 
 int runSlotCrashChild(int argc, char* argv[])
 {
-    if (argc != 4) return 110;
+    const std::string_view phase(argv[1]);
+    const bool restoreMode = phase == "--restore-crash-before"
+        || phase == "--restore-crash-after";
+    if ((!restoreMode && argc != 4) || (restoreMode && argc != 5)) return 110;
     const auto directory = decodePath(argv[2]);
     const auto ready = decodePath(argv[3]);
-    if (directory.empty() || ready.empty()) return 111;
+    const auto backup = restoreMode ? decodePath(argv[4]) : std::filesystem::path{};
+    if (directory.empty() || ready.empty() || (restoreMode && backup.empty())) return 111;
 
     SaveFileStorageHooks hooks;
-    hooks.replaceFile = [ready, phase = std::string_view(argv[1])](
+    hooks.replaceFile = [ready, phase, restoreMode](
         const std::filesystem::path& temporary,
         const std::filesystem::path& target) {
-        if (phase == "--slot-crash-after")
+        const auto targetName = target.filename().string();
+        const bool preservationCopy = restoreMode
+            && targetName.ends_with(".pre-restore.bak");
+        const bool replaceBeforeCrash = phase == "--slot-crash-after";
+        if (preservationCopy || replaceBeforeCrash)
         {
 #ifdef _WIN32
             if (!MoveFileExW(temporary.c_str(), target.c_str(),
@@ -155,6 +163,8 @@ int runSlotCrashChild(int argc, char* argv[])
                     {}, target.string(), error.message()}});
 #endif
         }
+        if (preservationCopy)
+            return SaveOperationResult{};
         {
             std::ofstream signal(ready, std::ios::binary);
             signal << "ready";
@@ -168,6 +178,10 @@ int runSlotCrashChild(int argc, char* argv[])
     };
 
     Fixture fixture(directory, std::move(hooks));
+    if (restoreMode)
+        return fixture.slots.restoreSlotFromBackup(
+            "slot_restore_crash", backup, true).succeeded() ? 0 : 112;
+
     GameState replacement;
     replacement.world.currentLocationId = "new-location";
     return fixture.slots.save("slot_crash", replacement).succeeded() ? 0 : 112;
@@ -189,6 +203,28 @@ std::wstring quoteArgument(const std::wstring& value)
     out.append(slashes * 2, L'\\');
     out.push_back(L'"');
     return out;
+}
+bool launchRestoreCrash(const std::filesystem::path& directory,
+                        const std::filesystem::path& ready,
+                        const std::filesystem::path& backup,
+                        std::string_view phase, ChildProcess& child)
+{
+    const std::string directoryArgument = encodePath(directory);
+    const std::string readyArgument = encodePath(ready);
+    const std::string backupArgument = encodePath(backup);
+    std::wstring command = quoteArgument(testExecutablePath.native());
+    for (const std::string_view arg : {phase, std::string_view(directoryArgument),
+            std::string_view(readyArgument), std::string_view(backupArgument)})
+    {
+        command.push_back(L' ');
+        for (char ch : arg) command.push_back(static_cast<wchar_t>(ch));
+    }
+    STARTUPINFOW startup{}; startup.cb = sizeof(startup);
+    PROCESS_INFORMATION info{};
+    if (!CreateProcessW(testExecutablePath.c_str(), command.data(), nullptr, nullptr,
+                        FALSE, CREATE_NO_WINDOW, nullptr, nullptr, &startup, &info))
+        return false;
+    CloseHandle(info.hThread); child = info.hProcess; return true;
 }
 bool launchSlotCrash(const std::filesystem::path& directory,
                      const std::filesystem::path& ready,
@@ -218,6 +254,27 @@ void killChild(ChildProcess child)
 }
 #else
 using ChildProcess = pid_t;
+bool launchRestoreCrash(const std::filesystem::path& directory,
+                        const std::filesystem::path& ready,
+                        const std::filesystem::path& backup,
+                        std::string_view phase, ChildProcess& child)
+{
+    const pid_t pid = ::fork();
+    if (pid < 0) return false;
+    if (pid == 0)
+    {
+        const auto exe = testExecutablePath.string();
+        const auto dir = encodePath(directory), signal = encodePath(ready);
+        const auto source = encodePath(backup);
+        const std::string mode(phase);
+        char* args[] = {const_cast<char*>(exe.c_str()),
+            const_cast<char*>(mode.c_str()), const_cast<char*>(dir.c_str()),
+            const_cast<char*>(signal.c_str()), const_cast<char*>(source.c_str()), nullptr};
+        ::execv(exe.c_str(), args);
+        ::_exit(127);
+    }
+    child = pid; return true;
+}
 bool launchSlotCrash(const std::filesystem::path& directory,
                      const std::filesystem::path& ready,
                      std::string_view phase, ChildProcess& child)
@@ -301,6 +358,93 @@ void testSlotCrashBeforeReplacementPreservesOldDocument()
 void testSlotCrashAfterReplacementKeepsNewDocument()
 {
     testSlotCrashRecovery("--slot-crash-after");
+}
+
+void testRestoreCrashRecovery(std::string_view phase)
+{
+    TemporaryDirectory directory;
+    const auto saveDirectory = directory.path() / "saves";
+    const auto backupPath = directory.path() / "known-good.sav";
+    const auto ready = directory.path() / "restore-child.ready";
+    Fixture initial(saveDirectory);
+
+    GameState recoveryState;
+    recoveryState.world.currentLocationId = "restored-after-crash";
+    require(initial.slots.create("known_good", "Known good", recoveryState).succeeded(),
+            "create known-good recovery source");
+    std::filesystem::copy_file(saveDirectory / "known_good.sav", backupPath);
+
+    const auto target = saveDirectory / "slot_restore_crash.sav";
+    const auto preserved = std::filesystem::path(target.string() + ".pre-restore.bak");
+    const std::string damaged = "{damaged slot before interrupted restore";
+    { std::ofstream output(target, std::ios::binary); output << damaged; }
+
+    ChildProcess child{};
+    require(launchRestoreCrash(saveDirectory, ready, backupPath, phase, child),
+            "restore crash child starts");
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(30);
+    bool reached = false;
+    while (std::chrono::steady_clock::now() < deadline)
+    {
+        std::error_code error;
+        if (std::filesystem::file_size(ready, error) == 5 && !error)
+        { reached = true; break; }
+        std::this_thread::sleep_for(std::chrono::milliseconds(2));
+    }
+    if (!reached)
+    {
+        killChild(child);
+        require(false, "restore child reaches the atomic replacement boundary");
+    }
+    killChild(child);
+
+    const auto readBytes = [](const std::filesystem::path& path) {
+        std::ifstream input(path, std::ios::binary);
+        return std::string(std::istreambuf_iterator<char>(input),
+                           std::istreambuf_iterator<char>());
+    };
+    require(readBytes(preserved) == damaged,
+            "pre-restore copy is durable and byte-identical after process crash");
+
+    Fixture recovered(saveDirectory);
+    GameState state;
+    if (phase == "--restore-crash-before")
+    {
+        require(readBytes(target) == damaged,
+                "crash before replacement leaves damaged destination untouched");
+        const auto retried = recovered.slots.restoreSlotFromBackup(
+            "slot_restore_crash", backupPath, true);
+        require(retried.succeeded(),
+                "retry accepts the identical preservation copy from interrupted attempt");
+    }
+    else
+    {
+        require(recovered.slots.load("slot_restore_crash", state).succeeded(),
+                "crash after replacement leaves a loadable restored slot");
+        require(state.world.currentLocationId == "restored-after-crash",
+                "crash after replacement exposes complete restored state");
+        const auto repeated = recovered.slots.restoreSlotFromBackup(
+            "slot_restore_crash", backupPath, true);
+        require(!repeated.succeeded(),
+                "repeat restore does not replace an already healthy slot");
+    }
+
+    require(recovered.slots.load("slot_restore_crash", state).succeeded(),
+            "slot is loadable after recovery or retry");
+    require(state.world.currentLocationId == "restored-after-crash",
+            "recovered slot contains complete known-good state");
+    require(readBytes(preserved) == damaged,
+            "retries and completed restore never alter pre-restore backup");
+}
+
+void testRestoreCrashBeforeReplacementCanBeRetried()
+{
+    testRestoreCrashRecovery("--restore-crash-before");
+}
+
+void testRestoreCrashAfterReplacementIsComplete()
+{
+    testRestoreCrashRecovery("--restore-crash-after");
 }
 
 void testSaveLoadAndOverwriteMetadata()
@@ -1065,7 +1209,9 @@ void testInvalidSlotLoadAndRemove()
 int main(int argc, char* argv[])
 {
     if (argc > 1 && (std::string_view(argv[1]) == "--slot-crash-before"
-                     || std::string_view(argv[1]) == "--slot-crash-after"))
+                     || std::string_view(argv[1]) == "--slot-crash-after"
+                     || std::string_view(argv[1]) == "--restore-crash-before"
+                     || std::string_view(argv[1]) == "--restore-crash-after"))
         return runSlotCrashChild(argc, argv);
 #ifdef _WIN32
     std::wstring executable(32768, L'\0');
@@ -1081,6 +1227,8 @@ int main(int argc, char* argv[])
 #endif
     testSlotCrashBeforeReplacementPreservesOldDocument();
     testSlotCrashAfterReplacementKeepsNewDocument();
+    testRestoreCrashBeforeReplacementCanBeRetried();
+    testRestoreCrashAfterReplacementIsComplete();
     testSaveLoadAndOverwriteMetadata();
     testRenamePreservesSaveDates();
     testLegacySaveIsListedAndCanBeRenamed();
