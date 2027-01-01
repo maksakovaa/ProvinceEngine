@@ -4,6 +4,8 @@
 
 #include <string_view>
 
+struct CharacterData;
+
 enum class CharacterEffectOperationResult
 {
     Success,
