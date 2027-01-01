@@ -2,6 +2,8 @@
 
 #include "../../Engine/Gameplay/Scenarios/ScenarioInstruction.h"
 
+#include <stdexcept>
+
 namespace
 {
 ScenarioTask introStart(ScriptExecutionContext)
