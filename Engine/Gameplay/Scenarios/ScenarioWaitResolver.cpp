@@ -45,6 +45,20 @@ std::vector<ScenarioResumeRequest> ScenarioWaitResolver::resolve(
                 });
             }
         }
+        else if (const auto* dialogue = std::get_if<ContinueWait>(&instance.waitState))
+        {
+            if (std::find(input.continueInstanceIds.begin(),
+                          input.continueInstanceIds.end(), instance.instanceId)
+                != input.continueInstanceIds.end())
+            {
+                ready.push_back({
+                    instance.instanceId,
+                    dialogue->resumePointId,
+                    ScenarioResumeReason::PlayerContinue,
+                    {}
+                });
+            }
+        }
         else if (const auto* time = std::get_if<GameTimeWait>(&instance.waitState))
         {
             if (validTime && currentGameMinute >= time->targetGameMinute)
