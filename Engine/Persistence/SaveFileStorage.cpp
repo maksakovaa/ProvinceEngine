@@ -3,11 +3,23 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <cstring>
 #include <fstream>
 #include <iterator>
 #include <limits>
 #include <system_error>
 #include <utility>
+
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#else
+#include <cerrno>
+#include <fcntl.h>
+#include <unistd.h>
+#endif
 
 namespace
 {
@@ -46,6 +58,90 @@ std::filesystem::path makeTemporaryPath(
     temporary += ".tmp-" + std::to_string(timestamp)
                  + "-" + std::to_string(counter);
     return temporary;
+}
+
+
+SaveOperationResult syncFileToDisk(
+    const std::filesystem::path& path)
+{
+#ifdef _WIN32
+    HANDLE file = CreateFileW(
+        path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr,
+        OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (file == INVALID_HANDLE_VALUE)
+        return makeError(SaveErrorCode::FileDurabilityFailed, path,
+                         "The temporary save file could not be opened for synchronization.");
+    const BOOL succeeded = FlushFileBuffers(file);
+    const DWORD error = succeeded ? ERROR_SUCCESS : GetLastError();
+    CloseHandle(file);
+    if (!succeeded)
+        return makeError(SaveErrorCode::FileDurabilityFailed, path,
+                         "The temporary save file could not be synchronized (Windows error "
+                             + std::to_string(error) + ").");
+#else
+    const int descriptor = ::open(path.c_str(), O_RDONLY);
+    if (descriptor < 0)
+        return makeError(SaveErrorCode::FileDurabilityFailed, path,
+                         "The temporary save file could not be opened for synchronization: "
+                             + std::string(std::strerror(errno)));
+    const int result = ::fsync(descriptor);
+    const int error = errno;
+    ::close(descriptor);
+    if (result != 0)
+        return makeError(SaveErrorCode::FileDurabilityFailed, path,
+                         "The temporary save file could not be synchronized: "
+                             + std::string(std::strerror(error)));
+#endif
+    return {};
+}
+
+SaveOperationResult syncDirectoryToDisk(
+    const std::filesystem::path& directory)
+{
+#ifdef _WIN32
+    // MoveFileExW with MOVEFILE_WRITE_THROUGH provides the replacement
+    // durability request on Windows; directory handles are not uniformly
+    // flushable across supported Windows filesystems.
+    (void)directory;
+    return {};
+#else
+    const auto actualDirectory = directory.empty()
+        ? std::filesystem::path(".") : directory;
+    const int descriptor = ::open(actualDirectory.c_str(), O_RDONLY | O_DIRECTORY);
+    if (descriptor < 0)
+        return makeError(SaveErrorCode::FileDurabilityFailed, actualDirectory,
+                         "The save directory could not be opened for synchronization: "
+                             + std::string(std::strerror(errno)));
+    const int result = ::fsync(descriptor);
+    const int error = errno;
+    ::close(descriptor);
+    if (result != 0)
+        return makeError(SaveErrorCode::FileDurabilityFailed, actualDirectory,
+                         "The save directory could not be synchronized: "
+                             + std::string(std::strerror(error)));
+    return {};
+#endif
+}
+
+SaveOperationResult replaceFileAtomically(
+    const std::filesystem::path& temporary,
+    const std::filesystem::path& target)
+{
+#ifdef _WIN32
+    if (!MoveFileExW(temporary.c_str(), target.c_str(),
+                     MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
+        return makeError(SaveErrorCode::FileWriteFailed, target,
+                         "The temporary save file could not replace the target (Windows error "
+                             + std::to_string(GetLastError()) + ").");
+#else
+    std::error_code error;
+    std::filesystem::rename(temporary, target, error);
+    if (error)
+        return makeError(SaveErrorCode::FileWriteFailed, target,
+                         "The temporary save file could not replace the target: "
+                             + error.message());
+#endif
+    return {};
 }
 
 void removeTemporaryFile(const std::filesystem::path& path) noexcept
@@ -216,18 +312,21 @@ SaveOperationResult SaveFileStorage::write(
             "A unique temporary save file could not be created.");
     }
 
-    // On POSIX systems rename replaces an existing regular file atomically.
-    // If rename fails, the old target is left untouched.
-    std::filesystem::rename(temporaryPath, path, filesystemError);
-    if (filesystemError)
+    const auto fileSyncResult = syncFileToDisk(temporaryPath);
+    if (!fileSyncResult.succeeded())
     {
         removeTemporaryFile(temporaryPath);
-        return makeError(
-            SaveErrorCode::FileWriteFailed,
-            path,
-            "The temporary save file could not replace the target: "
-                + filesystemError.message());
+        return fileSyncResult;
     }
 
-    return {};
+    // Replacement is atomic. On Windows the operation requests write-through;
+    // on POSIX the parent directory is synchronized immediately afterwards.
+    const auto replaceResult = replaceFileAtomically(temporaryPath, path);
+    if (!replaceResult.succeeded())
+    {
+        removeTemporaryFile(temporaryPath);
+        return replaceResult;
+    }
+
+    return syncDirectoryToDisk(path.parent_path());
 }
