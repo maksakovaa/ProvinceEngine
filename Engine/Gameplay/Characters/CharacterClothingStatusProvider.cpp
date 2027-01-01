@@ -42,16 +42,16 @@ CharacterStatusList CharacterClothingStatusProvider::collect(
 
     // Province does not show a dress status for being naked or wearing only
     // a towel. Other outfit categories use content-provided presentation.
-    if (clothing.outfitType != CharacterOutfitType::None
-        && clothing.outfitType != CharacterOutfitType::Towel)
+    if (clothing.dirty)
+    {
+        addStatus(
+            result, "dress", m_config.dirtyOutfit, m_config.dressOrder);
+    }
+    else if (clothing.outfitType != CharacterOutfitType::None
+             && clothing.outfitType != CharacterOutfitType::Towel)
     {
         const auto outfit = m_config.outfitPresentations.find(clothing.outfitType);
-        if (clothing.dirty)
-        {
-            addStatus(
-                result, "dress", m_config.dirtyOutfit, m_config.dressOrder);
-        }
-        else if (outfit != m_config.outfitPresentations.end())
+        if (outfit != m_config.outfitPresentations.end())
         {
             addStatus(
                 result, "dress", outfit->second, m_config.dressOrder);
