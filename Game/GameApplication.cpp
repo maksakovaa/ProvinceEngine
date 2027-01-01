@@ -654,13 +654,19 @@ bool GameApplication::updateScenarioValidationHistoryForRevision(
     if (historyExists && !loadScenarioValidationHistory(historyPath).succeeded())
         return false;
 
+    const auto previousHistory = m_scenarioValidationHistory;
     const auto current = validateRegisteredScenarios(
         instructionBudgetPerEntry, maxPathsPerScenario, requireCompleteCoverage);
     if (!recordScenarioValidationRegressionRevision(
             std::move(revision), baseline, current))
         return false;
 
-    return saveScenarioValidationHistory(historyPath).succeeded();
+    if (!saveScenarioValidationHistory(historyPath).succeeded())
+    {
+        m_scenarioValidationHistory = previousHistory;
+        return false;
+    }
+    return true;
 }
 
 ScenarioValidationHistoryFileResult GameApplication::saveScenarioValidationHistory(
