@@ -944,6 +944,45 @@ void testGameApplicationRunsScenarioValidationSuite()
             "validation report contains per-scenario status and coverage");
     require(!application.exportScenarioValidationSuiteReport({}).succeeded(),
             "validation report export rejects an empty path");
+
+    auto regressed = report;
+    regressed.scenarios.front().validation.status =
+        ScenarioValidationStatus::RuntimeFailed;
+    regressed.scenarios.front().validation.coverage.transitionCoveragePercent = 0.0;
+    regressed.scenarios.front().validation.coverage.observedTransitionCount = 0;
+    for (auto& transition : regressed.scenarios.front().validation.coverage.transitions)
+        transition.executionCount = 0;
+
+    const auto regression = application.compareScenarioValidationReports(report, regressed);
+    require(regression.hasRegressions(),
+            "regression analyzer detects validation and coverage regressions");
+    require(std::any_of(regression.regressions.begin(), regression.regressions.end(),
+                [](const auto& item) {
+                    return item.kind == ScenarioValidationRegressionKind::StatusWorsened;
+                }),
+            "regression report identifies worsened validation status");
+    require(std::any_of(regression.regressions.begin(), regression.regressions.end(),
+                [](const auto& item) {
+                    return item.kind == ScenarioValidationRegressionKind::TransitionNoLongerObserved;
+                }),
+            "regression report identifies transitions no longer observed");
+
+    const auto regressionPath = directory.path() / "scenario-regression.json";
+    const auto regressionExport =
+        application.exportScenarioValidationRegressionReport(
+            regressionPath, report, regressed);
+    require(regressionExport.succeeded(),
+            "application exports scenario regression report");
+    nlohmann::json regressionJson;
+    {
+        std::ifstream input(regressionPath);
+        require(static_cast<bool>(input), "open exported scenario regression report");
+        input >> regressionJson;
+    }
+    require(regressionJson["formatVersion"] == 1
+                && regressionJson["hasRegressions"] == true
+                && regressionJson["regressionCount"].get<std::size_t>() > 0,
+            "regression JSON contains regression summary");
 }
 
 int main()
