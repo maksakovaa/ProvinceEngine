@@ -400,6 +400,8 @@ std::optional<ScenarioChoicePresentation> GameApplication::currentScenarioChoice
         presentation.scenarioId = instance.scenarioId;
         presentation.choiceSetId = wait->choiceSetId;
         presentation.resumePointId = wait->resumePointId;
+        if (const auto* choiceSet = m_choiceRegistry.find(wait->choiceSetId))
+            presentation.prompt = choiceSet->prompt;
 
         const auto available = availableChoiceOptions(
             instance.instanceId, wait->choiceSetId);
@@ -1260,6 +1262,12 @@ void GameApplication::render()
         synchronizeChoiceSelection(*presentation);
         const auto heading = "Choice: " + toDebugAscii(presentation->choiceSetId);
         SDL_RenderDebugText(renderer, 24.0f, 112.0f, heading.c_str());
+
+        if (!presentation->prompt.empty())
+        {
+            const auto prompt = toDebugAscii(presentation->prompt);
+            SDL_RenderDebugText(renderer, 24.0f, 132.0f, prompt.c_str());
+        }
 
         if (presentation->options.empty())
         {
