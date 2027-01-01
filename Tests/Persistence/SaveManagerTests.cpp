@@ -170,6 +170,66 @@ void testVersionOneScenarioSectionMigratesThroughSaveManager()
             "resave writes the current text-sequence representation");
 }
 
+void testLegacyDocumentFormatMigratesBeforeSectionDeserialization()
+{
+    auto manager = makeManager();
+    require(manager.registerFormatMigration(
+        0,
+        [](SaveValue& document, SaveError& error)
+        {
+            if (!document.is_object() || !document.contains("world")
+                || !document.at("world").is_object())
+            {
+                error = {SaveErrorCode::FormatMigrationFailed, {}, "world",
+                         "Legacy root world payload is missing."};
+                return false;
+            }
+            document["sections"] = {
+                {"world", {
+                    {"required", true},
+                    {"schemaVersion", 1},
+                    {"data", document.at("world")}
+                }}
+            };
+            document.erase("world");
+            error = {};
+            return true;
+        }).succeeded(), "register version-zero document migration");
+
+    SaveValue legacyDocument = {
+        {"formatVersion", 0},
+        {"world", {{"currentLocationId", "legacy-root-world"}}}
+    };
+    GameState restored;
+    const auto result = manager.deserialize(legacyDocument, restored);
+    require(result.succeeded(), "legacy root document migrates and loads");
+    require(restored.world.currentLocationId == "legacy-root-world",
+            "migrated root payload reaches the world section serializer");
+
+    SaveValue upgraded;
+    require(manager.serialize(restored, upgraded).succeeded(),
+            "migrated legacy document can be saved in current format");
+    require(upgraded.at("formatVersion") == SaveManager::FormatVersion,
+            "resave emits the current root document version");
+}
+
+void testMissingDocumentMigrationRejectsWithoutChangingState()
+{
+    auto manager = makeManager();
+    GameState live;
+    live.world.currentLocationId = "preserve";
+    SaveValue legacyDocument = {
+        {"formatVersion", 0},
+        {"world", {{"currentLocationId", "legacy"}}}
+    };
+    const auto result = manager.deserialize(legacyDocument, live);
+    require(!result.succeeded(), "missing document migration step rejected");
+    require(result.errors().front().code == SaveErrorCode::UnsupportedFormatVersion,
+            "missing migration reports unsupported format");
+    require(live.world.currentLocationId == "preserve",
+            "missing migration does not mutate live game state");
+}
+
 void testFailedDeserializeDoesNotChangeLiveState()
 {
     auto manager = makeManager();
@@ -308,6 +368,8 @@ int main()
 {
     testSerializeAndDeserializeRoundTrip();
     testVersionOneScenarioSectionMigratesThroughSaveManager();
+    testLegacyDocumentFormatMigratesBeforeSectionDeserialization();
+    testMissingDocumentMigrationRejectsWithoutChangingState();
     testFailedDeserializeDoesNotChangeLiveState();
     testUnknownOptionalSectionIsPreserved();
     testUnknownRequiredSectionRejectedAtomically();
