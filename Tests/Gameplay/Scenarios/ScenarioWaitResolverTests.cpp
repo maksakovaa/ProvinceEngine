@@ -107,9 +107,10 @@ void testDialogueWaitRequiresExplicitContinueSignal()
     input.continueInstanceIds.push_back("another");
     require(ScenarioWaitResolver{}.resolve(state, input).empty());
     input.continueInstanceIds.push_back("dialogue");
+    input.continueInstanceIds.push_back("dialogue");
 
     const auto ready = ScenarioWaitResolver{}.resolve(state, input);
-    require(ready.size() == 1);
+    require(ready.size() == 2);
     require(ready[0].instanceId == "dialogue");
     require(ready[0].resumePointId == "after_line");
     require(ready[0].reason == ScenarioResumeReason::PlayerContinue);
