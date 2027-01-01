@@ -122,8 +122,18 @@ std::vector<GameStateIntegrityIssue> GameStateIntegrityValidator::validate(
             valid = valid && !choice->choiceSetId.empty()
                 && !choice->resumePointId.empty();
         else if (const auto* dialogue = std::get_if<ContinueWait>(&wait))
-            valid = valid && !dialogue->text.empty()
+        {
+            valid = valid && !dialogue->lines.empty()
+                && dialogue->currentLineIndex < dialogue->lines.size()
                 && !dialogue->resumePointId.empty();
+            for (const auto& line : dialogue->lines)
+            {
+                valid = valid && !line.text.empty()
+                    && (line.kind == ScenarioTextKind::Narration
+                        ? line.speaker.empty()
+                        : !line.speaker.empty());
+            }
+        }
         else if (const auto* time = std::get_if<GameTimeWait>(&wait))
             valid = valid && time->targetGameMinute >= 0
                 && !time->resumePointId.empty();
