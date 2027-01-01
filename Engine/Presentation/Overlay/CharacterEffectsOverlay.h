@@ -109,6 +109,25 @@ public:
         };
     }
 
+    static ScreenRect tooltipBounds(
+        const ScreenRect& viewport,
+        const ScreenRect& icon,
+        std::size_t textLength) noexcept
+    {
+        const int width = std::min(
+            std::max(0, viewport.width),
+            std::min(280, std::max(120, static_cast<int>(textLength) * 8 + 16)));
+        const int height = std::min(28, std::max(0, viewport.height));
+        const int rightX = icon.right() + 8;
+        const int leftX = icon.x - 8 - width;
+        const int x = rightX + width <= viewport.right()
+            ? rightX
+            : (leftX >= viewport.x ? leftX : viewport.x);
+        const int maxY = std::max(viewport.y, viewport.bottom() - height);
+        const int y = std::clamp(icon.y, viewport.y, maxY);
+        return {x, y, width, height};
+    }
+
     static std::optional<std::size_t> hitTest(
         const ScreenRect& viewport,
         const std::vector<CharacterEffectOverlayItem>& items,
@@ -174,14 +193,20 @@ public:
         {
             const auto& item = items[*hoveredIndex];
             const auto icon = iconBounds(viewport, *hoveredIndex);
-            const auto tooltip = item.presentation.title + ": "
+            auto tooltip = item.presentation.title + ": "
                 + item.presentation.tooltip;
+            if (item.stacks > 1)
+                tooltip += " (x" + std::to_string(item.stacks) + ")";
+            if (item.remainingGameMinutes >= 0)
+                tooltip += " [" + std::to_string(item.remainingGameMinutes) + " min]";
+            const auto bounds = tooltipBounds(viewport, icon, tooltip.size());
+            if (bounds.width <= 0 || bounds.height <= 0)
+                return;
             const SDL_FRect tooltipRect{
-                static_cast<float>(icon.right() + 8),
-                static_cast<float>(icon.y),
-                static_cast<float>(std::min(280, std::max(120,
-                    static_cast<int>(tooltip.size()) * 8 + 16))),
-                28.0f
+                static_cast<float>(bounds.x),
+                static_cast<float>(bounds.y),
+                static_cast<float>(bounds.width),
+                static_cast<float>(bounds.height)
             };
             SDL_SetRenderDrawColor(renderer, 20, 25, 34, 245);
             SDL_RenderFillRect(renderer, &tooltipRect);
