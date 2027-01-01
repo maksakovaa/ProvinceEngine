@@ -207,7 +207,10 @@ void testSleepRestoresEnergyAndKeepsSleepingUntilWakeUp()
     TimeSystem time(state.time);
     ProvinceNeedsRules rules;
     NeedsTimeProcessor processor(rules);
-    GameTimeCoordinator gameTime(time, processor);
+    CharactersState effectCharactersState;
+    CharacterRepository effectCharacters(effectCharactersState);
+    CharacterEffectsSystem effects(effectCharacters);
+    GameTimeCoordinator gameTime(time, processor, effects);
     ProvinceRestSystem rest(gameTime);
 
     CharacterData character;
