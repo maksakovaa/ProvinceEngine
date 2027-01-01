@@ -350,11 +350,7 @@ if(BUILD_TESTING)
     add_executable(ProvinceEngineScenarioValidationHistoryTests
         Tests/Gameplay/Scenarios/ScenarioValidationHistoryTests.cpp
         Engine/Gameplay/Scenarios/ScenarioValidationHistory.cpp
-    )
-
-    target_include_directories(ProvinceEngineScenarioValidationHistoryTests
-        PRIVATE
-            ${CMAKE_CURRENT_SOURCE_DIR}
+        Engine/Gameplay/Scenarios/ScenarioValidationHistoryJsonExporter.cpp
     )
 
     add_test(
