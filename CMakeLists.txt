@@ -383,10 +383,6 @@ if(BUILD_TESTING)
         Engine/Gameplay/Scenarios/ScenarioValidationCiSummaryJsonExporter.cpp
         Engine/Gameplay/Scenarios/ScenarioValidationCiSummaryFileStorage.cpp
         Engine/Gameplay/Scenarios/ScenarioValidationHistory.cpp
-        Engine/Gameplay/Scenarios/ScenarioValidationRegressionAnalyzer.cpp
-        Engine/Gameplay/Scenarios/ScenarioValidationSuiteReportFileStorage.cpp
-        Engine/Gameplay/Scenarios/ScenarioValidationSuiteJsonExporter.cpp
-        Engine/Gameplay/Scenarios/ScenarioValidationSuiteJsonLoader.cpp
         Engine/Gameplay/Scenarios/ScenarioValidationHistoryJsonExporter.cpp
         Engine/Gameplay/Scenarios/ScenarioValidationHistoryJsonLoader.cpp
         Engine/Gameplay/Scenarios/ScenarioValidationHistoryFileStorage.cpp
