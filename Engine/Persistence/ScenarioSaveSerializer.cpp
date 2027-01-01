@@ -205,6 +205,8 @@ bool encodeWaitState(const ScenarioWaitState& waitState, Json& output)
         for (const auto& line : dialogue->lines)
         {
             if (line.text.empty()
+                || (line.kind != ScenarioTextKind::Narration
+                    && line.kind != ScenarioTextKind::Dialogue)
                 || (line.kind == ScenarioTextKind::Narration && !line.speaker.empty())
                 || (line.kind == ScenarioTextKind::Dialogue && line.speaker.empty()))
                 return false;
@@ -329,6 +331,8 @@ bool decodeWaitState(
                 item.at("text").get<std::string>()
             };
             if (line.text.empty()
+                || (line.kind != ScenarioTextKind::Narration
+                    && line.kind != ScenarioTextKind::Dialogue)
                 || (line.kind == ScenarioTextKind::Narration && !line.speaker.empty())
                 || (line.kind == ScenarioTextKind::Dialogue && line.speaker.empty()))
                 return fail(error, path, "Invalid text-sequence line values");
