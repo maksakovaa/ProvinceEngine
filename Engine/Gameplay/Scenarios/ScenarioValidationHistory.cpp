@@ -140,9 +140,6 @@ bool ScenarioValidationHistory::restore(
             return false;
     }
 
-    if (!updates.empty() && updates.back().revision != lastRevision)
-        return false;
-
     m_records = std::move(records);
     m_updates = std::move(updates);
     m_lastRevision = std::move(lastRevision);
