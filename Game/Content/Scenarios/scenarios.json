@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "scenarios": [
+    {
+      "id": "province_intro",
+      "version": 1,
+      "fragments": [
+        "start",
+        "decision",
+        "after_choice",
+        "accepted",
+        "declined"
+      ],
+      "graph": {
+        "entries": ["start"],
+        "transitions": [
+          {"from": "start", "to": "decision"},
+          {"from": "decision", "to": "after_choice", "requiresSignal": true},
+          {"from": "after_choice", "to": "accepted"},
+          {"from": "after_choice", "to": "declined"}
+        ],
+        "terminals": ["accepted", "declined"]
+      }
+    }
+  ]
+}
