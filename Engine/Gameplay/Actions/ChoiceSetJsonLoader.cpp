@@ -205,16 +205,26 @@ bool decodeChoiceSet(
     const std::string& path,
     DecodeError& error)
 {
-    if (!hasOnlyKeys(input, {"id", "options"})
+    if (!hasOnlyKeys(input, {"id", "prompt", "options"})
         || !input.contains("options") || !input.at("options").is_array()
         || input.at("options").empty())
     {
-        error = {path, "Choice set requires only id and a non-empty options array"};
+        error = {path, "Choice set requires id and a non-empty options array"};
         return false;
     }
 
     if (!readRequiredString(input, "id", output.choiceSetId, path, error))
         return false;
+
+    if (input.contains("prompt"))
+    {
+        if (!input.at("prompt").is_string())
+        {
+            error = {path + ".prompt", "Expected a string"};
+            return false;
+        }
+        output.prompt = input.at("prompt").get<std::string>();
+    }
 
     std::set<std::string> optionIds;
     std::size_t index = 0;
