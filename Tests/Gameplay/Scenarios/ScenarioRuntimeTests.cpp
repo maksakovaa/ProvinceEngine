@@ -65,6 +65,45 @@ void testPlayerContinueResumeStoresEmptyPayload()
         == "after_line");
 }
 
+void testTextSequenceAdvancesOneLineWithoutResumingScenario()
+{
+    GameState state;
+    auto instance = makeInstance(
+        "sequence",
+        ContinueWait{
+            {
+                {ScenarioTextKind::Narration, {}, "The door opens."},
+                {ScenarioTextKind::Dialogue, "Anna", "Come in."}
+            },
+            "after_sequence"
+        });
+    state.scenarios.instances.push_back(std::move(instance));
+
+    const auto result = ScenarioRuntime{}.resume(
+        state, {"sequence", "after_sequence", ScenarioResumeReason::PlayerContinue, {}});
+
+    require(result.status == ScenarioResumeStatus::AdvancedTextLine);
+    require(!result.succeeded());
+    const auto& wait = std::get<ContinueWait>(
+        state.scenarios.instances.front().waitState);
+    require(wait.currentLineIndex == 1);
+    require(wait.currentLine()->kind == ScenarioTextKind::Dialogue);
+    require(wait.currentLine()->speaker == "Anna");
+    require(!state.scenarios.instances.front().pendingResumeInput.has_value());
+    require(state.scenarios.instances.front().execution.current()->fragmentId()
+        == "suspended");
+
+    const auto completed = ScenarioRuntime{}.resume(
+        state, {"sequence", "after_sequence", ScenarioResumeReason::PlayerContinue, {}});
+    require(completed.succeeded());
+    require(std::holds_alternative<NoScenarioWait>(
+        state.scenarios.instances.front().waitState));
+    require(state.scenarios.instances.front().execution.current()->fragmentId()
+        == "after_sequence");
+    const auto pending = ScenarioRuntime{}.pendingResumeInput(state, "sequence");
+    require(pending && pending->reason == ScenarioResumeReason::PlayerContinue);
+}
+
 void testGameTimeResumeHasNoPayload()
 {
     GameState state;
@@ -240,6 +279,7 @@ int main()
 {
     testChoiceResumeAdvancesFrameAndReturnsOption();
     testPlayerContinueResumeStoresEmptyPayload();
+    testTextSequenceAdvancesOneLineWithoutResumingScenario();
     testGameTimeResumeHasNoPayload();
     testEventResumeReturnsEventId();
     testStaleRequestDoesNotMutateState();
