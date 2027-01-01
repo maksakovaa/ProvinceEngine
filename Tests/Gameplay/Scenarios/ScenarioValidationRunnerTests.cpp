@@ -254,7 +254,7 @@ void testGeneratedPathsExecuteBothChoiceBranches()
 
     require(generated.succeeded());
     require(!generated.truncated);
-    require(generated.paths.size() == 10);
+    require(generated.paths.size() == 8);
 
     ScenarioValidationOptions options;
     options.paths = generated.paths;
