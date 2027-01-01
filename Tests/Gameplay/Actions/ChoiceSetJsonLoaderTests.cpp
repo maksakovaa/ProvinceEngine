@@ -69,6 +69,14 @@ void testLoadsDefaultsForOptionalFields()
                 && !option->condition.has_value() && set
                 && set->prompt == "Welcome",
             "optional prompt and option fields are loaded");
+
+    ChoiceRegistry legacyRegistry;
+    const auto legacyResult = ChoiceSetJsonLoader{}.load(
+        R"({"schemaVersion":1,"choiceSets":[{"id":"legacy","options":[{"id":"continue","text":"Continue"}]}]})",
+        legacyRegistry);
+    const auto* legacySet = legacyRegistry.find("legacy");
+    require(legacyResult.succeeded() && legacySet && legacySet->prompt.empty(),
+            "prompt remains optional for existing content");
 }
 
 void testRejectsMalformedJsonAndUnsupportedVersion()
