@@ -301,6 +301,15 @@ bool CharactersSaveSerializer::serialize(
 
     for (const CharacterData* character : characters)
     {
+        const char* outfitName = outfitTypeName(character->clothing.outfitType);
+        if (!outfitName)
+        {
+            error = invalidCharacters(
+                "characters." + character->identity.id + ".clothing.outfitType",
+                "Unknown clothing outfit type");
+            return false;
+        }
+
         SaveValue attributes = SaveValue::object();
         for (const auto& [id, number] : character->attributes.values)
             attributes[id] = number;
@@ -321,8 +330,7 @@ bool CharactersSaveSerializer::serialize(
             {"displayName", character->identity.displayName},
             {"attributes", std::move(attributes)},
             {"clothing", {
-                {"outfitType", outfitTypeName(character->clothing.outfitType)
-                    ? outfitTypeName(character->clothing.outfitType) : "invalid"},
+                {"outfitType", outfitName},
                 {"underwearWorn", character->clothing.underwearWorn},
                 {"stockingsWorn", character->clothing.stockingsWorn},
                 {"dirty", character->clothing.dirty},
