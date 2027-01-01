@@ -48,6 +48,17 @@ std::vector<GameStateIntegrityIssue> GameStateIntegrityValidator::validate(
         });
     }
 
+    if (!state.activeCharacterId.empty()
+        && !state.characters.byId.contains(state.activeCharacterId))
+    {
+        issues.push_back({
+            GameStateIntegrityIssueType::ActiveCharacterNotFound,
+            "activeCharacterId",
+            state.activeCharacterId,
+            {}
+        });
+    }
+
     const CharacterStateIntegrityValidator characterValidator;
     appendCharacterIssues(
         characterValidator.validate(state.characters, state.characterRelationships),
