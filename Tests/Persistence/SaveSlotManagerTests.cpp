@@ -17,6 +17,7 @@
 #include <iostream>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <thread>
 
@@ -239,7 +240,7 @@ void killChild(ChildProcess child)
 {
     ::kill(child, SIGKILL);
     int status = 0;
-    while (::waitpid(child, &status, 0) < 0) {}
+    (void)::waitpid(child, &status, 0);
 }
 #endif
 
