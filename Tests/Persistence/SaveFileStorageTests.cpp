@@ -145,11 +145,22 @@ int runStorageCrashChild(int argc, char* argv[])
         const std::filesystem::path& target) {
         if (phase == "after-replace")
         {
+#ifdef _WIN32
+            if (!MoveFileExW(temporary.c_str(), target.c_str(),
+                             MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
+            {
+                return SaveOperationResult({SaveError{
+                    SaveErrorCode::FileWriteFailed, {}, target.string(),
+                    "Crash-test replacement failed (Windows error "
+                        + std::to_string(GetLastError()) + ")."}});
+            }
+#else
             std::error_code error;
             std::filesystem::rename(temporary, target, error);
             if (error)
                 return SaveOperationResult({SaveError{
                     SaveErrorCode::FileWriteFailed, {}, target.string(), error.message()}});
+#endif
         }
 
         {
