@@ -59,7 +59,7 @@ bool GameTimeCoordinator::advanceMinutes(
     m_needsTimeProcessor.processHours(character, static_cast<int>(elapsedHours));
 
     const auto effectResult = m_characterEffects.advanceMinutes(
-        character.identity.id, minutes);
+        character, minutes);
     if (effectResult != CharacterEffectOperationResult::Success)
         return false;
 
