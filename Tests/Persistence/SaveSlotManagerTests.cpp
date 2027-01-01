@@ -146,8 +146,8 @@ int runSlotCrashChild(int argc, char* argv[])
     SaveFileStorageHooks hooks;
     if (phase == "--restore-lock-hold")
     {
-        const auto preserved = std::filesystem::path(
-            (directory / "slot_restore_crash.sav").string() + ".pre-restore.bak");
+        auto preserved = directory / "slot_restore_crash.sav";
+        preserved += ".pre-restore.bak";
         hooks.syncFile = [ready, preserved](
             const std::filesystem::path& temporary) {
             auto preservationPrefix = preserved.filename().native();
@@ -164,7 +164,8 @@ int runSlotCrashChild(int argc, char* argv[])
                         SaveErrorCode::FileWriteFailed, {}, ready.string(),
                         "Could not signal restore lock ownership."}});
             }
-            const auto release = std::filesystem::path(ready.string() + ".release");
+            auto release = ready;
+            release += ".release";
             while (!std::filesystem::exists(release))
                 std::this_thread::sleep_for(std::chrono::milliseconds(2));
             return SaveOperationResult{};
@@ -172,8 +173,8 @@ int runSlotCrashChild(int argc, char* argv[])
     }
     if (phase == "--restore-backup-create-crash")
     {
-        const auto preserved = std::filesystem::path(
-            (directory / "slot_restore_crash.sav").string() + ".pre-restore.bak");
+        auto preserved = directory / "slot_restore_crash.sav";
+        preserved += ".pre-restore.bak";
         hooks.syncFile = [ready, preserved](
             const std::filesystem::path& temporary) {
             const std::string prefix = preserved.string() + ".tmp-";
