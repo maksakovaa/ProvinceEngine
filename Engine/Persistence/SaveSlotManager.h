@@ -51,6 +51,10 @@ public:
 
     SaveOperationResult remove(std::string_view slotId);
 
+    // Preserves an unreadable slot byte-for-byte as '<slot>.sav.corrupt.bak'.
+    // Existing backups are never overwritten; the original slot is never modified.
+    SaveOperationResult backupDamagedSlot(std::string_view slotId) const;
+
 private:
     static bool isValidSlotId(std::string_view slotId) noexcept;
     static bool isValidTitle(std::string_view title) noexcept;
