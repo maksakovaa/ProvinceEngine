@@ -66,6 +66,9 @@ jobs:
           ctest --test-dir build --output-on-failure
           -R "ProvinceEngine(SaveDocumentMigrationRegistry|SaveManager|SaveSlotManager|SaveFileStorage|SaveSystem)Tests"
 
+      - name: Verify interrupted save-write recovery behavior
+        run: ctest --test-dir build --output-on-failure -R "ProvinceEngine(SaveFileStorage|SaveSystem|SaveSlotManager)Tests"
+
       - name: Validate Province scenario content
         run: ./ProvinceEngine --validate-scenarios scenario-validation.json
         working-directory: ${{ github.workspace }}/build
