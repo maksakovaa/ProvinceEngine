@@ -29,12 +29,27 @@ bool SdlApplication::initialize(
         return false;
     }
 
+    m_renderer = SDL_CreateRenderer(m_window, nullptr);
+    if (!m_renderer)
+    {
+        SDL_DestroyWindow(m_window);
+        m_window = nullptr;
+        SDL_Quit();
+        return false;
+    }
+
     m_initialized = true;
     return true;
 }
 
 void SdlApplication::shutdown()
 {
+    if (m_renderer)
+    {
+        SDL_DestroyRenderer(m_renderer);
+        m_renderer = nullptr;
+    }
+
     if (m_window)
     {
         SDL_DestroyWindow(m_window);
@@ -51,6 +66,11 @@ void SdlApplication::shutdown()
 SDL_Window* SdlApplication::window() const
 {
     return m_window;
+}
+
+SDL_Renderer* SdlApplication::renderer() const
+{
+    return m_renderer;
 }
 
 bool SdlApplication::isInitialized() const
