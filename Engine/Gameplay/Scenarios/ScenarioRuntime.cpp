@@ -39,7 +39,7 @@ ScenarioResumeResult ScenarioRuntime::resume(
     {
         const auto* dialogue = std::get_if<ContinueWait>(&wait);
         if (!dialogue || dialogue->resumePointId != request.resumePointId
-            || !request.payload.empty())
+            || !request.payload.empty() || !dialogue->currentLine())
             return {ScenarioResumeStatus::StaleRequest};
     }
     else if (request.reason == ScenarioResumeReason::GameTime)
@@ -65,6 +65,22 @@ ScenarioResumeResult ScenarioRuntime::resume(
     ScriptFrame* frame = target->execution.current();
     if (!frame || !frame->isValid())
         return {ScenarioResumeStatus::InvalidExecutionState};
+
+    if (request.reason == ScenarioResumeReason::PlayerContinue)
+    {
+        auto* dialogue = std::get_if<ContinueWait>(&target->waitState);
+        if (dialogue->currentLineIndex + 1 < dialogue->lines.size())
+        {
+            ++dialogue->currentLineIndex;
+            return {
+                ScenarioResumeStatus::AdvancedTextLine,
+                target->instanceId,
+                request.resumePointId,
+                request.reason,
+                {}
+            };
+        }
+    }
 
     // Prepare all potentially allocating data before mutating state.
     ScenarioResumeInput pendingInput{request.reason, payload};
