@@ -285,9 +285,31 @@ int runSlotCrashChild(int argc, char* argv[])
         {
             GameState state;
             state.world.currentLocationId = "race-save-committed";
-            return fixture.slots.save("race_slot", state).succeeded() ? 0 : 121;
+            const auto result = fixture.slots.save("race_slot", state);
+            if (!result.succeeded())
+            {
+                std::ofstream diagnostic(ready.string() + ".result", std::ios::binary);
+                diagnostic << "save failed\\n";
+                for (const auto& error : result.errors())
+                    diagnostic << "code: " << static_cast<int>(error.code)
+                               << "\\npath: " << error.path
+                               << "\\nmessage: " << error.message << '\\n';
+                return 121;
+            }
+            return 0;
         }
-        return fixture.slots.remove("race_slot").succeeded() ? 0 : 122;
+        const auto result = fixture.slots.remove("race_slot");
+        if (!result.succeeded())
+        {
+            std::ofstream diagnostic(ready.string() + ".result", std::ios::binary);
+            diagnostic << "remove failed\\n";
+            for (const auto& error : result.errors())
+                diagnostic << "code: " << static_cast<int>(error.code)
+                           << "\\npath: " << error.path
+                           << "\\nmessage: " << error.message << '\\n';
+            return 122;
+        }
+        return 0;
     }
     if (phase == "--restore-lock-contender")
     {
