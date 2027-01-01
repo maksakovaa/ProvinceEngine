@@ -278,7 +278,10 @@ void testSleepAboveTwelveRestoresToFullInCalculatedTime()
     TimeSystem time(state.time);
     ProvinceNeedsRules rules;
     NeedsTimeProcessor processor(rules);
-    GameTimeCoordinator gameTime(time, processor);
+    CharactersState effectCharactersState;
+    CharacterRepository effectCharacters(effectCharactersState);
+    CharacterEffectsSystem effects(effectCharacters);
+    GameTimeCoordinator gameTime(time, processor, effects);
     ProvinceRestSystem rest(gameTime);
 
     CharacterData character;
@@ -295,7 +298,10 @@ void testSleepDoesNotRestoreHealthWhenFoodIsLow()
     TimeSystem time(state.time);
     ProvinceNeedsRules rules;
     NeedsTimeProcessor processor(rules);
-    GameTimeCoordinator gameTime(time, processor);
+    CharactersState effectCharactersState;
+    CharacterRepository effectCharacters(effectCharactersState);
+    CharacterEffectsSystem effects(effectCharacters);
+    GameTimeCoordinator gameTime(time, processor, effects);
     ProvinceRestSystem rest(gameTime);
 
     CharacterData character;
@@ -313,7 +319,10 @@ void testShortSleepUsesSevenHourRule()
     TimeSystem time(state.time);
     ProvinceNeedsRules rules;
     NeedsTimeProcessor processor(rules);
-    GameTimeCoordinator gameTime(time, processor);
+    CharactersState effectCharactersState;
+    CharacterRepository effectCharacters(effectCharactersState);
+    CharacterEffectsSystem effects(effectCharacters);
+    GameTimeCoordinator gameTime(time, processor, effects);
     ProvinceRestSystem rest(gameTime);
 
     CharacterData character;
@@ -333,7 +342,10 @@ void testAlarmSleepCrossesMidnight()
     TimeSystem time(state.time);
     ProvinceNeedsRules rules;
     NeedsTimeProcessor processor(rules);
-    GameTimeCoordinator gameTime(time, processor);
+    CharactersState effectCharactersState;
+    CharacterRepository effectCharacters(effectCharactersState);
+    CharacterEffectsSystem effects(effectCharacters);
+    GameTimeCoordinator gameTime(time, processor, effects);
     ProvinceRestSystem rest(gameTime);
 
     CharacterData character;
@@ -360,7 +372,10 @@ void testAlcoholSleepEffectsAndAlarmRecoveryRate()
     TimeSystem time(state.time);
     ProvinceNeedsRules rules;
     NeedsTimeProcessor processor(rules);
-    GameTimeCoordinator gameTime(time, processor);
+    CharactersState effectCharactersState;
+    CharacterRepository effectCharacters(effectCharactersState);
+    CharacterEffectsSystem effects(effectCharacters);
+    GameTimeCoordinator gameTime(time, processor, effects);
     ProvinceRestSystem rest(gameTime);
 
     CharacterData character;
@@ -387,7 +402,10 @@ void testSickAlarmUsesSourceAlarmRate()
     TimeSystem time(state.time);
     ProvinceNeedsRules rules;
     NeedsTimeProcessor processor(rules);
-    GameTimeCoordinator gameTime(time, processor);
+    CharactersState effectCharactersState;
+    CharacterRepository effectCharacters(effectCharactersState);
+    CharacterEffectsSystem effects(effectCharacters);
+    GameTimeCoordinator gameTime(time, processor, effects);
     ProvinceRestSystem rest(gameTime);
 
     CharacterData character;
@@ -415,7 +433,10 @@ void testInvalidSleepRequestDoesNotMutateState()
     TimeSystem time(state.time);
     ProvinceNeedsRules rules;
     NeedsTimeProcessor processor(rules);
-    GameTimeCoordinator gameTime(time, processor);
+    CharactersState effectCharactersState;
+    CharacterRepository effectCharacters(effectCharactersState);
+    CharacterEffectsSystem effects(effectCharacters);
+    GameTimeCoordinator gameTime(time, processor, effects);
     ProvinceRestSystem rest(gameTime);
 
     CharacterData character;
@@ -442,7 +463,10 @@ void testFailedSleepAdvanceRollsBackCharacter()
     TimeSystem time(state.time);
     ProvinceNeedsRules rules;
     NeedsTimeProcessor processor(rules);
-    GameTimeCoordinator gameTime(time, processor);
+    CharactersState effectCharactersState;
+    CharacterRepository effectCharacters(effectCharactersState);
+    CharacterEffectsSystem effects(effectCharacters);
+    GameTimeCoordinator gameTime(time, processor, effects);
     ProvinceRestSystem rest(gameTime);
 
     CharacterData character;
@@ -468,7 +492,10 @@ void testWakeUpDressedAdvancesFifteenMinutes()
     TimeSystem time(state.time);
     ProvinceNeedsRules rules;
     NeedsTimeProcessor processor(rules);
-    GameTimeCoordinator gameTime(time, processor);
+    CharactersState effectCharactersState;
+    CharacterRepository effectCharacters(effectCharactersState);
+    CharacterEffectsSystem effects(effectCharacters);
+    GameTimeCoordinator gameTime(time, processor, effects);
     ProvinceRestSystem rest(gameTime);
 
     CharacterData character;
@@ -495,7 +522,10 @@ void testWakeUpWithoutDressingDoesNotAdvanceTime()
     TimeSystem time(state.time);
     ProvinceNeedsRules rules;
     NeedsTimeProcessor processor(rules);
-    GameTimeCoordinator gameTime(time, processor);
+    CharactersState effectCharactersState;
+    CharacterRepository effectCharacters(effectCharactersState);
+    CharacterEffectsSystem effects(effectCharacters);
+    GameTimeCoordinator gameTime(time, processor, effects);
     ProvinceRestSystem rest(gameTime);
 
     CharacterData character;
@@ -515,7 +545,10 @@ void testWakeUpDressedRollsBackWhenTimeCannotAdvance()
     TimeSystem time(state.time);
     ProvinceNeedsRules rules;
     NeedsTimeProcessor processor(rules);
-    GameTimeCoordinator gameTime(time, processor);
+    CharactersState effectCharactersState;
+    CharacterRepository effectCharacters(effectCharactersState);
+    CharacterEffectsSystem effects(effectCharacters);
+    GameTimeCoordinator gameTime(time, processor, effects);
     ProvinceRestSystem rest(gameTime);
 
     CharacterData character;
@@ -536,7 +569,10 @@ void testAlarmMoodPenaltyAlsoAppliesAtNaturalWakeTime()
     TimeSystem time(state.time);
     ProvinceNeedsRules rules;
     NeedsTimeProcessor processor(rules);
-    GameTimeCoordinator gameTime(time, processor);
+    CharactersState effectCharactersState;
+    CharacterRepository effectCharacters(effectCharactersState);
+    CharacterEffectsSystem effects(effectCharacters);
+    GameTimeCoordinator gameTime(time, processor, effects);
     ProvinceRestSystem rest(gameTime);
 
     CharacterData character;
