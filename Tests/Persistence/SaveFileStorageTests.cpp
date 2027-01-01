@@ -86,14 +86,13 @@ bool hasTemporarySaveFiles(const std::filesystem::path& directory);
 std::string encodePath(const std::filesystem::path& path)
 {
     const auto utf8Path = path.u8string();
-    const std::string bytes(
-        reinterpret_cast<const char*>(utf8Path.data()), utf8Path.size());
     constexpr char digits[] = "0123456789ABCDEF";
 
     std::string encoded;
-    encoded.reserve(bytes.size() * 2);
-    for (const unsigned char byte : bytes)
+    encoded.reserve(utf8Path.size() * 2);
+    for (const char8_t character : utf8Path)
     {
+        const auto byte = static_cast<unsigned char>(character);
         encoded.push_back(digits[byte >> 4]);
         encoded.push_back(digits[byte & 0x0F]);
     }
@@ -116,7 +115,7 @@ std::filesystem::path decodePath(std::string_view encoded)
     if (encoded.empty() || encoded.size() % 2 != 0)
         return {};
 
-    std::string bytes;
+    std::u8string bytes;
     bytes.reserve(encoded.size() / 2);
     for (std::size_t i = 0; i < encoded.size(); i += 2)
     {
@@ -124,9 +123,9 @@ std::filesystem::path decodePath(std::string_view encoded)
         const int low = hexDigitValue(encoded[i + 1]);
         if (high < 0 || low < 0)
             return {};
-        bytes.push_back(static_cast<char>((high << 4) | low));
+        bytes.push_back(static_cast<char8_t>((high << 4) | low));
     }
-    return std::filesystem::u8path(bytes);
+    return std::filesystem::path(bytes);
 }
 
 int runStorageWriterChild(int argc, char* argv[])
