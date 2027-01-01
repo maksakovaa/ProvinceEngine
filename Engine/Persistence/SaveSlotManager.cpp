@@ -419,6 +419,40 @@ SaveSlotListResult SaveSlotManager::list(SaveSlotSortOrder order) const
     return SaveSlotListResult(std::move(slots));
 }
 
+SaveOperationResult SaveSlotManager::backupDamagedSlot(
+    std::string_view slotId) const
+{
+    if (m_saveDirectory.empty() || !isValidSlotId(slotId))
+        return slotError(SaveErrorCode::InvalidArgument, {},
+                         "A save directory and a valid slot ID are required.");
+
+    const auto source = pathFor(slotId);
+    std::error_code error;
+    const auto status = std::filesystem::symlink_status(source, error);
+    if (error || !std::filesystem::is_regular_file(status))
+        return slotError(SaveErrorCode::SaveSlotNotFound, source.string(),
+                         "Damaged save slot does not exist or is not a regular file.");
+
+    GameState probe;
+    const auto loadResult = m_saveSystem.load(source, probe);
+    if (loadResult.succeeded())
+        return slotError(SaveErrorCode::InvalidArgument, source.string(),
+                         "A readable save slot does not require a recovery backup.");
+
+    const auto backup = std::filesystem::path(source.string() + ".corrupt.bak");
+    error.clear();
+    const bool copied = std::filesystem::copy_file(
+        source, backup, std::filesystem::copy_options::none, error);
+    if (!copied)
+    {
+        return slotError(SaveErrorCode::FileWriteFailed, backup.string(),
+            error ? "Damaged save backup could not be created: " + error.message()
+                  : "Damaged save backup already exists; it was not overwritten.");
+    }
+
+    return {};
+}
+
 SaveOperationResult SaveSlotManager::remove(std::string_view slotId)
 {
     if (m_saveDirectory.empty() || !isValidSlotId(slotId))
