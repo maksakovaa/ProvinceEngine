@@ -69,6 +69,31 @@ contents, employment schedules, calendar appointments, or quest flags.
 assignment is commented out in the inspected source. It is not counted as an
 active ordered status until that source inconsistency is resolved.
 
+## Clothing model introduced
+
+`CharacterData::clothing` now stores a typed `CharacterClothingState`:
+
+- `outfitType`: stable gameplay category (none, towel, swimsuit, sundress,
+  school uniform, waitress uniform, sportswear, jeans, skirt, casual, evening,
+  office, revealing, blouse-and-shorts, other);
+- `underwearWorn`;
+- `stockingsWorn`;
+- `dirty`;
+- `skirtStyle`: explicit wardrobe metadata used by coverage rules.
+
+This is deliberately not a wardrobe/inventory implementation. It stores only
+the current facts needed to derive appearance indicators; it does not store
+localized names, icon keys, prices, bonuses, clothing condition durability, or
+SDL resources. `skirtStyle` is separate from `outfitType` because the legacy
+`is_skirt` helper consulted wardrobe metadata rather than simply comparing
+the displayed outfit category.
+
+The characters serializer writes this object and accepts older payloads with
+no `clothing` object by using the default empty outfit state. Unknown outfit
+category strings and malformed clothing fields are rejected. The section schema
+remains backward-compatible at version 1 because the new object is optional for
+older saves.
+
 ## Important boundaries
 
 ### Do not overload generic attributes
