@@ -148,6 +148,10 @@ public:
 
     GameContext& context() noexcept { return m_gameContext; }
 
+    // Selects the character whose current values are shown in StatsHud.
+    // An empty ID clears the selection; unknown IDs are rejected.
+    bool setActiveCharacterId(std::string_view characterId);
+
     // Scenario definitions and fragment factories are registered during game setup.
     ChoiceRegistry& choiceRegistry() noexcept { return m_choiceRegistry; }
     const ChoiceRegistry& choiceRegistry() const noexcept { return m_choiceRegistry; }
@@ -328,6 +332,7 @@ private:
     GameLoop m_gameLoop;
 
     GameState m_gameState;
+    std::string m_activeCharacterId;
     WorldService m_worldService;
     TimeSystem m_timeSystem;
     ProvinceNeedsRules m_provinceNeedsRules;
