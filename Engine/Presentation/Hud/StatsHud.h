@@ -31,6 +31,8 @@ struct StatsHudMetric
 struct StatsHudViewData
 {
     std::string characterName;
+    std::string primarySectionTitle = "Needs and condition";
+    std::string additionalSectionTitle = "Additional attributes";
     std::vector<StatsHudMetric> primaryMetrics;
     std::vector<StatsHudMetric> additionalMetrics;
 };
@@ -143,7 +145,7 @@ public:
             }
         };
 
-        drawSection("Needs and condition", primary);
-        drawSection("Additional attributes", additional);
+        drawSection(data.primarySectionTitle, primary);
+        drawSection(data.additionalSectionTitle, additional);
     }
 };
