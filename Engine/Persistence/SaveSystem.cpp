@@ -292,6 +292,25 @@ SaveOperationResult SaveSystem::restoreFromFile(
     return m_storage.write(destination, contents);
 }
 
+SaveOperationResult SaveSystem::copyFileAtomically(
+    const std::filesystem::path& source,
+    const std::filesystem::path& destination)
+{
+    if (source.empty() || destination.empty()
+        || source.lexically_normal() == destination.lexically_normal())
+    {
+        return metadataError(SaveErrorCode::InvalidArgument, destination,
+                             "Distinct source and destination paths are required for an atomic file copy.");
+    }
+
+    std::string contents;
+    const auto readResult = m_storage.read(source, contents);
+    if (!readResult.succeeded())
+        return readResult;
+
+    return m_storage.write(destination, contents);
+}
+
 SaveOperationResult SaveSystem::writeMetadata(
     const std::filesystem::path& path,
     const SaveMetadata& metadata)
