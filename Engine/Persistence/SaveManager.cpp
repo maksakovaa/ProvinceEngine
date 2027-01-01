@@ -1,4 +1,4 @@
-#include "SaveManager.h"
+#include "SaveManager.h"\n\n#include <cstdint>
 
 #include <limits>
 #include <string>
@@ -68,6 +68,19 @@ SaveOperationResult SaveManager::registerSerializer(
     m_serializers.push_back(std::move(serializer));
     m_serializersById.emplace(id, raw);
     return {};
+}
+
+SaveOperationResult SaveManager::registerFormatMigration(
+    std::uint32_t fromVersion,
+    SaveDocumentMigrationRegistry::Migration migration)
+{
+    if (m_registrationFinalized)
+    {
+        return failure(
+            SaveErrorCode::InvalidArgument, {}, "formatVersion",
+            "Persistence registration has already been finalized");
+    }
+    return m_formatMigrations.registerMigration(fromVersion, std::move(migration));
 }
 
 SaveOperationResult SaveManager::finalizeRegistration()
@@ -156,24 +169,63 @@ SaveOperationResult SaveManager::deserialize(
     if (!document.is_object()
         || !document.contains("formatVersion")
         || !(document.at("formatVersion").is_number_integer()
-             || document.at("formatVersion").is_number_unsigned())
-        || !document.contains("sections")
-        || !document.at("sections").is_object())
+             || document.at("formatVersion").is_number_unsigned()))
     {
         return failure(
-            SaveErrorCode::InvalidSaveStructure, {}, {},
-            "Save root must contain an unsigned formatVersion and an object sections");
+            SaveErrorCode::InvalidSaveStructure, {}, "formatVersion",
+            "Save root must contain an integer formatVersion");
     }
 
-    const auto formatVersion = document.at("formatVersion").get<std::uint64_t>();
-    if (formatVersion != FormatVersion)
+    std::uint64_t sourceVersion = 0;
+    try
+    {
+        if (document.at("formatVersion").is_number_unsigned())
+            sourceVersion = document.at("formatVersion").get<std::uint64_t>();
+        else
+        {
+            const auto signedVersion =
+                document.at("formatVersion").get<std::int64_t>();
+            if (signedVersion < 0)
+                return failure(
+                    SaveErrorCode::InvalidSaveStructure, {}, "formatVersion",
+                    "Save format version must not be negative");
+            sourceVersion = static_cast<std::uint64_t>(signedVersion);
+        }
+    }
+    catch (const std::exception&)
+    {
+        return failure(
+            SaveErrorCode::InvalidSaveStructure, {}, "formatVersion",
+            "Save format version is outside the supported integer range");
+    }
+
+    if (sourceVersion > FormatVersion)
     {
         return failure(
             SaveErrorCode::UnsupportedFormatVersion, {}, "formatVersion",
-            "Unsupported save format version");
+            "Save document format is newer than the supported version");
     }
 
-    const SaveValue& sections = document.at("sections");
+    SaveValue migratedDocument;
+    const SaveValue* activeDocument = &document;
+    if (sourceVersion < FormatVersion)
+    {
+        auto migrationResult = m_formatMigrations.migrate(
+            document, FormatVersion, migratedDocument);
+        if (!migrationResult.succeeded())
+            return migrationResult;
+        activeDocument = &migratedDocument;
+    }
+
+    if (!activeDocument->contains("sections")
+        || !activeDocument->at("sections").is_object())
+    {
+        return failure(
+            SaveErrorCode::InvalidSaveStructure, {}, "sections",
+            "Save root must contain an object sections");
+    }
+
+    const SaveValue& sections = activeDocument->at("sections");
     for (auto it = sections.begin(); it != sections.end(); ++it)
     {
         if (!it.value().is_object()
