@@ -49,6 +49,12 @@ public:
         const std::filesystem::path& source,
         const std::filesystem::path& destination);
 
+    // Copies arbitrary source bytes to a destination through the atomic storage path.
+    // Used to preserve damaged documents without parsing or rewriting them.
+    SaveOperationResult copyFileAtomically(
+        const std::filesystem::path& source,
+        const std::filesystem::path& destination);
+
     // Rewrites only the root metadata while preserving all game sections.
     SaveOperationResult writeMetadata(
         const std::filesystem::path& path,
