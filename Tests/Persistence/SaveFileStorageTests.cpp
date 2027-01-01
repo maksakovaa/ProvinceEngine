@@ -118,6 +118,35 @@ void testExistingFileIsReplaced()
             "target contains replacement contents");
 }
 
+void testInterruptedTemporaryFileDoesNotReplaceCommittedSave()
+{
+    TemporaryDirectory directory;
+    SaveFileStorage storage;
+    const auto path = directory.path() / "slot.sav";
+    const auto orphanPath = directory.path() / "slot.sav.tmp-interrupted";
+
+    require(storage.write(path, "last committed state").succeeded(),
+            "initial committed save succeeds");
+    {
+        std::ofstream orphan(orphanPath, std::ios::binary);
+        orphan << "incomplete next save";
+        require(orphan.good(), "orphan temporary file is created");
+    }
+
+    std::string loaded;
+    require(storage.read(path, loaded).succeeded(),
+            "committed target remains readable beside an orphan temp file");
+    require(loaded == "last committed state",
+            "orphan temporary file is never mistaken for the committed save");
+
+    require(storage.write(path, "replacement committed state").succeeded(),
+            "a later save succeeds despite an orphan temporary file");
+    require(readRawFile(path) == "replacement committed state",
+            "later save atomically replaces the committed target");
+    require(readRawFile(orphanPath) == "incomplete next save",
+            "unrecognized temporary residue is not modified");
+}
+
 void testFailedReadPreservesOutput()
 {
     TemporaryDirectory directory;
@@ -180,6 +209,7 @@ int main()
     testWriteCreatesParentDirectories();
     testEmptyFileCanBeWrittenAndRead();
     testExistingFileIsReplaced();
+    testInterruptedTemporaryFileDoesNotReplaceCommittedSave();
     testFailedReadPreservesOutput();
     testReadDirectoryFailsAndPreservesOutput();
     testInvalidPathsAreRejected();
