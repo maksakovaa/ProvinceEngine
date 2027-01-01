@@ -107,6 +107,16 @@ struct ScenarioValidationCiRunResult
     }
 };
 
+struct ScenarioTextPresentation
+{
+    std::string instanceId;
+    ScenarioTextKind kind = ScenarioTextKind::Narration;
+    std::string speaker;
+    std::string text;
+    std::size_t lineIndex = 0;
+    std::size_t lineCount = 0;
+};
+
 struct ScenarioChoicePresentation
 {
     std::string instanceId;
@@ -150,7 +160,7 @@ public:
         std::string_view instanceId,
         std::string_view choiceSetId) const;
     std::optional<ScenarioChoicePresentation> currentScenarioChoice() const;
-    std::optional<std::pair<std::string, std::string>> currentScenarioDialogue() const;
+    std::optional<ScenarioTextPresentation> currentScenarioText() const;
     PlayerActionResult dispatchPlayerAction(const PlayerAction& action);
 
     ScenarioRegistry& scenarioRegistry() noexcept { return m_scenarioRegistry; }
