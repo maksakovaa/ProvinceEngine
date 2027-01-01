@@ -113,7 +113,7 @@ void testInvalidAndNewerVersionsRejected()
     require(!result.succeeded()
                 && result.errors().front().code == SaveErrorCode::UnsupportedFormatVersion,
             "newer format rejected");
-    require(output["sentinel"], "invalid input leaves output unchanged");
+    require(output["sentinel"].get<bool>(), "invalid input leaves output unchanged");
 }
 }
 
