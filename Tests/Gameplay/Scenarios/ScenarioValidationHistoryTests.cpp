@@ -1,4 +1,7 @@
 #include "Engine/Gameplay/Scenarios/ScenarioValidationHistory.h"
+#include "Engine/Gameplay/Scenarios/ScenarioValidationHistoryJsonExporter.h"
+
+#include <nlohmann/json.hpp>
 
 #include <cstdlib>
 #include <iostream>
@@ -49,6 +52,15 @@ void testIssueLifecycle()
                 && history.records().front().recurrenceCount == 2
                 && history.updates().back().event == ScenarioValidationHistoryEvent::Reappeared,
             "resolved issue is recognized when it returns");
+
+    const auto json = nlohmann::json::parse(
+        ScenarioValidationHistoryJsonExporter{}.exportHistory(history));
+    require(json["formatVersion"] == 1
+                && json["activeIssueCount"] == 1
+                && json["records"].size() == 1
+                && json["updates"].size() == 4
+                && json["updates"].back()["event"] == "reappeared",
+            "history JSON preserves issue lifecycle and recurrence");
 }
 
 void testRejectsInvalidRevision()
