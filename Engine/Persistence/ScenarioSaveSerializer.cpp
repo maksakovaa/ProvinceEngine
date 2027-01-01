@@ -196,11 +196,28 @@ bool encodeWaitState(const ScenarioWaitState& waitState, Json& output)
 
     if (const auto* dialogue = std::get_if<ContinueWait>(&waitState))
     {
-        if (dialogue->text.empty() || dialogue->resumePointId.empty())
+        if (dialogue->lines.empty()
+            || dialogue->currentLineIndex >= dialogue->lines.size()
+            || dialogue->resumePointId.empty())
             return false;
+
+        Json lines = Json::array();
+        for (const auto& line : dialogue->lines)
+        {
+            if (line.text.empty()
+                || (line.kind == ScenarioTextKind::Narration && !line.speaker.empty())
+                || (line.kind == ScenarioTextKind::Dialogue && line.speaker.empty()))
+                return false;
+            lines.push_back({
+                {"kind", line.kind == ScenarioTextKind::Narration ? "narration" : "dialogue"},
+                {"speaker", line.speaker},
+                {"text", line.text}
+            });
+        }
         output = {
-            {"kind", "continue"},
-            {"text", dialogue->text},
+            {"kind", "text_sequence"},
+            {"lines", std::move(lines)},
+            {"currentLineIndex", dialogue->currentLineIndex},
             {"resumePointId", dialogue->resumePointId}
         };
         return true;
@@ -266,13 +283,65 @@ bool decodeWaitState(
     {
         if (!input.contains("text") || !input.at("text").is_string()
             || !input.contains("resumePointId") || !input.at("resumePointId").is_string())
-            return fail(error, path, "Invalid dialogue wait state");
+            return fail(error, path, "Invalid legacy dialogue wait state");
         ContinueWait wait{
             input.at("text").get<std::string>(),
             input.at("resumePointId").get<std::string>()
         };
-        if (wait.text.empty() || wait.resumePointId.empty())
-            return fail(error, path, "Dialogue wait values must not be empty");
+        if (wait.currentLine() == nullptr || wait.resumePointId.empty())
+            return fail(error, path, "Legacy dialogue wait values must not be empty");
+        output = std::move(wait);
+        return true;
+    }
+
+    if (kind == "text_sequence")
+    {
+        if (!input.contains("lines") || !input.at("lines").is_array()
+            || input.at("lines").empty()
+            || !input.contains("currentLineIndex")
+            || !input.at("currentLineIndex").is_number_unsigned()
+            || !input.contains("resumePointId")
+            || !input.at("resumePointId").is_string())
+            return fail(error, path, "Invalid text-sequence wait state");
+
+        std::vector<ScenarioTextLine> lines;
+        for (std::size_t i = 0; i < input.at("lines").size(); ++i)
+        {
+            const auto& item = input.at("lines").at(i);
+            if (!item.is_object()
+                || !item.contains("kind") || !item.at("kind").is_string()
+                || !item.contains("speaker") || !item.at("speaker").is_string()
+                || !item.contains("text") || !item.at("text").is_string())
+                return fail(error, path, "Invalid text-sequence line");
+
+            const auto kindText = item.at("kind").get<std::string>();
+            ScenarioTextKind lineKind;
+            if (kindText == "narration")
+                lineKind = ScenarioTextKind::Narration;
+            else if (kindText == "dialogue")
+                lineKind = ScenarioTextKind::Dialogue;
+            else
+                return fail(error, path, "Unknown text-sequence line kind");
+
+            ScenarioTextLine line{
+                lineKind,
+                item.at("speaker").get<std::string>(),
+                item.at("text").get<std::string>()
+            };
+            if (line.text.empty()
+                || (line.kind == ScenarioTextKind::Narration && !line.speaker.empty())
+                || (line.kind == ScenarioTextKind::Dialogue && line.speaker.empty()))
+                return fail(error, path, "Invalid text-sequence line values");
+            lines.push_back(std::move(line));
+        }
+
+        const auto rawIndex = input.at("currentLineIndex").get<std::uint64_t>();
+        const auto resumePoint = input.at("resumePointId").get<std::string>();
+        if (rawIndex >= lines.size() || resumePoint.empty())
+            return fail(error, path, "Text-sequence position is out of range");
+
+        ContinueWait wait{std::move(lines), resumePoint};
+        wait.currentLineIndex = static_cast<std::size_t>(rawIndex);
         output = std::move(wait);
         return true;
     }
