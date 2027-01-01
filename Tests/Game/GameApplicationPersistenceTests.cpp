@@ -946,6 +946,56 @@ void testGameApplicationRunsScenarioValidationSuite()
     require(!application.exportScenarioValidationSuiteReport({}).succeeded(),
             "validation report export rejects an empty path");
 
+    ScenarioValidationSuiteReport loadedBaseline;
+    const auto baselineLoad =
+        application.loadScenarioValidationSuiteReport(reportPath, loadedBaseline);
+    require(baselineLoad.succeeded()
+                && loadedBaseline.scenarios.size() == report.scenarios.size()
+                && loadedBaseline.scenarios.front().scenarioId == "suite-scenario"
+                && loadedBaseline.scenarios.front().validation.status
+                    == ScenarioValidationStatus::Passed
+                && loadedBaseline.scenarios.front().validation.trace.size()
+                    == report.scenarios.front().validation.trace.size(),
+            "validation suite baseline round-trips through JSON");
+
+    const auto unsupportedPath = directory.path() / "unsupported-validation.json";
+    std::ofstream(unsupportedPath)
+        << R"({"formatVersion": 99, "summary": {}, "scenarios": []})";
+    ScenarioValidationSuiteReport unchangedOutput = loadedBaseline;
+    const auto unsupportedLoad =
+        application.loadScenarioValidationSuiteReport(unsupportedPath, unchangedOutput);
+    require(unsupportedLoad.status == ScenarioValidationSuiteFileStatus::UnsupportedVersion
+                && unchangedOutput.scenarios.size() == loadedBaseline.scenarios.size(),
+            "unsupported baseline version is rejected without changing output");
+
+    const auto malformedPath = directory.path() / "malformed-validation.json";
+    std::ofstream(malformedPath) << R"({"formatVersion": 1, "summary": {}, "scenarios": [)";
+    const auto malformedLoad =
+        application.loadScenarioValidationSuiteReport(malformedPath, unchangedOutput);
+    require(malformedLoad.status == ScenarioValidationSuiteFileStatus::InvalidDocument
+                && unchangedOutput.scenarios.size() == loadedBaseline.scenarios.size(),
+            "malformed baseline JSON is rejected atomically");
+
+    const auto ciRegressionPath = directory.path() / "ci-regression.json";
+    const auto ciRegression =
+        application.exportScenarioValidationRegressionAgainstBaseline(
+            ciRegressionPath, reportPath);
+    require(ciRegression.succeeded(),
+            "CI workflow loads baseline and exports current regression comparison");
+    nlohmann::json ciRegressionJson;
+    {
+        std::ifstream input(ciRegressionPath);
+        require(static_cast<bool>(input), "open CI regression report");
+        input >> ciRegressionJson;
+    }
+    require(ciRegressionJson["formatVersion"] == 1
+                && ciRegressionJson["hasRegressions"] == false,
+            "unchanged baseline produces a clean CI regression report");
+
+    require(!application.exportScenarioValidationRegressionAgainstBaseline(
+                ciRegressionPath, malformedPath).succeeded(),
+            "CI workflow refuses a malformed baseline");
+
     auto regressed = report;
     regressed.scenarios.front().validation.status =
         ScenarioValidationStatus::RuntimeFailed;
