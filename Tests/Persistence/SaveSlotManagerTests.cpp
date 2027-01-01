@@ -138,7 +138,9 @@ int runSlotCrashChild(int argc, char* argv[])
         || phase == "--restore-lock-hold"
         || phase == "--restore-lock-contender"
         || phase == "--restore-load-contender"
-        || phase == "--restore-metadata-contender";
+        || phase == "--restore-metadata-contender"
+        || phase == "--restore-list-contender"
+        || phase == "--restore-info-contender";
     if ((!restoreMode && argc != 4) || (restoreMode && argc != 5)) return 110;
     const auto directory = decodePath(argv[2]);
     const auto ready = decodePath(argv[3]);
@@ -296,6 +298,27 @@ int runSlotCrashChild(int argc, char* argv[])
         const auto result = fixture.slots.readMetadata("slot_restore_crash", metadata);
         return result.succeeded()
             && metadata.title == "Known good" ? 0 : 115;
+    }
+    if (phase == "--restore-list-contender")
+    {
+        { std::ofstream signal(ready, std::ios::binary); signal << "ready"; }
+        const auto result = fixture.slots.list();
+        if (!result.succeeded()) return 116;
+        for (const auto& slot : result.slots())
+            if (slot.id == "slot_restore_crash"
+                && slot.title == "Known good"
+                && slot.metadataStatus == SaveSlotMetadataStatus::Valid)
+                return 0;
+        return 116;
+    }
+    if (phase == "--restore-info-contender")
+    {
+        { std::ofstream signal(ready, std::ios::binary); signal << "ready"; }
+        SaveSlotInfo info;
+        const auto result = fixture.slots.getInfo("slot_restore_crash", info);
+        return result.succeeded()
+            && info.title == "Known good"
+            && info.metadataStatus == SaveSlotMetadataStatus::Valid ? 0 : 117;
     }
     if (restoreMode)
         return fixture.slots.restoreSlotFromBackup(
@@ -787,6 +810,111 @@ void testSlotMetadataReadWaitsForConcurrentRestoreAcrossProcesses()
                 && WIFEXITED(readerStatus) && WEXITSTATUS(readerStatus) == 0,
             "metadata reader observes committed restored metadata");
 #endif
+}
+
+void testSlotListingAndInfoWaitForConcurrentRestoreAcrossProcesses(
+    std::string_view readerPhase, const char* description)
+{
+    TemporaryDirectory directory;
+    const auto saveDirectory = directory.path() / "saves";
+    const auto backupPath = directory.path() / "known-good.sav";
+    const auto writerReady = directory.path() / "listing-lock-writer.ready";
+    const auto readerReady = directory.path() / "listing-lock-reader.ready";
+    Fixture initial(saveDirectory);
+
+    GameState recoveryState;
+    recoveryState.world.currentLocationId = "single-restored-state";
+    require(initial.slots.create("known_good", "Known good", recoveryState).succeeded(),
+            "create recovery source for concurrent slot listing");
+    std::filesystem::copy_file(saveDirectory / "known_good.sav", backupPath);
+
+    const auto target = saveDirectory / "slot_restore_crash.sav";
+    { std::ofstream output(target, std::ios::binary); output << "{damaged before listing"; }
+
+    ChildProcess writer{};
+    require(launchRestoreCrash(saveDirectory, writerReady, backupPath,
+                               "--restore-lock-hold", writer),
+            "restore writer for listing/info test starts");
+    const auto waitMarker = [](const std::filesystem::path& marker) {
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(30);
+        while (std::chrono::steady_clock::now() < deadline)
+        {
+            std::error_code error;
+            if (std::filesystem::file_size(marker, error) == 5 && !error)
+                return true;
+            std::this_thread::sleep_for(std::chrono::milliseconds(2));
+        }
+        return false;
+    };
+    if (!waitMarker(writerReady))
+    {
+        killChild(writer);
+        require(false, "restore writer acquires lock before listing/info test");
+    }
+
+    ChildProcess reader{};
+    require(launchRestoreCrash(saveDirectory, readerReady, backupPath,
+                               readerPhase, reader),
+            "competing list/info reader starts");
+    if (!waitMarker(readerReady))
+    {
+        killChild(writer);
+        killChild(reader);
+        require(false, "list/info reader reaches its operation");
+    }
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+#ifdef _WIN32
+    const bool blocked = WaitForSingleObject(reader, 0) == WAIT_TIMEOUT;
+#else
+    int earlyStatus = 0;
+    const bool blocked = ::waitpid(reader, &earlyStatus, WNOHANG) == 0;
+#endif
+    if (!blocked)
+    {
+        killChild(writer);
+        killChild(reader);
+        require(false, description);
+    }
+
+    auto release = writerReady;
+    release += ".release";
+    { std::ofstream output(release, std::ios::binary); output << "go"; }
+#ifdef _WIN32
+    require(WaitForSingleObject(writer, 30000) == WAIT_OBJECT_0,
+            "restore writer completes after list/info lock release");
+    DWORD writerExit = 1;
+    GetExitCodeProcess(writer, &writerExit);
+    CloseHandle(writer);
+    require(writerExit == 0, "restore writer commits before list/info proceeds");
+    require(WaitForSingleObject(reader, 30000) == WAIT_OBJECT_0,
+            "list/info reader completes after restore releases lock");
+    DWORD readerExit = 1;
+    GetExitCodeProcess(reader, &readerExit);
+    CloseHandle(reader);
+    require(readerExit == 0, "list/info reader observes committed slot metadata");
+#else
+    int writerStatus = 0, readerStatus = 0;
+    require(::waitpid(writer, &writerStatus, 0) == writer
+                && WIFEXITED(writerStatus) && WEXITSTATUS(writerStatus) == 0,
+            "restore writer commits before list/info proceeds");
+    require(::waitpid(reader, &readerStatus, 0) == reader
+                && WIFEXITED(readerStatus) && WEXITSTATUS(readerStatus) == 0,
+            "list/info reader observes committed slot metadata");
+#endif
+}
+
+void testSlotListingWaitsForConcurrentRestoreAcrossProcesses()
+{
+    testSlotListingAndInfoWaitForConcurrentRestoreAcrossProcesses(
+        "--restore-list-contender",
+        "slot listing remains blocked while restore owns the lock");
+}
+
+void testSlotInfoWaitsForConcurrentRestoreAcrossProcesses()
+{
+    testSlotListingAndInfoWaitForConcurrentRestoreAcrossProcesses(
+        "--restore-info-contender",
+        "slot info remains blocked while restore owns the lock");
 }
 
 void testRestoreCrashRecovery(std::string_view phase)
@@ -2110,7 +2238,9 @@ int main(int argc, char* argv[])
                      || std::string_view(argv[1]) == "--restore-lock-hold"
                      || std::string_view(argv[1]) == "--restore-lock-contender"
                      || std::string_view(argv[1]) == "--restore-load-contender"
-                     || std::string_view(argv[1]) == "--restore-metadata-contender"))
+                     || std::string_view(argv[1]) == "--restore-metadata-contender"
+                     || std::string_view(argv[1]) == "--restore-list-contender"
+                     || std::string_view(argv[1]) == "--restore-info-contender"))
         return runSlotCrashChild(argc, argv);
 #ifdef _WIN32
     std::wstring executable(32768, L'\0');
@@ -2130,6 +2260,8 @@ int main(int argc, char* argv[])
     testConcurrentRestoreOperationsAreSerializedAcrossProcesses();
     testSlotReadWaitsForConcurrentRestoreAcrossProcesses();
     testSlotMetadataReadWaitsForConcurrentRestoreAcrossProcesses();
+    testSlotListingWaitsForConcurrentRestoreAcrossProcesses();
+    testSlotInfoWaitsForConcurrentRestoreAcrossProcesses();
     testRestoreCrashBeforeReplacementCanBeRetried();
     testRestoreCrashAfterReplacementIsComplete();
     testSaveLoadAndOverwriteMetadata();
