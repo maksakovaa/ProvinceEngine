@@ -35,6 +35,8 @@ struct GameState
     WorldState world;
     TimeState time;
     CharactersState characters;
+    // Character currently selected for the HUD; empty means no selection.
+    std::string activeCharacterId;
     CharacterRelationshipsState characterRelationships;
     ScenarioRuntimeState scenarios;
 };
@@ -53,6 +55,7 @@ inline void swap(GameState& lhs, GameState& rhs) noexcept
     std::swap(lhs.time.dayNumber, rhs.time.dayNumber);
     std::swap(lhs.time.minuteOfDay, rhs.time.minuteOfDay);
     lhs.characters.byId.swap(rhs.characters.byId);
+    lhs.activeCharacterId.swap(rhs.activeCharacterId);
     lhs.characterRelationships.byCharacterId.swap(
         rhs.characterRelationships.byCharacterId);
     std::swap(lhs.scenarios, rhs.scenarios);
