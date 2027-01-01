@@ -121,6 +121,76 @@ bool readEffects(const SaveValue& value, std::vector<CharacterEffect>& output)
     return true;
 }
 
+
+const char* outfitTypeName(CharacterOutfitType type)
+{
+    switch (type)
+    {
+    case CharacterOutfitType::None: return "none";
+    case CharacterOutfitType::Towel: return "towel";
+    case CharacterOutfitType::Swimsuit: return "swimsuit";
+    case CharacterOutfitType::Sundress: return "sundress";
+    case CharacterOutfitType::SchoolUniform: return "school_uniform";
+    case CharacterOutfitType::WaitressUniform: return "waitress_uniform";
+    case CharacterOutfitType::Sportswear: return "sportswear";
+    case CharacterOutfitType::Jeans: return "jeans";
+    case CharacterOutfitType::Skirt: return "skirt";
+    case CharacterOutfitType::Casual: return "casual";
+    case CharacterOutfitType::Evening: return "evening";
+    case CharacterOutfitType::Office: return "office";
+    case CharacterOutfitType::Revealing: return "revealing";
+    case CharacterOutfitType::BlouseAndShorts: return "blouse_and_shorts";
+    case CharacterOutfitType::Other: return "other";
+    }
+    return nullptr;
+}
+
+bool readOutfitType(const SaveValue& value, CharacterOutfitType& output)
+{
+    if (!value.is_string())
+        return false;
+    const auto name = value.get<std::string>();
+    if (name == "none") output = CharacterOutfitType::None;
+    else if (name == "towel") output = CharacterOutfitType::Towel;
+    else if (name == "swimsuit") output = CharacterOutfitType::Swimsuit;
+    else if (name == "sundress") output = CharacterOutfitType::Sundress;
+    else if (name == "school_uniform") output = CharacterOutfitType::SchoolUniform;
+    else if (name == "waitress_uniform") output = CharacterOutfitType::WaitressUniform;
+    else if (name == "sportswear") output = CharacterOutfitType::Sportswear;
+    else if (name == "jeans") output = CharacterOutfitType::Jeans;
+    else if (name == "skirt") output = CharacterOutfitType::Skirt;
+    else if (name == "casual") output = CharacterOutfitType::Casual;
+    else if (name == "evening") output = CharacterOutfitType::Evening;
+    else if (name == "office") output = CharacterOutfitType::Office;
+    else if (name == "revealing") output = CharacterOutfitType::Revealing;
+    else if (name == "blouse_and_shorts") output = CharacterOutfitType::BlouseAndShorts;
+    else if (name == "other") output = CharacterOutfitType::Other;
+    else return false;
+    return true;
+}
+
+bool readClothing(const SaveValue& value, CharacterClothingState& output)
+{
+    if (!value.is_object()
+        || !value.contains("outfitType")
+        || !readOutfitType(value.at("outfitType"), output.outfitType)
+        || !value.contains("underwearWorn")
+        || !value.at("underwearWorn").is_boolean()
+        || !value.contains("stockingsWorn")
+        || !value.at("stockingsWorn").is_boolean()
+        || !value.contains("dirty")
+        || !value.at("dirty").is_boolean()
+        || !value.contains("skirtStyle")
+        || !value.at("skirtStyle").is_boolean())
+        return false;
+
+    output.underwearWorn = value.at("underwearWorn").get<bool>();
+    output.stockingsWorn = value.at("stockingsWorn").get<bool>();
+    output.dirty = value.at("dirty").get<bool>();
+    output.skirtStyle = value.at("skirtStyle").get<bool>();
+    return true;
+}
+
 bool readCharacter(
     const SaveValue& value,
     CharacterData& character)
@@ -164,6 +234,11 @@ bool readCharacter(
                          character.condition.health)
         || !readIntField(value.at("condition"), "mood",
                          character.condition.mood))
+        return false;
+
+    // Older character payloads did not contain clothing state.
+    if (value.contains("clothing")
+        && !readClothing(value.at("clothing"), character.clothing))
         return false;
 
     // Older character payloads did not contain effects.
@@ -245,6 +320,14 @@ bool CharactersSaveSerializer::serialize(
             {"id", character->identity.id},
             {"displayName", character->identity.displayName},
             {"attributes", std::move(attributes)},
+            {"clothing", {
+                {"outfitType", outfitTypeName(character->clothing.outfitType)
+                    ? outfitTypeName(character->clothing.outfitType) : "invalid"},
+                {"underwearWorn", character->clothing.underwearWorn},
+                {"stockingsWorn", character->clothing.stockingsWorn},
+                {"dirty", character->clothing.dirty},
+                {"skirtStyle", character->clothing.skirtStyle}
+            }},
             {"needs", {
                 {"food", character->needs.food},
                 {"water", character->needs.water},
