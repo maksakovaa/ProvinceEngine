@@ -142,6 +142,32 @@ void testEmptyRelationshipMetricIdIsDetected()
         ""));
 }
 
+void testInvalidEffectsAreDetected()
+{
+    CharactersState characters;
+    CharacterRelationshipsState relationships;
+    auto character = makeCharacter("npc_1");
+    character.activeEffects = {
+        {"", 10, 1},
+        {"duplicate", 10, 1},
+        {"duplicate", 10, 1},
+        {"expired", 0, 1},
+        {"bad_stacks", 10, 0}
+    };
+    characters.byId.emplace("npc_1", std::move(character));
+    relationships.byCharacterId.emplace("npc_1", CharacterRelationshipData{});
+
+    const CharacterStateIntegrityValidator validator;
+    const auto issues = validator.validate(characters, relationships);
+    require(containsIssue(issues, CharacterStateIntegrityIssueType::EmptyEffectId, "npc_1"));
+    require(containsIssue(issues, CharacterStateIntegrityIssueType::DuplicateEffectId,
+                          "npc_1", "duplicate"));
+    require(containsIssue(issues, CharacterStateIntegrityIssueType::InvalidEffectDuration,
+                          "npc_1", "expired"));
+    require(containsIssue(issues, CharacterStateIntegrityIssueType::InvalidEffectStackCount,
+                          "npc_1", "bad_stacks"));
+}
+
 void testValidatorDoesNotModifyState()
 {
     CharactersState characters;
@@ -171,5 +197,6 @@ int main()
     testCharacterIdentityMismatchIsDetected();
     testEmptyCharacterAndRelationshipIdsAreDetected();
     testEmptyRelationshipMetricIdIsDetected();
+    testInvalidEffectsAreDetected();
     testValidatorDoesNotModifyState();
 }
