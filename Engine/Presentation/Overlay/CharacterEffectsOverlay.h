@@ -53,7 +53,6 @@ public:
             {
                 if (!result.empty() && result.back() != ' ')
                     result.push_back(' ');
-                capitalize = true;
             }
             else
             {
