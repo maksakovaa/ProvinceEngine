@@ -22,7 +22,8 @@ enum class SaveErrorCode
     IntegrityValidationFailed,
     SaveSlotNotFound,
     UnsupportedMetadataVersion,
-    FormatMigrationFailed
+    FormatMigrationFailed,
+    FileDurabilityFailed
 };
 
 // Diagnostic information for one persistence failure.
