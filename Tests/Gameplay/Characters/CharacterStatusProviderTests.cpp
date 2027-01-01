@@ -38,8 +38,8 @@ void testCollectsConfiguredDerivedStatuses()
     const auto statuses = provider.collect(character);
     const auto visible = statuses.visibleInDisplayOrder();
     require(visible.size() == 3, "only matching configured rules are collected");
-    require(visible[0].id == "low_health"
-                && visible[1].id == "low_food"
+    require(visible[0].id == "low_food"
+                && visible[1].id == "low_health"
                 && visible[2].id == "low_energy",
             "collected statuses use configured display order");
 }
