@@ -3,6 +3,7 @@
 #include "../Engine/Presentation/Layout/GameScreenLayout.h"
 #include "../Engine/Presentation/Hud/GameHud.h"
 #include "../Engine/Presentation/Hud/StatsHud.h"
+#include "../Engine/Presentation/Hud/StatsHudConfig.h"
 
 #include "../Engine/Persistence/WorldSaveSerializer.h"
 #include "../Engine/Persistence/TimeSaveSerializer.h"
@@ -1393,6 +1394,9 @@ void GameApplication::render()
     GameHud::render(renderer, layout.gameHud, gameHudData);
 
     StatsHudViewData statsHudData;
+    const StatsHudConfig statsHudConfig;
+    statsHudData.primarySectionTitle = statsHudConfig.primarySectionTitle();
+    statsHudData.additionalSectionTitle = statsHudConfig.additionalSectionTitle();
     if (!m_gameState.activeCharacterId.empty())
     {
         if (const auto* character = m_gameContext.characters().find(m_gameState.activeCharacterId))
@@ -1400,11 +1404,11 @@ void GameApplication::render()
             statsHudData.characterName = toDebugAscii(character->identity.displayName);
 
             statsHudData.primaryMetrics = {
-                {"food", "Food", character->needs.food, 10, true},
-                {"water", "Water", character->needs.water, 20, true},
-                {"energy", "Energy", character->needs.energy, 30, true},
-                {"health", "Health", character->condition.health, 40, true},
-                {"mood", "Mood", character->condition.mood, 50, true}
+                statsHudConfig.primaryMetric("food", character->needs.food),
+                statsHudConfig.primaryMetric("water", character->needs.water),
+                statsHudConfig.primaryMetric("energy", character->needs.energy),
+                statsHudConfig.primaryMetric("health", character->condition.health),
+                statsHudConfig.primaryMetric("mood", character->condition.mood)
             };
 
             std::vector<std::pair<std::string, int>> attributes(
@@ -1419,10 +1423,8 @@ void GameApplication::render()
                 });
 
             for (const auto& [id, value] : attributes)
-            {
-                statsHudData.additionalMetrics.push_back({
-                    id, toDebugAscii(id), value, 0, true});
-            }
+                statsHudData.additionalMetrics.push_back(
+                    statsHudConfig.additionalMetric(id, value));
         }
     }
     StatsHud::render(renderer, layout.statsHud, statsHudData);
