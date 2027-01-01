@@ -1,10 +1,12 @@
 #include "Engine/Gameplay/Scenarios/ScenarioValidationHistory.h"
 #include "Engine/Gameplay/Scenarios/ScenarioValidationHistoryJsonExporter.h"
 #include "Engine/Gameplay/Scenarios/ScenarioValidationHistoryJsonLoader.h"
+#include "Engine/Gameplay/Scenarios/ScenarioValidationHistoryFileStorage.h"
 
 #include <nlohmann/json.hpp>
 
 #include <cstdlib>
+#include <filesystem>
 #include <iostream>
 #include <string>
 
@@ -74,6 +76,23 @@ void testIssueLifecycle()
     require(!malformed.succeeded(), "malformed history JSON rejected");
 }
 
+void testFileStorageRoundtrip()
+{
+    ScenarioValidationHistory history;
+    require(history.record("build-a", report(true)), "storage fixture history created");
+    const auto path = std::filesystem::temp_directory_path()
+        / "province-scenario-validation-history-test.json";
+    const auto written = ScenarioValidationHistoryFileStorage{}.write(path, history);
+    require(written.succeeded(), "history file written");
+
+    ScenarioValidationHistory loaded;
+    const auto read = ScenarioValidationHistoryFileStorage{}.read(path, loaded);
+    require(read.succeeded() && loaded.activeIssueCount() == 1
+                && loaded.lastRevision() == "build-a",
+            "history file loaded");
+    std::filesystem::remove(path);
+}
+
 void testRejectsInvalidRevision()
 {
     ScenarioValidationHistory history;
@@ -88,6 +107,7 @@ int main()
 {
     testIssueLifecycle();
     testRejectsInvalidRevision();
+    testFileStorageRoundtrip();
     std::cout << "All ScenarioValidationHistory tests passed.\n";
     return 0;
 }
