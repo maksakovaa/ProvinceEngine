@@ -140,7 +140,8 @@ int runSlotCrashChild(int argc, char* argv[])
         || phase == "--restore-load-contender"
         || phase == "--restore-metadata-contender"
         || phase == "--restore-list-contender"
-        || phase == "--restore-info-contender";
+        || phase == "--restore-info-contender"
+        || phase == "--restore-diagnose-contender";
     if ((!restoreMode && argc != 4) || (restoreMode && argc != 5)) return 110;
     const auto directory = decodePath(argv[2]);
     const auto ready = decodePath(argv[3]);
@@ -290,6 +291,12 @@ int runSlotCrashChild(int argc, char* argv[])
         const auto result = fixture.slots.load("slot_restore_crash", loaded);
         return result.succeeded()
             && loaded.world.currentLocationId == "single-restored-state" ? 0 : 114;
+    }
+    if (phase == "--restore-diagnose-contender")
+    {
+        { std::ofstream signal(ready, std::ios::binary); signal << "ready"; }
+        const auto result = fixture.slots.diagnoseSlot("slot_restore_crash");
+        return result.succeeded() ? 0 : 119;
     }
     if (phase == "--restore-metadata-contender")
     {
@@ -742,6 +749,94 @@ void testSlotReadWaitsForConcurrentRestoreAcrossProcesses()
     require(::waitpid(reader, &readerStatus, 0) == reader
                 && WIFEXITED(readerStatus) && WEXITSTATUS(readerStatus) == 0,
             "slot reader observes the complete restored state");
+#endif
+}
+
+
+void testSlotDiagnosticWaitsForConcurrentRestoreAcrossProcesses()
+{
+    TemporaryDirectory directory;
+    const auto saveDirectory = directory.path() / "saves";
+    const auto backupPath = directory.path() / "known-good.sav";
+    const auto firstReady = directory.path() / "diagnose-lock-first.ready";
+    const auto readerReady = directory.path() / "diagnose-lock-reader.ready";
+    Fixture initial(saveDirectory);
+
+    GameState recoveryState;
+    recoveryState.world.currentLocationId = "single-restored-state";
+    require(initial.slots.create("known_good", "Known good", recoveryState).succeeded(),
+            "create recovery source for concurrent diagnosis");
+    std::filesystem::copy_file(saveDirectory / "known_good.sav", backupPath);
+
+    const auto target = saveDirectory / "slot_restore_crash.sav";
+    { std::ofstream output(target, std::ios::binary); output << "{damaged before concurrent diagnosis"; }
+
+    ChildProcess writer{};
+    require(launchRestoreCrash(saveDirectory, firstReady, backupPath,
+                               "--restore-lock-hold", writer),
+            "restore writer for concurrent diagnosis starts");
+    const auto waitMarker = [](const std::filesystem::path& marker,
+                               std::chrono::seconds timeout) {
+        const auto deadline = std::chrono::steady_clock::now() + timeout;
+        while (std::chrono::steady_clock::now() < deadline)
+        {
+            std::error_code error;
+            if (std::filesystem::file_size(marker, error) == 5 && !error)
+                return true;
+            std::this_thread::sleep_for(std::chrono::milliseconds(2));
+        }
+        return false;
+    };
+    if (!waitMarker(firstReady, std::chrono::seconds(30)))
+    {
+        killChild(writer);
+        require(false, "restore writer acquires lock before reader test");
+    }
+
+    ChildProcess reader{};
+    require(launchRestoreCrash(saveDirectory, readerReady, backupPath,
+                               "--restore-diagnose-contender", reader),
+            "competing slot diagnostic starts");
+    if (!waitMarker(readerReady, std::chrono::seconds(30)))
+    {
+        killChild(writer);
+        killChild(reader);
+        require(false, "competing slot diagnostic reaches diagnose call");
+    }
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+#ifdef _WIN32
+    require(WaitForSingleObject(reader, 0) == WAIT_TIMEOUT,
+            "slot diagnosis remains blocked while restore owns the lock");
+#else
+    int earlyStatus = 0;
+    require(::waitpid(reader, &earlyStatus, WNOHANG) == 0,
+            "slot diagnosis remains blocked while restore owns the lock");
+#endif
+
+    auto release = firstReady;
+    release += ".release";
+    { std::ofstream output(release, std::ios::binary); output << "go"; }
+#ifdef _WIN32
+    require(WaitForSingleObject(writer, 30000) == WAIT_OBJECT_0,
+            "restore writer completes after reader lock test release");
+    DWORD writerExit = 1;
+    GetExitCodeProcess(writer, &writerExit);
+    CloseHandle(writer);
+    require(writerExit == 0, "restore writer commits before reader proceeds");
+    require(WaitForSingleObject(reader, 30000) == WAIT_OBJECT_0,
+            "slot diagnosis completes after restore releases lock");
+    DWORD readerExit = 1;
+    GetExitCodeProcess(reader, &readerExit);
+    CloseHandle(reader);
+    require(readerExit == 0, "slot diagnosis observes the complete restored state");
+#else
+    int writerStatus = 0, readerStatus = 0;
+    require(::waitpid(writer, &writerStatus, 0) == writer
+                && WIFEXITED(writerStatus) && WEXITSTATUS(writerStatus) == 0,
+            "restore writer commits before reader proceeds");
+    require(::waitpid(reader, &readerStatus, 0) == reader
+                && WIFEXITED(readerStatus) && WEXITSTATUS(readerStatus) == 0,
+            "slot diagnosis observes the complete restored state");
 #endif
 }
 
@@ -2274,7 +2369,8 @@ int main(int argc, char* argv[])
                      || std::string_view(argv[1]) == "--restore-load-contender"
                      || std::string_view(argv[1]) == "--restore-metadata-contender"
                      || std::string_view(argv[1]) == "--restore-list-contender"
-                     || std::string_view(argv[1]) == "--restore-info-contender"))
+                     || std::string_view(argv[1]) == "--restore-info-contender"
+                      || std::string_view(argv[1]) == "--restore-diagnose-contender"))
         return runSlotCrashChild(argc, argv);
 #ifdef _WIN32
     std::wstring executable(32768, L'\0');
@@ -2293,6 +2389,7 @@ int main(int argc, char* argv[])
     testRestoreCrashDuringPreservationCopyCanBeRetried();
     testConcurrentRestoreOperationsAreSerializedAcrossProcesses();
     testSlotReadWaitsForConcurrentRestoreAcrossProcesses();
+    testSlotDiagnosticWaitsForConcurrentRestoreAcrossProcesses();
     testSlotMetadataReadWaitsForConcurrentRestoreAcrossProcesses();
     testSlotListingWaitsForConcurrentRestoreAcrossProcesses();
     testSlotInfoWaitsForConcurrentRestoreAcrossProcesses();
