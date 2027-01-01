@@ -149,6 +149,8 @@ public:
         std::string_view instanceId,
         std::string_view choiceSetId) const;
     std::optional<ScenarioChoicePresentation> currentScenarioChoice() const;
+    std::optional<std::pair<std::string, std::string>> currentScenarioDialogue() const;
+    PlayerActionResult dispatchPlayerAction(const PlayerAction& action);
 
     ScenarioRegistry& scenarioRegistry() noexcept { return m_scenarioRegistry; }
     const ScenarioRegistry& scenarioRegistry() const noexcept { return m_scenarioRegistry; }
@@ -268,7 +270,6 @@ public:
     bool queueScenarioEvent(std::string eventId);
 
     // Presentation submits player intent here; Gameplay validates the target wait.
-    PlayerActionResult dispatchPlayerAction(const PlayerAction& action);
     bool submitScenarioChoice(
         std::string instanceId,
         std::string choiceSetId,
@@ -345,6 +346,7 @@ private:
     bool m_scenarioContentReady = false;
     ScenarioExecutionCoordinator m_scenarioExecution;
     std::vector<ScenarioChoiceSelection> m_pendingScenarioChoices;
+    std::vector<std::string> m_pendingScenarioContinues;
     std::vector<std::string> m_pendingScenarioEvents;
     std::vector<ScenarioResumeRequest> m_deferredScenarioResumeRequests;
     std::vector<std::string> m_pendingScenarioRunnableInstanceIds;
