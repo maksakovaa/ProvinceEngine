@@ -632,6 +632,37 @@ bool GameApplication::recordScenarioValidationRegressionRevision(
         std::move(revision), comparison);
 }
 
+bool GameApplication::updateScenarioValidationHistoryForRevision(
+    std::string revision,
+    const std::filesystem::path& baselineReportPath,
+    const std::filesystem::path& historyPath,
+    std::size_t instructionBudgetPerEntry,
+    std::size_t maxPathsPerScenario,
+    bool requireCompleteCoverage)
+{
+    if (revision.empty() || baselineReportPath.empty() || historyPath.empty())
+        return false;
+
+    ScenarioValidationSuiteReport baseline;
+    if (!loadScenarioValidationSuiteReport(baselineReportPath, baseline).succeeded())
+        return false;
+
+    std::error_code fileError;
+    const bool historyExists = std::filesystem::exists(historyPath, fileError);
+    if (fileError)
+        return false;
+    if (historyExists && !loadScenarioValidationHistory(historyPath).succeeded())
+        return false;
+
+    const auto current = validateRegisteredScenarios(
+        instructionBudgetPerEntry, maxPathsPerScenario, requireCompleteCoverage);
+    if (!recordScenarioValidationRegressionRevision(
+            std::move(revision), baseline, current))
+        return false;
+
+    return saveScenarioValidationHistory(historyPath).succeeded();
+}
+
 ScenarioValidationHistoryFileResult GameApplication::saveScenarioValidationHistory(
     const std::filesystem::path& path) const
 {
