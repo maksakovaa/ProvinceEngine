@@ -789,8 +789,8 @@ void testDiagnoseSlotReturnsStructuredErrorsWithoutChangingSourceOrLiveState()
             "diagnosis does not mutate live game state");
 
     std::ifstream input(source, std::ios::binary);
-    const std::string after(std::istreambuf_iterator<char>(input),
-                            std::istreambuf_iterator<char>());
+    const std::string after{std::istreambuf_iterator<char>(input),
+                            std::istreambuf_iterator<char>()};
     require(after == damaged, "diagnosis leaves original bytes unchanged");
 }
 
