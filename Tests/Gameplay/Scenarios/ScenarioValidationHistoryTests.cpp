@@ -1,5 +1,6 @@
 #include "Engine/Gameplay/Scenarios/ScenarioValidationHistory.h"
 #include "Engine/Gameplay/Scenarios/ScenarioValidationHistoryJsonExporter.h"
+#include "Engine/Gameplay/Scenarios/ScenarioValidationHistoryJsonLoader.h"
 
 #include <nlohmann/json.hpp>
 
@@ -61,6 +62,16 @@ void testIssueLifecycle()
                 && json["updates"].size() == 4
                 && json["updates"].back()["event"] == "reappeared",
             "history JSON preserves issue lifecycle and recurrence");
+
+    const auto loaded = ScenarioValidationHistoryJsonLoader{}.load(json.dump());
+    require(loaded.succeeded()
+                && loaded.history.activeIssueCount() == 1
+                && loaded.history.records().front().recurrenceCount == 2
+                && loaded.history.lastRevision() == "build-103",
+            "history JSON roundtrip restores lifecycle state");
+    const auto malformed = ScenarioValidationHistoryJsonLoader{}.load(
+        R"({"formatVersion":1,"records":[]})");
+    require(!malformed.succeeded(), "malformed history JSON rejected");
 }
 
 void testRejectsInvalidRevision()
