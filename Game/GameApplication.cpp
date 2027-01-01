@@ -387,6 +387,16 @@ ChoiceAvailabilityResult GameApplication::availableChoiceOptions(
         *m_choiceAvailabilityEvaluator);
 }
 
+std::optional<std::pair<std::string, std::string>> GameApplication::currentScenarioDialogue() const
+{
+    for (const auto& instance : m_gameState.scenarios.instances)
+    {
+        if (const auto* wait = std::get_if<ContinueWait>(&instance.waitState))
+            return std::pair{instance.instanceId, wait->text};
+    }
+    return std::nullopt;
+}
+
 std::optional<ScenarioChoicePresentation> GameApplication::currentScenarioChoice() const
 {
     for (const auto& instance : m_gameState.scenarios.instances)
@@ -499,6 +509,28 @@ PlayerActionResult GameApplication::dispatchPlayerAction(
 
                 return {PlayerActionStatus::Accepted};
             }
+            else if constexpr (std::is_same_v<T, ContinueScenarioAction>)
+            {
+                if (value.instanceId.empty())
+                    return {PlayerActionStatus::InvalidAction};
+
+                const auto instance = std::find_if(
+                    m_gameState.scenarios.instances.begin(),
+                    m_gameState.scenarios.instances.end(),
+                    [&](const ScenarioInstanceState& candidate)
+                    {
+                        return candidate.instanceId == value.instanceId;
+                    });
+                if (instance == m_gameState.scenarios.instances.end()
+                    || !std::holds_alternative<ContinueWait>(instance->waitState))
+                    return {PlayerActionStatus::ScenarioNotWaiting};
+
+                if (std::find(m_pendingScenarioContinues.begin(),
+                              m_pendingScenarioContinues.end(), value.instanceId)
+                    == m_pendingScenarioContinues.end())
+                    m_pendingScenarioContinues.push_back(value.instanceId);
+                return {PlayerActionStatus::Accepted};
+            }
             else
             {
                 return {PlayerActionStatus::InvalidAction};
@@ -532,6 +564,10 @@ ScenarioExecutionResult GameApplication::processScenarios(
         combined.signals.events.end(),
         m_pendingScenarioEvents.begin(),
         m_pendingScenarioEvents.end());
+    combined.signals.continueInstanceIds.insert(
+        combined.signals.continueInstanceIds.end(),
+        m_pendingScenarioContinues.begin(),
+        m_pendingScenarioContinues.end());
 
     combined.deferredResumeRequests.insert(
         combined.deferredResumeRequests.end(),
@@ -548,6 +584,7 @@ ScenarioExecutionResult GameApplication::processScenarios(
         m_deferredScenarioRunnableInstanceIds.end());
 
     m_pendingScenarioChoices.clear();
+    m_pendingScenarioContinues.clear();
     m_pendingScenarioEvents.clear();
     m_pendingScenarioRunnableInstanceIds.clear();
 
@@ -1226,6 +1263,7 @@ void GameApplication::resetScenarioDispatchStateAfterLoad()
 {
     m_scenarioExecutionTrace.clear();
     m_pendingScenarioChoices.clear();
+    m_pendingScenarioContinues.clear();
     m_pendingScenarioEvents.clear();
     m_deferredScenarioResumeRequests.clear();
     m_pendingScenarioRunnableInstanceIds.clear();
