@@ -896,6 +896,7 @@ if(BUILD_TESTING)
 
     add_executable(ProvinceEngineSaveManagerTests
         Tests/Persistence/SaveManagerTests.cpp
+        Engine/Persistence/ScenarioSaveSerializer.cpp
         Engine/Persistence/SaveManager.cpp
         Engine/Persistence/GameState/GameStateIntegrityValidator.cpp
         Engine/Gameplay/Characters/CharacterStateIntegrityValidator.cpp
