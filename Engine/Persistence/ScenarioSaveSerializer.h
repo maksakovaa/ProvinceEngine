@@ -9,6 +9,7 @@ class ScenarioSaveSerializer final : public ISaveSectionSerializer
 public:
     std::string_view sectionId() const noexcept override;
     std::uint32_t schemaVersion() const noexcept override;
+    bool supportsSchemaVersion(std::uint32_t version) const noexcept override;
     bool required() const noexcept override;
 
     bool serialize(
@@ -18,6 +19,12 @@ public:
 
     bool deserialize(
         const SaveValue& value,
+        GameState& state,
+        SaveError& error) const override;
+
+    bool deserializeVersioned(
+        const SaveValue& value,
+        std::uint32_t version,
         GameState& state,
         SaveError& error) const override;
 };
