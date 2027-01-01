@@ -18,6 +18,7 @@
 #else
 #include <cerrno>
 #include <fcntl.h>
+#include <sys/stat.h>
 #include <unistd.h>
 #endif
 
@@ -59,6 +60,8 @@ std::filesystem::path makeTemporaryPath(
                  + "-" + std::to_string(counter);
     return temporary;
 }
+
+void removeTemporaryFile(const std::filesystem::path& path) noexcept;
 
 struct TemporaryWriteResult
 {
