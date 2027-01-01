@@ -1023,6 +1023,24 @@ void testGameApplicationRunsScenarioValidationSuite()
             "application records a regression recurrence");
     require(application.scenarioValidationHistory().activeIssueCount() > 0,
             "application recognizes recurring regressions");
+
+    const auto ciSummaryPath = directory.path() / "scenario-ci-summary.json";
+    const auto ciSummaryExport =
+        application.exportScenarioValidationCiSummary(ciSummaryPath);
+    require(ciSummaryExport.succeeded(),
+            "application exports integrated CI validation summary");
+    nlohmann::json ciSummaryJson;
+    {
+        std::ifstream input(ciSummaryPath);
+        require(static_cast<bool>(input), "open exported CI summary");
+        input >> ciSummaryJson;
+    }
+    require(ciSummaryJson["formatVersion"] == 1
+                && ciSummaryJson["revision"] == "test-build-3"
+                && ciSummaryJson["status"] == "failed"
+                && ciSummaryJson["regressions"]["reappeared"].size() > 0
+                && ciSummaryJson["regressions"]["active"].size() > 0,
+            "CI summary combines current validation with regression lifecycle");
     require(std::any_of(regression.regressions.begin(), regression.regressions.end(),
                 [](const auto& item) {
                     return item.kind == ScenarioValidationRegressionKind::StatusWorsened;
