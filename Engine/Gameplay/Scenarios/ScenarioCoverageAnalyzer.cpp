@@ -12,6 +12,7 @@ bool isOrdinaryTransition(ScenarioTraceEventKind kind)
 {
     return kind == ScenarioTraceEventKind::Continue
         || kind == ScenarioTraceEventKind::WaitForChoice
+        || kind == ScenarioTraceEventKind::WaitForContinue
         || kind == ScenarioTraceEventKind::WaitForGameTime
         || kind == ScenarioTraceEventKind::WaitForEvent;
 }
