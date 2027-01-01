@@ -178,6 +178,21 @@ if(BUILD_TESTING)
         COMMAND ProvinceEngineCharacterStatusProviderTests
     )
 
+    add_executable(ProvinceEngineCharacterClothingStatusProviderTests
+        Tests/Gameplay/Characters/CharacterClothingStatusProviderTests.cpp
+        Engine/Gameplay/Characters/CharacterClothingStatusProvider.cpp
+    )
+
+    target_include_directories(ProvinceEngineCharacterClothingStatusProviderTests
+        PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}
+    )
+
+    add_test(
+        NAME ProvinceEngineCharacterClothingStatusProviderTests
+        COMMAND ProvinceEngineCharacterClothingStatusProviderTests
+    )
+
     add_executable(ProvinceEngineCharacterEffectsOverlayTests
         Tests/Presentation/CharacterEffectsOverlayTests.cpp
     )
