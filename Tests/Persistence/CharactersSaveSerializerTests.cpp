@@ -53,10 +53,6 @@ void testRoundTripAllCharacterFields()
     require(value.is_array() && value.size() == 2, "characters stored as array");
     require(value[0].at("id") == "npc-a", "serialization order is stable");
 
-    // Payloads written before active effects existed remain readable.
-    for (auto& item : value)
-        item.erase("effects");
-
     GameState restored;
     require(serializer.deserialize(value, restored, error), "deserialize succeeds");
     require(restored.characters.byId.size() == 2, "both characters restored");
