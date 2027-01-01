@@ -84,6 +84,7 @@ add_executable(ProvinceEngine
     Engine/Persistence/ScenarioSaveSerializer.cpp
     Engine/Gameplay/Characters/CharacterNeedsSystem.cpp
     Engine/Gameplay/Characters/CharacterEffectsSystem.cpp
+    Engine/Gameplay/Characters/CharacterStatusProvider.cpp
     Engine/Gameplay/Characters/NeedsTimeProcessor.cpp
     Engine/Gameplay/Characters/ProvinceNeedsRules.cpp
     Engine/Gameplay/Characters/ProvinceRestSystem.cpp
@@ -160,6 +161,21 @@ if(BUILD_TESTING)
     add_test(
         NAME ProvinceEngineCharacterStatusTests
         COMMAND ProvinceEngineCharacterStatusTests
+    )
+
+    add_executable(ProvinceEngineCharacterStatusProviderTests
+        Tests/Gameplay/Characters/CharacterStatusProviderTests.cpp
+        Engine/Gameplay/Characters/CharacterStatusProvider.cpp
+    )
+
+    target_include_directories(ProvinceEngineCharacterStatusProviderTests
+        PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}
+    )
+
+    add_test(
+        NAME ProvinceEngineCharacterStatusProviderTests
+        COMMAND ProvinceEngineCharacterStatusProviderTests
     )
 
     add_executable(ProvinceEngineCharacterEffectsOverlayTests
