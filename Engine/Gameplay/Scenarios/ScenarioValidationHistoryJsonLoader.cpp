@@ -2,7 +2,9 @@
 
 #include <nlohmann/json.hpp>
 
-#include <limits>
+#include <algorithm>
+#include <stdexcept>
+#include <utility>
 #include <set>
 #include <string>
 
