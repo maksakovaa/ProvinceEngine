@@ -130,7 +130,28 @@ void readCoverage(const Json& json, ScenarioCoverageReport& result)
             throw std::runtime_error("Invalid transition coverage entry");
         result.transitions.push_back(std::move(transition));
     }
-    if (result.observedFragmentCount > result.totalFragmentCount
+    std::size_t observedFragments = 0;
+    std::size_t observedTransitions = 0;
+    for (std::size_t i = 0; i < result.fragments.size(); ++i)
+    {
+        if (result.fragments[i].observed())
+            ++observedFragments;
+        for (std::size_t j = i + 1; j < result.fragments.size(); ++j)
+            if (result.fragments[i].fragmentId == result.fragments[j].fragmentId)
+                throw std::runtime_error("Duplicate fragment coverage identifier");
+    }
+    for (std::size_t i = 0; i < result.transitions.size(); ++i)
+    {
+        if (result.transitions[i].observed())
+            ++observedTransitions;
+        for (std::size_t j = i + 1; j < result.transitions.size(); ++j)
+            if (result.transitions[i].fromFragmentId == result.transitions[j].fromFragmentId
+                && result.transitions[i].toFragmentId == result.transitions[j].toFragmentId)
+                throw std::runtime_error("Duplicate transition coverage entry");
+    }
+    if (result.observedFragmentCount != observedFragments
+        || result.observedTransitionCount != observedTransitions
+        || result.observedFragmentCount > result.totalFragmentCount
         || result.observedTransitionCount > result.totalTransitionCount
         || result.fragments.size() != result.totalFragmentCount
         || result.transitions.size() != result.totalTransitionCount)
@@ -148,6 +169,8 @@ ScenarioValidationSuiteEntry readScenario(const Json& item)
     auto& validation = entry.validation;
     validation.status = validationStatus(required<std::string>(item, "status"));
     readCoverage(item.at("coverage"), validation.coverage);
+    if (required<bool>(item, "coverageComplete") != validation.coverageComplete())
+        throw std::runtime_error("coverageComplete does not match detailed coverage data");
     if (validation.coverage.scenarioId != entry.scenarioId
         || validation.coverage.version != entry.version)
         throw std::runtime_error("Scenario and coverage identities differ");
