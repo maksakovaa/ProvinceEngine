@@ -168,6 +168,29 @@ int runSlotCrashChild(int argc, char* argv[])
         const std::filesystem::path& target) {
         if (phase == "--restore-backup-create-crash")
             return SaveOperationResult{};
+
+        // The pre-restore preservation copy must complete before the crash
+        // hook pauses the subsequent replacement of the actual slot.
+        const bool isPreservationCopy =
+            target.filename().string().ends_with(".pre-restore.bak");
+        if ((phase == "--restore-crash-before"
+             || phase == "--restore-crash-after") && isPreservationCopy)
+        {
+#ifdef _WIN32
+            if (!MoveFileExW(temporary.c_str(), target.c_str(),
+                    MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
+                return SaveOperationResult({SaveError{SaveErrorCode::FileWriteFailed,
+                    {}, target.string(), "Preservation-copy replacement failed."}});
+#else
+            std::error_code error;
+            std::filesystem::rename(temporary, target, error);
+            if (error)
+                return SaveOperationResult({SaveError{SaveErrorCode::FileWriteFailed,
+                    {}, target.string(), error.message()}});
+#endif
+            return SaveOperationResult{};
+        }
+
         const bool replaceBeforeCrash = phase == "--slot-crash-after"
             || phase == "--restore-crash-after";
         if (replaceBeforeCrash)
