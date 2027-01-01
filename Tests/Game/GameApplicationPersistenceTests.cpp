@@ -479,6 +479,56 @@ void testCorruptSectionsDoNotPartiallyMutateApplicationState()
 
 }
 
+void testGameApplicationExposesAvailableChoicePresentation()
+{
+    TemporaryDirectory directory;
+    GameApplication application(directory.path());
+
+    auto& registry = application.scenarioRegistry();
+    require(registry.registerScenario({"choice-presentation-scenario", 1, {"start"}})
+                == ScenarioRegistrationStatus::Registered,
+            "register choice presentation scenario");
+    require(registry.registerFragmentFactory(
+                "choice-presentation-scenario", 1, "start", &waitForChoiceFragment)
+                == ScenarioFragmentRegistrationStatus::Registered,
+            "register choice presentation fragment");
+
+    require(application.choiceRegistry().registerChoiceSet({
+                "main-choice",
+                {
+                    {"accept", "Accept the invitation", true, std::nullopt},
+                    {"decline", "Decline the invitation", true, std::nullopt}
+                }
+            }) == ChoiceRegistrationStatus::Registered,
+            "register choice presentation options");
+    application.setChoiceAvailabilityEvaluator(
+        std::make_shared<DenyDeclineEvaluator>());
+
+    require(!application.currentScenarioChoice().has_value(),
+            "no presentation is exposed before the scenario reaches a choice wait");
+
+    require(application.startScenario(
+                "choice-presentation-instance",
+                "choice-presentation-scenario", 1, "start").succeeded(),
+            "start choice presentation scenario");
+    const auto execution = application.processScenarios();
+    require(execution.runs.size() == 1
+                && execution.runs.front().status == ScenarioRunStatus::Waiting,
+            "scenario reaches the choice wait");
+
+    const auto presentation = application.currentScenarioChoice();
+    require(presentation.has_value(),
+            "application exposes the active choice presentation");
+    require(presentation->instanceId == "choice-presentation-instance"
+                && presentation->scenarioId == "choice-presentation-scenario"
+                && presentation->choiceSetId == "main-choice"
+                && presentation->resumePointId == "after-choice",
+            "presentation identifies the exact waiting scenario continuation");
+    require(presentation->options.size() == 1
+                && presentation->options.front().optionId == "accept",
+            "presentation contains only options allowed by the availability evaluator");
+}
+
 void testGameApplicationScenarioIntegration()
 {
     TemporaryDirectory directory;
@@ -1139,6 +1189,7 @@ int main()
     testRepeatedSaveLoadAndSlotOverwriteCycles();
     testCorruptSectionsDoNotPartiallyMutateApplicationState();
     testGameApplicationScenarioIntegration();
+    testGameApplicationExposesAvailableChoicePresentation();
     testGameApplicationQueuesStartedScenariosAndRetainsBudgetWork();
     testGameApplicationQueuesEventsForWaitingScenarios();
     testGameApplicationQueuesPlayerChoices();
