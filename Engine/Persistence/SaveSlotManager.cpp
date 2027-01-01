@@ -80,6 +80,20 @@ public:
     explicit SlotOperationLock(const std::filesystem::path& slotPath)
         : m_lockPath(slotPath)
     {
+        // The first operation on a new save directory must be able to create
+        // its lock file. SaveSystem used to create this directory later, while
+        // writing the save itself; locking now happens before that write.
+        std::error_code directoryError;
+        std::filesystem::create_directories(m_lockPath.parent_path(), directoryError);
+        if (directoryError)
+        {
+            m_result = slotError(SaveErrorCode::FileWriteFailed,
+                m_lockPath.parent_path().string(),
+                "Could not create the save directory for the slot lock: "
+                    + directoryError.message());
+            return;
+        }
+
         m_lockPath += ".lock";
 #ifdef _WIN32
         m_handle = CreateFileW(m_lockPath.c_str(), GENERIC_READ | GENERIC_WRITE,
