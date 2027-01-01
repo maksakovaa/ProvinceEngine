@@ -69,6 +69,11 @@ void bindChoiceSignals(
         if (choice.instanceId.empty())
             choice.instanceId = instanceId;
     }
+    for (auto& continueInstanceId : signals.continueInstanceIds)
+    {
+        if (continueInstanceId.empty())
+            continueInstanceId = instanceId;
+    }
 }
 
 bool validPaths(const std::vector<ScenarioValidationPath>& paths)
