@@ -17,6 +17,7 @@
 #include <fstream>
 #include <exception>
 #include <sstream>
+#include <system_error>
 #include <memory>
 #include <utility>
 #include <variant>
@@ -707,7 +708,7 @@ ScenarioValidationCiRunResult GameApplication::runScenarioValidationCi(
     if (!stagedHistory.record(std::move(revision), result.regression))
     {
         result.status = ScenarioValidationCiRunStatus::HistoryUpdateFailed;
-        result.message = "The revision is empty, duplicated, or out of sequence.";
+        result.message = "The revision is empty or duplicates the latest recorded revision.";
         return result;
     }
 
