@@ -156,6 +156,9 @@ ScenarioRunResult ScenarioRunner::run(
         else if (const auto* wait = std::get_if<WaitForChoiceInstruction>(&*instruction))
             referencesValid = hasContinuation(
                 frame->scenarioId(), frame->scenarioVersion(), wait->resumePointId);
+        else if (const auto* wait = std::get_if<WaitForContinueInstruction>(&*instruction))
+            referencesValid = hasContinuation(
+                frame->scenarioId(), frame->scenarioVersion(), wait->resumePointId);
         else if (const auto* wait = std::get_if<WaitForGameTimeInstruction>(&*instruction))
             referencesValid = hasContinuation(
                 frame->scenarioId(), frame->scenarioVersion(), wait->resumePointId);
@@ -195,6 +198,18 @@ ScenarioRunResult ScenarioRunner::run(
                 wait->choiceSetId});
             std::string resumePoint = wait->resumePointId;
             PlayerChoiceWait waitState{wait->choiceSetId, wait->resumePointId};
+            frame->m_fragmentId.swap(resumePoint);
+            instance->waitState = std::move(waitState);
+            return finish(ScenarioRunStatus::Waiting);
+        }
+
+        if (const auto* wait = std::get_if<WaitForContinueInstruction>(&*instruction))
+        {
+            trace.push_back({ScenarioTraceEventKind::WaitForContinue, id,
+                sourceScenarioId, sourceVersion, sourceFragmentId,
+                sourceScenarioId, sourceVersion, wait->resumePointId, wait->text});
+            std::string resumePoint = wait->resumePointId;
+            ContinueWait waitState{wait->text, wait->resumePointId};
             frame->m_fragmentId.swap(resumePoint);
             instance->waitState = std::move(waitState);
             return finish(ScenarioRunStatus::Waiting);
