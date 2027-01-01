@@ -22,10 +22,10 @@ struct GameScreenLayoutMetrics
     int panelGap = 6;
     int sidebarWidth = 200;
 
-    int gameHudHeight = 72;
-    int statsHudHeight = 220;
-    int buttonsPanelHeight = 112;
-    int descriptionPanelHeight = 160;
+    int gameHudHeight = 0;
+    int statsHudHeight = 0;
+    int buttonsPanelHeight = 0;
+    int descriptionPanelHeight = 0;
 
     bool descriptionVisible = true;
 };
