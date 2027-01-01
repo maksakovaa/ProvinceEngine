@@ -24,6 +24,16 @@ void testContinueAndWaitInstructions()
 
     require(isValidScenarioInstruction(
         WaitForContinueInstruction{"The stranger speaks.", "after_line"}));
+    require(isValidScenarioInstruction(ShowTextSequenceInstruction{
+        {
+            {ScenarioTextKind::Narration, {}, "The room is quiet."},
+            {ScenarioTextKind::Dialogue, "Anna", "Hello."}
+        },
+        "after_text"
+    }));
+    require(!isValidScenarioInstruction(ShowTextSequenceInstruction{{}, "after_text"}));
+    require(!isValidScenarioInstruction(ShowTextSequenceInstruction{
+        {{ScenarioTextKind::Dialogue, {}, "Hello."}}, "after_text"}));
     require(!isValidScenarioInstruction(
         WaitForContinueInstruction{"", "after_line"}));
     require(!isValidScenarioInstruction(
