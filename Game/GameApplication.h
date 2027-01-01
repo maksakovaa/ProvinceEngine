@@ -166,6 +166,14 @@ public:
         const ScenarioValidationSuiteReport& baseline,
         const ScenarioValidationSuiteReport& current);
 
+    bool updateScenarioValidationHistoryForRevision(
+        std::string revision,
+        const std::filesystem::path& baselineReportPath,
+        const std::filesystem::path& historyPath,
+        std::size_t instructionBudgetPerEntry = 256,
+        std::size_t maxPathsPerScenario = 256,
+        bool requireCompleteCoverage = false);
+
     ScenarioValidationHistoryFileResult saveScenarioValidationHistory(
         const std::filesystem::path& path) const;
     ScenarioValidationHistoryFileResult loadScenarioValidationHistory(
