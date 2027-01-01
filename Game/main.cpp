@@ -37,7 +37,7 @@ bool configureProvinceContent(GameApplication& application)
     signals.push_back({
         "start",
         "decision",
-        {{}, {""}, {}}
+        {{}, {}, {""}}
     });
     signals.push_back({
         "decision",
