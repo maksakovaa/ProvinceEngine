@@ -30,7 +30,7 @@ std::string ScenarioValidationRegressionJsonExporter::exportReport(
         {"formatVersion", 1},
         {"baselineScenarioCount", report.baselineScenarioCount},
         {"currentScenarioCount", report.currentScenarioCount},
-        {"regressionCount", report.regressions.size()},
+        {"changeCount", report.regressions.size()},
         {"hasRegressions", report.hasRegressions()},
         {"regressions", nlohmann::json::array()}
     };
