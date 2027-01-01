@@ -1,6 +1,7 @@
 #include "ScenarioExecutionCoordinator.h"
 
 #include <algorithm>
+#include <cstddef>
 #include <utility>
 
 ScenarioExecutionResult ScenarioExecutionCoordinator::process(
