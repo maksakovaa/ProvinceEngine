@@ -14,7 +14,7 @@
       "graph": {
         "entries": ["start"],
         "transitions": [
-          {"from": "start", "to": "decision"},
+          {"from": "start", "to": "decision", "requiresSignal": true},
           {"from": "decision", "to": "after_choice", "requiresSignal": true},
           {"from": "after_choice", "to": "accepted"},
           {"from": "after_choice", "to": "declined"}
