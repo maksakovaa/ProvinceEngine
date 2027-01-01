@@ -9,6 +9,7 @@
 #include <iostream>
 #include <iterator>
 #include <string>
+#include <string_view>
 #include <thread>
 #include <utility>
 #include <vector>
@@ -79,6 +80,8 @@ std::string readRawFile(const std::filesystem::path& path)
 }
 
 std::filesystem::path testExecutablePath;
+
+bool hasTemporarySaveFiles(const std::filesystem::path& directory);
 
 std::string encodePath(const std::filesystem::path& path)
 {
