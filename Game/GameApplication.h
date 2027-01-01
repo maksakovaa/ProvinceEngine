@@ -25,6 +25,7 @@
 #include "../Engine/Gameplay/Scenarios/ScenarioValidationSuiteReport.h"
 #include "../Engine/Gameplay/Scenarios/ScenarioValidationHistory.h"
 #include "../Engine/Gameplay/Scenarios/ScenarioValidationHistoryFileStorage.h"
+#include "../Engine/Gameplay/Scenarios/ScenarioValidationCiSummaryFileStorage.h"
 #include "../Engine/Gameplay/Scenarios/ScenarioCoverageReportFileStorage.h"
 #include "../Engine/Gameplay/Scenarios/ScenarioValidationSuiteReportFileStorage.h"
 #include "../Engine/Gameplay/Scenarios/ScenarioValidationRegressionReportFileStorage.h"
@@ -153,6 +154,13 @@ public:
     ScenarioValidationSuiteFileResult loadScenarioValidationSuiteReport(
         const std::filesystem::path& path,
         ScenarioValidationSuiteReport& output) const;
+
+    // Exports a fresh validation run combined with the latest persisted CI history.
+    ScenarioValidationCiSummaryFileResult exportScenarioValidationCiSummary(
+        const std::filesystem::path& path,
+        std::size_t instructionBudgetPerEntry = 256,
+        std::size_t maxPathsPerScenario = 256,
+        bool requireCompleteCoverage = false) const;
 
     ScenarioValidationRegressionFileResult exportScenarioValidationRegressionAgainstBaseline(
         const std::filesystem::path& regressionPath,
