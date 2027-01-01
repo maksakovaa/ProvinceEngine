@@ -590,6 +590,23 @@ GameApplication::exportScenarioValidationSuiteReport(
     return ScenarioValidationSuiteReportFileStorage{}.write(path, report);
 }
 
+ScenarioValidationRegressionReport GameApplication::compareScenarioValidationReports(
+    const ScenarioValidationSuiteReport& baseline,
+    const ScenarioValidationSuiteReport& current) const
+{
+    return ScenarioValidationRegressionAnalyzer{}.compare(baseline, current);
+}
+
+ScenarioValidationRegressionFileResult
+GameApplication::exportScenarioValidationRegressionReport(
+    const std::filesystem::path& path,
+    const ScenarioValidationSuiteReport& baseline,
+    const ScenarioValidationSuiteReport& current) const
+{
+    const auto report = compareScenarioValidationReports(baseline, current);
+    return ScenarioValidationRegressionReportFileStorage{}.write(path, report);
+}
+
 SaveOperationResult GameApplication::saveGame(
     const std::filesystem::path& path)
 {
