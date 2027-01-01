@@ -26,6 +26,7 @@
 #include "../Engine/Gameplay/Scenarios/ScenarioValidationHistory.h"
 #include "../Engine/Gameplay/Scenarios/ScenarioValidationHistoryFileStorage.h"
 #include "../Engine/Gameplay/Scenarios/ScenarioValidationCiSummaryFileStorage.h"
+#include "../Engine/Gameplay/Scenarios/ScenarioValidationCiSummary.h"
 #include "../Engine/Gameplay/Scenarios/ScenarioCoverageReportFileStorage.h"
 #include "../Engine/Gameplay/Scenarios/ScenarioValidationSuiteReportFileStorage.h"
 #include "../Engine/Gameplay/Scenarios/ScenarioValidationRegressionReportFileStorage.h"
@@ -71,6 +72,38 @@ struct ScenarioStartResult
     }
 };
 
+
+enum class ScenarioValidationCiRunStatus
+{
+    Completed,
+    InvalidRequest,
+    BaselineLoadFailed,
+    HistoryLoadFailed,
+    HistoryUpdateFailed,
+    HistoryWriteFailed,
+    SummaryWriteFailed
+};
+
+struct ScenarioValidationCiRunResult
+{
+    ScenarioValidationCiRunStatus status = ScenarioValidationCiRunStatus::InvalidRequest;
+    ScenarioValidationSuiteReport validation;
+    ScenarioValidationRegressionReport regression;
+    ScenarioValidationCiSummary summary;
+    ScenarioValidationHistoryFileResult historyFile;
+    ScenarioValidationCiSummaryFileResult summaryFile;
+    std::string message;
+
+    bool completed() const noexcept
+    {
+        return status == ScenarioValidationCiRunStatus::Completed;
+    }
+
+    bool ciPassed() const noexcept
+    {
+        return completed() && summary.status == ScenarioValidationCiStatus::Passed;
+    }
+};
 
 class GameApplication
 {
@@ -178,6 +211,17 @@ public:
         std::string revision,
         const std::filesystem::path& baselineReportPath,
         const std::filesystem::path& historyPath,
+        std::size_t instructionBudgetPerEntry = 256,
+        std::size_t maxPathsPerScenario = 256,
+        bool requireCompleteCoverage = false);
+
+    // Runs validation once, updates persistent regression history, and writes
+    // the final CI summary. Operation completion is distinct from CI pass/fail.
+    ScenarioValidationCiRunResult runScenarioValidationCi(
+        std::string revision,
+        const std::filesystem::path& baselineReportPath,
+        const std::filesystem::path& historyPath,
+        const std::filesystem::path& summaryPath,
         std::size_t instructionBudgetPerEntry = 256,
         std::size_t maxPathsPerScenario = 256,
         bool requireCompleteCoverage = false);
