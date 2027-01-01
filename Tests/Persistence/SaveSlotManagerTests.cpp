@@ -778,8 +778,8 @@ void testConcurrentSaveAndRemoveAreSerializedAcrossProcesses()
         std::ifstream diagnostic(saveReady.string() + ".result", std::ios::binary);
         std::cerr << "Concurrent save timed out; stage: "
                   << std::string(std::istreambuf_iterator<char>(stage), {})
-                  << "\\n" << std::string(std::istreambuf_iterator<char>(diagnostic), {})
-                  << '\\n';
+                  << "\n" << std::string(std::istreambuf_iterator<char>(diagnostic), {})
+                  << '\n' << std::flush;
         TerminateProcess(saver, 124);
         WaitForSingleObject(saver, INFINITE);
     }
