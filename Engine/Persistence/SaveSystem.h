@@ -45,6 +45,12 @@ public:
 
     // Validates a source save and copies its exact document bytes to the destination
     // using the normal atomic, durable storage path. The destination may be replaced.
+    // Copies opaque file bytes through the atomic, durable storage path without
+    // interpreting or validating the source document.
+    SaveOperationResult preserveFile(
+        const std::filesystem::path& source,
+        const std::filesystem::path& destination);
+
     SaveOperationResult restoreFromFile(
         const std::filesystem::path& source,
         const std::filesystem::path& destination);
