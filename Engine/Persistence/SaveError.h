@@ -21,7 +21,8 @@ enum class SaveErrorCode
     SectionDeserializationFailed,
     IntegrityValidationFailed,
     SaveSlotNotFound,
-    UnsupportedMetadataVersion
+    UnsupportedMetadataVersion,
+    FormatMigrationFailed
 };
 
 // Diagnostic information for one persistence failure.
