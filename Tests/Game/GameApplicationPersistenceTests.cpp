@@ -4,6 +4,7 @@
 #include <nlohmann/json.hpp>
 #include "Engine/Gameplay/Scenarios/ScenarioInstruction.h"
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cstdlib>
@@ -981,7 +982,7 @@ void testGameApplicationRunsScenarioValidationSuite()
     }
     require(regressionJson["formatVersion"] == 1
                 && regressionJson["hasRegressions"] == true
-                && regressionJson["regressionCount"].get<std::size_t>() > 0,
+                && regressionJson["changeCount"].get<std::size_t>() > 0,
             "regression JSON contains regression summary");
 }
 
