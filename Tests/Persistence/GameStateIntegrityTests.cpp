@@ -115,6 +115,7 @@ void testActiveCharacterMustExist()
 
     CharacterData character = makeCharacter("present");
     state.characters.byId.emplace("present", std::move(character));
+    state.characterRelationships.byCharacterId.try_emplace("present");
     state.activeCharacterId = "present";
     require(validator.validate(state).empty());
 }
