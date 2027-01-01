@@ -47,6 +47,10 @@ public:
         return m_updates;
     }
     std::size_t activeIssueCount() const noexcept;
+    const std::string& lastRevision() const noexcept { return m_lastRevision; }
+    bool restore(std::vector<ScenarioValidationHistoryRecord> records,
+                 std::vector<ScenarioValidationHistoryUpdate> updates,
+                 std::string lastRevision);
     void clear() noexcept;
 
 private:
