@@ -332,7 +332,6 @@ private:
     GameLoop m_gameLoop;
 
     GameState m_gameState;
-    std::string m_activeCharacterId;
     WorldService m_worldService;
     TimeSystem m_timeSystem;
     ProvinceNeedsRules m_provinceNeedsRules;
