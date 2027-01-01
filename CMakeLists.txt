@@ -90,6 +90,7 @@ add_executable(ProvinceEngine
     Engine/Gameplay/Time/TimeSystem.cpp
     Game/main.cpp
     Game/GameApplication.cpp
+    Game/Scenarios/IntroScenario.cpp
 
     Engine/Platform/SDL/SdlApplication.cpp
 )
@@ -97,6 +98,7 @@ add_executable(ProvinceEngine
 target_compile_definitions(ProvinceEngine
     PRIVATE
         PROVINCE_GAME_VERSION="${PROJECT_VERSION}"
+        PROVINCE_SCENARIO_DEFINITION_FILE="${CMAKE_CURRENT_SOURCE_DIR}/Game/Content/Scenarios/scenarios.json"
 )
 
 target_include_directories(ProvinceEngine
