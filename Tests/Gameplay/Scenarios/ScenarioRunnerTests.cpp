@@ -28,7 +28,14 @@ ScenarioTask waitFragment(ScriptExecutionContext)
 
 ScenarioTask dialogueFragment(ScriptExecutionContext)
 {
-    co_yield WaitForContinueInstruction{"A stranger speaks.", "after_line"};
+    co_yield ShowTextSequenceInstruction{
+        {
+            {ScenarioTextKind::Narration, {}, "The street is quiet."},
+            {ScenarioTextKind::Dialogue, "Stranger", "Could you help me?"},
+            {ScenarioTextKind::Narration, {}, "The stranger waits for your answer."}
+        },
+        "after_line"
+    };
 }
 
 ScenarioTask calledFragment(ScriptExecutionContext)
