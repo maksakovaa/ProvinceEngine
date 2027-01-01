@@ -1,4 +1,5 @@
 #include "Engine/Persistence/SaveManager.h"
+#include "Engine/Persistence/ScenarioSaveSerializer.h"
 
 #include <nlohmann/json.hpp>
 
@@ -60,6 +61,9 @@ SaveManager makeManager()
     SaveManager manager;
     const auto result = manager.registerSerializer(std::make_unique<WorldSerializer>());
     require(result.succeeded(), "register world serializer");
+    require(manager.registerSerializer(
+                std::make_unique<ScenarioSaveSerializer>()).succeeded(),
+            "register scenario serializer");
     return manager;
 }
 
@@ -96,6 +100,74 @@ void testSerializeAndDeserializeRoundTrip()
     loaded.world.currentLocationId = "old";
     require(manager.deserialize(document, loaded).succeeded(), "deserialize succeeds");
     require(loaded.world.currentLocationId == "home", "world state restored");
+}
+
+void testVersionOneScenarioSectionMigratesThroughSaveManager()
+{
+    auto manager = makeManager();
+    SaveValue legacyDocument = worldDocument("legacy-home");
+    legacyDocument["sections"]["scenarios"] = {
+        {"required", false},
+        {"schemaVersion", 1},
+        {"data", {
+            {"globalVariables", SaveValue::object()},
+            {"instances", SaveValue::array({
+                {
+                    {"instanceId", "legacy-instance"},
+                    {"scenarioId", "intro"},
+                    {"scenarioVersion", 1},
+                    {"variables", SaveValue::object()},
+                    {"frames", SaveValue::array({
+                        {
+                            {"scenarioId", "intro"},
+                            {"scenarioVersion", 1},
+                            {"fragmentId", "resume"},
+                            {"returnPointId", ""},
+                            {"arguments", SaveValue::object()},
+                            {"locals", SaveValue::object()}
+                        }
+                    })},
+                    {"waitState", {
+                        {"kind", "continue"},
+                        {"text", "A saved line from schema version one."},
+                        {"resumePointId", "after_line"}
+                    }}
+                }
+            })}
+        }}
+    };
+
+    GameState restored;
+    const auto loadResult = manager.deserialize(legacyDocument, restored);
+    require(loadResult.succeeded(),
+            "SaveManager loads a version-one scenario section");
+    require(restored.world.currentLocationId == "legacy-home",
+            "other save sections load alongside migrated scenarios");
+    require(restored.scenarios.instances.size() == 1,
+            "legacy scenario instance is restored");
+
+    const auto& wait = std::get<ContinueWait>(
+        restored.scenarios.instances.front().waitState);
+    require(wait.lines.size() == 1,
+            "legacy single text is migrated into a text sequence");
+    require(wait.currentLine()->kind == ScenarioTextKind::Narration,
+            "legacy text is migrated as narration");
+    require(wait.currentLine()->text == "A saved line from schema version one.",
+            "legacy text is preserved");
+    require(wait.resumePointId == "after_line",
+            "legacy continuation point is preserved");
+
+    SaveValue upgradedDocument;
+    require(manager.serialize(restored, upgradedDocument).succeeded(),
+            "migrated state can be saved again");
+    const auto& upgradedSection =
+        upgradedDocument.at("sections").at("scenarios");
+    require(upgradedSection.at("schemaVersion").get<std::uint32_t>() == 2,
+            "resave writes the current scenario schema version");
+    const auto& upgradedWait =
+        upgradedSection.at("data").at("instances").at(0).at("waitState");
+    require(upgradedWait.at("kind") == "text_sequence",
+            "resave writes the current text-sequence representation");
 }
 
 void testFailedDeserializeDoesNotChangeLiveState()
@@ -235,6 +307,7 @@ void testInvalidGameStateCannotBeSerialized()
 int main()
 {
     testSerializeAndDeserializeRoundTrip();
+    testVersionOneScenarioSectionMigratesThroughSaveManager();
     testFailedDeserializeDoesNotChangeLiveState();
     testUnknownOptionalSectionIsPreserved();
     testUnknownRequiredSectionRejectedAtomically();
