@@ -1,6 +1,7 @@
 #pragma once
 
-#include "ISaveSectionSerializer.h"\n#include "SaveDocumentMigrationRegistry.h"
+#include "ISaveSectionSerializer.h"
+#include "SaveDocumentMigrationRegistry.h"
 #include "SaveOperationResult.h"
 #include "GameState/GameStateIntegrityValidator.h"
 
@@ -22,7 +23,10 @@ public:
     SaveOperationResult registerSerializer(
         std::unique_ptr<ISaveSectionSerializer> serializer);
 
-    SaveOperationResult registerFormatMigration(\n        std::uint32_t fromVersion,\n        SaveDocumentMigrationRegistry::Migration migration);\n\n    // Prevents further changes to both persistence registries.
+    SaveOperationResult registerFormatMigration(
+        std::uint32_t fromVersion,
+        SaveDocumentMigrationRegistry::Migration migration);
+\n    // Prevents further changes to both persistence registries.
     SaveOperationResult finalizeRegistration();
 
     bool registrationFinalized() const noexcept
@@ -41,7 +45,8 @@ public:
         GameState& state);
 
 private:
-    SaveDocumentMigrationRegistry m_formatMigrations;\n    std::vector<std::unique_ptr<ISaveSectionSerializer>> m_serializers;
+    SaveDocumentMigrationRegistry m_formatMigrations;
+    std::vector<std::unique_ptr<ISaveSectionSerializer>> m_serializers;
     std::unordered_map<std::string, ISaveSectionSerializer*> m_serializersById;
 
     // Unknown optional sections survive load -> save cycles.
