@@ -719,7 +719,8 @@ SaveOperationResult SaveSlotManager::backupDamagedSlot(
         return slotError(SaveErrorCode::InvalidArgument, source.string(),
                          "A readable save slot does not require a recovery backup.");
 
-    const auto backup = std::filesystem::path(source.string() + ".corrupt.bak");
+    auto backup = source;
+    backup += ".corrupt.bak";
     error.clear();
     const bool copied = std::filesystem::copy_file(
         source, backup, std::filesystem::copy_options::none, error);
