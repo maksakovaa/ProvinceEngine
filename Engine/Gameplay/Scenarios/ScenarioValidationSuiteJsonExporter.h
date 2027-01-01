@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Game/GameApplication.h"
+#include "ScenarioValidationSuiteReport.h"
 
 #include <string>
 
