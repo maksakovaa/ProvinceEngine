@@ -23,6 +23,7 @@
 #include "../Engine/Gameplay/Scenarios/ScenarioTestReadinessAnalyzer.h"
 #include "../Engine/Gameplay/Scenarios/ScenarioValidationRunner.h"
 #include "../Engine/Gameplay/Scenarios/ScenarioCoverageReportFileStorage.h"
+#include "../Engine/Gameplay/Scenarios/ScenarioValidationSuiteReportFileStorage.h"
 #include "../Engine/Gameplay/Time/GameTimeCoordinator.h"
 #include "../Engine/Gameplay/Time/TimeSystem.h"
 #include "../Engine/Gameplay/World/WorldService.h"
@@ -160,6 +161,13 @@ public:
     // independent from the game's save files and slots.
     ScenarioCoverageFileResult exportScenarioCoverageReport(
         const std::filesystem::path& path) const;
+
+    // Exports the result of an offline validation run, independently of live state.
+    ScenarioValidationSuiteFileResult exportScenarioValidationSuiteReport(
+        const std::filesystem::path& path,
+        std::size_t instructionBudgetPerEntry = 256,
+        std::size_t maxPathsPerScenario = 256,
+        bool requireCompleteCoverage = false) const;
 
     ScenarioStartResult startScenario(
         std::string instanceId,
