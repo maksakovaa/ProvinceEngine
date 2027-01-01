@@ -1,6 +1,8 @@
 #include "GameApplication.h"
 
 #include "../Engine/Presentation/Layout/GameScreenLayout.h"
+#include "../Engine/Presentation/Hud/GameHud.h"
+#include "../Engine/Presentation/Hud/StatsHud.h"
 
 #include "../Engine/Persistence/WorldSaveSerializer.h"
 #include "../Engine/Persistence/TimeSaveSerializer.h"
@@ -1369,8 +1371,15 @@ void GameApplication::render()
             label);
     };
 
-    drawLabel(layout.gameHud, "GameHud");
-    drawLabel(layout.statsHud, "StatsHud");
+    GameHudViewData gameHudData;
+    gameHudData.dayNumber = m_gameState.time.dayNumber;
+    gameHudData.minuteOfDay = m_gameState.time.minuteOfDay;
+    gameHudData.location = toDebugAscii(m_gameState.world.currentLocationId);
+    GameHud::render(renderer, layout.gameHud, gameHudData);
+
+    // Character selection is not part of the current runtime contract yet.
+    // Keep the widget independent and avoid choosing an arbitrary map entry.
+    StatsHud::render(renderer, layout.statsHud, StatsHudViewData{});
     drawLabel(layout.buttonsPanel, "ButtonsPanel");
     drawLabel(layout.actionsPanel, "ActionsPanel");
     drawLabel(layout.descriptionPanel, "DescriptionPanel");
