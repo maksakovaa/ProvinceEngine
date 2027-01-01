@@ -1,9 +1,8 @@
 # Legacy Province statuses: state/API mapping audit
 
 This audit compares the QSP `set_statuses` inventory with the current
-ProvinceEngine branch. It identifies existing state that can be read today and
-the gameplay models that are still absent. It does not add fields or implement
-rules.
+ProvinceEngine branch. It identifies existing state, implemented read-only
+status providers, and gameplay models that are still absent.
 
 ## Current state available in ProvinceEngine
 
@@ -22,17 +21,20 @@ The current persistent character model contains:
 - `IGameTime`: read-only day/minute access and an operation to advance time
   while processing a character.
 
-There is currently no typed character state for clothing slots, body/appearance
-details, menstrual/pregnancy state, illness counters, substance use, inventory
-contents, employment schedules, calendar appointments, or quest flags.
+There is a partial typed clothing model for the current outfit category,
+underwear, stockings, dirtiness, and skirt metadata. Individual clothing slots
+and complete coverage rules are not modeled. Other missing typed state includes
+body/appearance details, menstrual/pregnancy state, illness counters, substance
+use, inventory contents, employment schedules, calendar appointments, and
+quest flags.
 
 ## Status-by-status mapping
 
 | Legacy status | Existing state/API | Missing source or ownership | Recommended owner |
 |---|---|---|---|
 | `makeup` | none | makeup level and appearance state | character appearance |
-| `dress` | none | clothing category, worn items, dirty flag, outfit description | equipment/clothing |
-| `nude` | none | clothing slots and coverage rules | equipment/clothing |
+| `dress` | `CharacterData::clothing` plus `CharacterClothingStatusProvider` | localized outfit description and sweat-dependent dirty tooltip variant | equipment/clothing + content |
+| `nude` | `CharacterData::clothing` plus `CharacterClothingStatusProvider` | individual underwear slots and skirt/modesty coverage rules | equipment/clothing |
 | `dampness` | none | dampness query and clothing-dependent variant | character condition/body state |
 | `rub` | none | separate read-only condition queries and localized fragments | character condition/health |
 | `pain` | `CharacterCondition.health` is not equivalent | distinct pain counters and source locations | character condition/health |
@@ -161,3 +163,10 @@ modesty flag that is not represented in `CharacterData`. The current
 `underwearWorn` flag is a simplified aggregate and does not distinguish
 individual underwear slots. Stockings are retained in state but are not used
 by these two legacy status branches.
+
+
+The clothing provider currently produces `dress` and `nude` entries from the
+typed clothing state. It is intentionally not a complete port of `set_statuses`:
+individual clothing slots, the legacy modesty flag, and sweat-dependent dirty
+tooltip variants are still absent. Presentation metadata is injected through
+`CharacterClothingStatusConfig`; the provider contains no localized strings.
