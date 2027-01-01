@@ -590,6 +590,38 @@ GameApplication::exportScenarioValidationSuiteReport(
     return ScenarioValidationSuiteReportFileStorage{}.write(path, report);
 }
 
+ScenarioValidationSuiteFileResult GameApplication::loadScenarioValidationSuiteReport(
+    const std::filesystem::path& path,
+    ScenarioValidationSuiteReport& output) const
+{
+    return ScenarioValidationSuiteReportFileStorage{}.read(path, output);
+}
+
+ScenarioValidationRegressionFileResult
+GameApplication::exportScenarioValidationRegressionAgainstBaseline(
+    const std::filesystem::path& regressionPath,
+    const std::filesystem::path& baselinePath,
+    std::size_t instructionBudgetPerEntry,
+    std::size_t maxPathsPerScenario,
+    bool requireCompleteCoverage) const
+{
+    ScenarioValidationSuiteReport baseline;
+    const auto loaded = loadScenarioValidationSuiteReport(baselinePath, baseline);
+    if (!loaded.succeeded())
+    {
+        return {
+            loaded.status == ScenarioValidationSuiteFileStatus::InvalidPath
+                ? ScenarioValidationRegressionFileStatus::InvalidPath
+                : ScenarioValidationRegressionFileStatus::InvalidDocument,
+            "Baseline report could not be loaded: " + loaded.message};
+    }
+
+    const auto current = validateRegisteredScenarios(
+        instructionBudgetPerEntry, maxPathsPerScenario, requireCompleteCoverage);
+    return exportScenarioValidationRegressionReport(
+        regressionPath, baseline, current);
+}
+
 ScenarioValidationRegressionReport GameApplication::compareScenarioValidationReports(
     const ScenarioValidationSuiteReport& baseline,
     const ScenarioValidationSuiteReport& current) const
