@@ -93,6 +93,19 @@ void testFileStorageRoundtrip()
     std::filesystem::remove(path);
 }
 
+void testRevisionWithoutIssuesRoundtrip()
+{
+    ScenarioValidationHistory history;
+    require(history.record("clean-build", report(false)),
+            "clean revision accepted");
+    const auto json = nlohmann::json::parse(
+        ScenarioValidationHistoryJsonExporter{}.exportHistory(history));
+    const auto loaded = ScenarioValidationHistoryJsonLoader{}.load(json.dump());
+    require(loaded.succeeded() && loaded.history.lastRevision() == "clean-build"
+                && loaded.history.updates().empty(),
+            "revision without lifecycle events survives roundtrip");
+}
+
 void testRejectsInvalidRevision()
 {
     ScenarioValidationHistory history;
@@ -107,6 +120,7 @@ int main()
 {
     testIssueLifecycle();
     testRejectsInvalidRevision();
+    testRevisionWithoutIssuesRoundtrip();
     testFileStorageRoundtrip();
     std::cout << "All ScenarioValidationHistory tests passed.\n";
     return 0;
