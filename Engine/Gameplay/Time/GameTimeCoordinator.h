@@ -3,6 +3,7 @@
 #include "IGameTime.h"
 #include "ITimeSystem.h"
 #include "../Characters/INeedsTimeProcessor.h"
+#include "../Characters/ICharacterEffectsSystem.h"
 
 // Coordinates calendar advancement with time-dependent gameplay systems.
 // GameLoop deltaTime must not be passed here: this API advances game time
@@ -12,7 +13,8 @@ class GameTimeCoordinator final : public IGameTime
 public:
     GameTimeCoordinator(
         ITimeSystem& time,
-        INeedsTimeProcessor& needsTimeProcessor) noexcept;
+        INeedsTimeProcessor& needsTimeProcessor,
+        ICharacterEffectsSystem& characterEffects) noexcept;
 
     int dayNumber() const noexcept override;
     int minuteOfDay() const noexcept override;
@@ -22,4 +24,5 @@ public:
 private:
     ITimeSystem& m_time;
     INeedsTimeProcessor& m_needsTimeProcessor;
+    ICharacterEffectsSystem& m_characterEffects;
 };
