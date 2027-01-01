@@ -612,7 +612,9 @@ bool GameApplication::configureScenarioTestSignals(
     for (const auto& binding : signals)
     {
         if (binding.fromFragmentId.empty() || binding.toFragmentId.empty()
-            || (binding.signal.choices.empty() && binding.signal.events.empty()))
+            || (binding.signal.choices.empty()
+                && binding.signal.continueInstanceIds.empty()
+                && binding.signal.events.empty()))
             return false;
 
         const auto edge = std::find_if(
