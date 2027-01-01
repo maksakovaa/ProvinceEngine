@@ -535,7 +535,7 @@ void testConcurrentRestoreOperationsAreSerializedAcrossProcesses()
 #else
         (void)child;
 #endif
-        std::cerr << ", marker=" << ready.generic_string() << '\\n';
+        std::cerr << ", marker=" << ready.generic_string() << '\n';
         return false;
     };
     if (!waitReady(firstReady, first, "first restore process"))
