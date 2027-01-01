@@ -1007,6 +1007,22 @@ void testGameApplicationRunsScenarioValidationSuite()
     const auto regression = application.compareScenarioValidationReports(report, regressed);
     require(regression.hasRegressions(),
             "regression analyzer detects validation and coverage regressions");
+
+    require(application.recordScenarioValidationRegressionRevision(
+                "test-build-1", report, regressed),
+            "application records a regression revision");
+    require(application.scenarioValidationHistory().activeIssueCount() > 0,
+            "application exposes active regression history");
+    require(application.recordScenarioValidationRegressionRevision(
+                "test-build-2", regressed, report),
+            "application records a resolution revision");
+    require(application.scenarioValidationHistory().activeIssueCount() == 0,
+            "application marks regressions resolved after recovery");
+    require(application.recordScenarioValidationRegressionRevision(
+                "test-build-3", report, regressed),
+            "application records a regression recurrence");
+    require(application.scenarioValidationHistory().activeIssueCount() > 0,
+            "application recognizes recurring regressions");
     require(std::any_of(regression.regressions.begin(), regression.regressions.end(),
                 [](const auto& item) {
                     return item.kind == ScenarioValidationRegressionKind::StatusWorsened;
