@@ -57,6 +57,7 @@ version and an ordered array of choice sets.
 - `schemaVersion` is currently exactly `1`.
 - `choiceSets` is an array. Every set has a unique, non-empty `id` and a
   non-empty `options` array.
+- Optional `prompt` contains narrative text displayed above the options.
 - Every option has a unique, non-empty `id` within its set and non-empty
   display `text`.
 - `enabled` is optional and defaults to `true`.
