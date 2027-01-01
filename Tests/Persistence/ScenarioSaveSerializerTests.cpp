@@ -290,7 +290,7 @@ void testScenarioSectionIsOptional()
 {
     ScenarioSaveSerializer serializer;
     require(!serializer.required());
-    require(serializer.schemaVersion() == 1);
+    require(serializer.schemaVersion() == 2);
     require(serializer.sectionId() == "scenarios");
 }
 
