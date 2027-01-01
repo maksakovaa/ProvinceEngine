@@ -163,7 +163,7 @@ int runSlotCrashChild(int argc, char* argv[])
             return SaveOperationResult{};
         };
     }
-    hooks.replaceFile = [ready, phase, restoreMode](
+    hooks.replaceFile = [ready, phase](
         const std::filesystem::path& temporary,
         const std::filesystem::path& target) {
         if (phase == "--restore-backup-create-crash")
