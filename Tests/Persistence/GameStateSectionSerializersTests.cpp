@@ -37,21 +37,27 @@ void testWorldRoundTripAndEmptyLocation()
     const WorldSaveSerializer serializer;
     GameState source;
     source.world.currentLocationId = "beach";
+    source.activeCharacterId = "player";
 
     SaveValue value;
     SaveError error;
     require(serializer.serialize(source, value, error), "world serialize");
     require(value.at("currentLocationId") == "beach", "world payload");
+    require(value.at("activeCharacterId") == "player", "active character payload");
 
     GameState restored;
     restored.world.currentLocationId = "old";
+    restored.activeCharacterId = "old-player";
     require(serializer.deserialize(value, restored, error), "world deserialize");
     require(restored.world.currentLocationId == "beach", "world restored");
+    require(restored.activeCharacterId == "player", "active character restored");
 
     source.world.currentLocationId.clear();
+    source.activeCharacterId.clear();
     require(serializer.serialize(source, value, error), "empty location serializes");
     require(serializer.deserialize(value, restored, error), "empty location deserializes");
     require(restored.world.currentLocationId.empty(), "empty location preserved");
+    require(restored.activeCharacterId.empty(), "empty active selection preserved");
 }
 
 void testWorldInvalidPayloadDoesNotMutateState()
@@ -59,6 +65,7 @@ void testWorldInvalidPayloadDoesNotMutateState()
     const WorldSaveSerializer serializer;
     GameState state;
     state.world.currentLocationId = "keep";
+    state.activeCharacterId = "keep-player";
     SaveError error;
 
     for (const SaveValue invalid : {
@@ -71,6 +78,8 @@ void testWorldInvalidPayloadDoesNotMutateState()
                 "invalid world payload rejected");
         require(state.world.currentLocationId == "keep",
                 "world unchanged after invalid payload");
+        require(state.activeCharacterId == "keep-player",
+                "active character unchanged after invalid payload");
         require(error.code == SaveErrorCode::SectionDeserializationFailed,
                 "world error reported");
     }
@@ -138,6 +147,8 @@ void testSerializersDoNotTouchOtherSections()
     require(world.deserialize(
         SaveValue{{"currentLocationId", "after"}}, state, error),
         "world deserialize succeeds");
+    require(state.activeCharacterId.empty(),
+            "legacy world payload clears active selection");
     require(state.time.dayNumber == 9, "world serializer leaves time unchanged");
 
     require(time.deserialize(
