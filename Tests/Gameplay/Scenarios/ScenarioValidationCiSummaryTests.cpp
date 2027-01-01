@@ -100,6 +100,11 @@ void testValidationStatusPolicy()
         history, suite(ScenarioValidationStatus::RuntimeFailed));
     require(result.status == ScenarioValidationCiStatus::Failed,
             "runtime failure fails CI");
+
+    ScenarioValidationSuiteReport emptySuite;
+    result = ScenarioValidationCiSummaryAnalyzer{}.analyze(history, emptySuite);
+    require(result.status == ScenarioValidationCiStatus::Failed,
+            "empty validation suite cannot pass CI");
 }
 
 void testJsonExport()
