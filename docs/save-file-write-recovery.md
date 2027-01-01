@@ -2,33 +2,22 @@
 
 ## Atomic replacement
 
-SaveFileStorage writes a new document to a temporary file in the target directory. Only after the complete write, flush, and close succeed does it rename the temporary file over the committed save. A failed write or failed rename leaves the previous target untouched; temporary files created by a failed operation are removed when the process is still running and can execute cleanup.
+SaveFileStorage writes a new document to a temporary file in the target directory. The temporary file is created exclusively: POSIX uses `O_CREAT | O_EXCL`, and Windows uses `CREATE_NEW`. A candidate that already exists is never opened with truncation; the writer tries another generated name. On POSIX, the file is initially created with owner read/write permissions.
+
+Only after the complete write, flush, and close succeed does SaveFileStorage synchronize the temporary file and atomically replace the committed target. The parent directory is synchronized after replacement where supported. A failed write or failed replacement leaves the previous target untouched.
 
 ## Process interruption
 
-If the process stops before the rename, the previous target remains the authoritative save and an incomplete temporary file may remain beside it. Loading always reads the exact target path; it does not scan for or promote temporary files. A later write uses a different temporary name and can replace the target normally. Unknown temporary residue is intentionally left untouched rather than risking deletion of another active writer's file.
+If the process stops before the rename, the previous target remains the authoritative save and an incomplete temporary file may remain beside it. Loading always reads the exact target path; it does not scan for or promote temporary files. A later write uses a different candidate name and does not truncate or remove unknown temporary residue.
+
+Exclusive creation also protects against a candidate-name collision between independent writers: only one writer can create a particular temporary path. A colliding writer retries with another generated name.
 
 ## Durability boundary
 
-The current implementation provides same-filesystem atomic replacement semantics, but it does not call platform-specific file or directory synchronization primitives (such as fsync). Therefore it protects against ordinary process interruption before replacement, but does not claim power-loss durability after a successful return. Stronger crash durability would require an explicit platform layer that synchronizes the temporary file before rename and the parent directory after rename.
+Linux synchronizes the temporary file with `fsync`, performs an atomic same-directory rename, and then synchronizes the parent directory with `fsync`. Windows uses `FlushFileBuffers` for the temporary file and `MoveFileExW` with `MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH` for replacement. Windows relies on the write-through replacement contract rather than a directory-handle flush, which is not consistently supported by Windows filesystems.
+
+A failure before replacement leaves the old target untouched and reports `FileDurabilityFailed` or `FileWriteFailed`. A failure synchronizing the directory occurs after the rename: the new target is visible, but crash durability is uncertain, so the operation reports `FileDurabilityFailed`.
 
 ## Automated coverage
 
-The SaveFileStorage test suite verifies that an orphaned temporary file cannot replace or obscure the committed target, and that a subsequent write succeeds without modifying that residue. CI runs this test alongside SaveSystem and SaveSlotManager persistence tests.
-
-
-## Crash durability
-
-Before replacement, `SaveFileStorage` flushes and closes the stream, then synchronizes the temporary file to stable storage. Linux uses `fsync` on the temporary file, performs an atomic same-directory rename, and then `fsync` on the parent directory. Windows uses `FlushFileBuffers` for the temporary file and `MoveFileExW` with `MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH` for replacement.
-
-A failure before replacement leaves the old target untouched and reports `FileDurabilityFailed` or `FileWriteFailed`. A failure synchronizing the directory occurs after the rename: the new target is visible, but crash durability is uncertain, so the operation reports `FileDurabilityFailed`. Windows relies on the write-through replacement contract rather than a directory-handle flush, which is not consistently supported by Windows filesystems.
-
-
-## Fault-injection tests
-
-`SaveFileStorageHooks` allows the storage test suite to inject failures at the file-sync, atomic-replacement, and directory-sync stages without depending on filesystem permissions or platform-specific failure tricks.
-
-The tests assert the distinct outcomes:
-- File-sync failure: the old committed save remains intact and the temporary file is removed.
-- Replacement failure: the old committed save remains intact and the temporary file is removed.
-- Directory-sync failure: the new file is already visible; the operation reports uncertain durability rather than claiming rollback.
+The SaveFileStorage test suite verifies that an orphaned temporary file cannot replace or obscure the committed target, and that a subsequent write succeeds without modifying that residue. Fault-injection tests cover file-sync, atomic-replacement, and directory-sync failures, including the distinction between failures before and after the replacement boundary. CI runs this test alongside SaveSystem and SaveSlotManager persistence tests.
