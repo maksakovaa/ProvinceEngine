@@ -96,10 +96,11 @@ struct GameScreenLayout
         int y = contentTop;
         const auto takePanel = [&](int requestedHeight, int& currentY)
         {
+            currentY = std::clamp(currentY, 0, height);
             const int panelHeight = std::clamp(
-                requestedHeight, 0, std::max(0, height - currentY));
+                requestedHeight, 0, height - currentY);
             const ScreenRect rect{panelX, currentY, panelWidth, panelHeight};
-            currentY += panelHeight + gap;
+            currentY = std::min(height, currentY + panelHeight + gap);
             return rect;
         };
 
