@@ -922,6 +922,28 @@ void testGameApplicationRunsScenarioValidationSuite()
             "suite exposes transition coverage from runtime execution");
     require(application.scenarioExecutionTrace().empty(),
             "offline validation does not modify live execution trace");
+
+    const auto reportPath = directory.path() / "scenario-validation.json";
+    const auto exportResult = application.exportScenarioValidationSuiteReport(reportPath);
+    require(exportResult.succeeded(),
+            "application exports scenario validation suite report");
+    nlohmann::json exported;
+    {
+        std::ifstream input(reportPath);
+        require(static_cast<bool>(input), "open exported scenario validation report");
+        input >> exported;
+    }
+    require(exported["formatVersion"] == 1
+                && exported["summary"]["scenarioCount"] == 1
+                && exported["summary"]["passedCount"] == 1
+                && exported["summary"]["allPassed"] == true,
+            "validation report contains aggregate suite statistics");
+    require(exported["scenarios"][0]["scenarioId"] == "suite-scenario"
+                && exported["scenarios"][0]["status"] == "passed"
+                && exported["scenarios"][0]["coverage"]["observedTransitionCount"] == 1,
+            "validation report contains per-scenario status and coverage");
+    require(!application.exportScenarioValidationSuiteReport({}).succeeded(),
+            "validation report export rejects an empty path");
 }
 
 int main()
