@@ -1153,7 +1153,20 @@ void GameApplication::processEvents()
         }
         else if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat)
         {
-            handleChoiceKey(event.key.key);
+            if (const auto dialogue = currentScenarioDialogue())
+            {
+                if (event.key.key == SDLK_RETURN || event.key.key == SDLK_KP_ENTER)
+                {
+                    const auto result = dispatchPlayerAction(
+                        ContinueScenarioAction{dialogue->first});
+                    if (result.accepted())
+                        m_choiceStatusMessage = "Continue submitted";
+                }
+            }
+            else
+            {
+                handleChoiceKey(event.key.key);
+            }
         }
     }
 }
@@ -1293,7 +1306,17 @@ void GameApplication::render()
 
     if (!presentation)
     {
-        SDL_RenderDebugText(renderer, 24.0f, 116.0f, "Waiting for scenario...");
+        if (const auto dialogue = currentScenarioDialogue())
+        {
+            SDL_RenderDebugText(renderer, 24.0f, 112.0f, "Dialogue");
+            const auto line = toDebugAscii(dialogue->second);
+            SDL_RenderDebugText(renderer, 24.0f, 144.0f, line.c_str());
+            SDL_RenderDebugText(renderer, 24.0f, 184.0f, "Press ENTER to continue.");
+        }
+        else
+        {
+            SDL_RenderDebugText(renderer, 24.0f, 116.0f, "Waiting for scenario...");
+        }
     }
     else
     {
