@@ -8,6 +8,7 @@ enum class ScenarioTraceEventKind
 {
     Continue,
     WaitForChoice,
+    WaitForContinue,
     WaitForGameTime,
     WaitForEvent,
     Call,
