@@ -590,7 +590,12 @@ std::string_view ScenarioSaveSerializer::sectionId() const noexcept
 
 std::uint32_t ScenarioSaveSerializer::schemaVersion() const noexcept
 {
-    return 1;
+    return 2;
+}
+
+bool ScenarioSaveSerializer::supportsSchemaVersion(std::uint32_t version) const noexcept
+{
+    return version == 1 || version == 2;
 }
 
 bool ScenarioSaveSerializer::required() const noexcept
@@ -648,6 +653,17 @@ bool ScenarioSaveSerializer::deserialize(
     GameState& state,
     SaveError& error) const
 {
+    return deserializeVersioned(value, schemaVersion(), state, error);
+}
+
+bool ScenarioSaveSerializer::deserializeVersioned(
+    const SaveValue& value,
+    std::uint32_t version,
+    GameState& state,
+    SaveError& error) const
+{
+    if (!supportsSchemaVersion(version))
+        return fail(error, "schemaVersion", "Unsupported scenario section schema version");
     if (!value.is_object()
         || !value.contains("globalVariables")
         || !value.contains("instances")
