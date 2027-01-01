@@ -310,7 +310,13 @@ SaveOperationResult SaveSlotManager::save(
     SaveMetadata metadata;
     bool metadataFound = false;
 
-    if (exists(slotId))
+    // This method already owns the slot lock. Do not call exists(), which
+    // acquires the same non-recursive inter-process lock.
+    std::error_code slotErrorCode;
+    const auto slotStatus = std::filesystem::symlink_status(path, slotErrorCode);
+    const bool slotExists = !slotErrorCode
+        && std::filesystem::is_regular_file(slotStatus);
+    if (slotExists)
     {
         const auto readResult = m_saveSystem.readMetadata(
             path, metadata, metadataFound);
@@ -414,13 +420,17 @@ SaveOperationResult SaveSlotManager::rename(
     SlotOperationLock operationLock(pathFor(slotId));
     if (!operationLock.acquired()) return operationLock.result();
 
+    const auto path = pathFor(slotId);
     SaveMetadata metadata;
-    auto result = readMetadata(slotId, metadata);
+    bool metadataFound = false;
+    auto result = m_saveSystem.readMetadata(path, metadata, metadataFound);
     if (!result.succeeded())
         return result;
+    if (!metadataFound)
+        metadata = legacyMetadata(slotId, path);
 
     metadata.title = std::string(newTitle);
-    return m_saveSystem.writeMetadata(pathFor(slotId), metadata);
+    return m_saveSystem.writeMetadata(path, metadata);
 }
 
 bool SaveSlotManager::inspectSlot(
