@@ -1,5 +1,7 @@
 #include "SaveDocumentMigrationRegistry.h"
 
+#include <nlohmann/json.hpp>
+
 #include <exception>
 #include <limits>
 #include <string>
