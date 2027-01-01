@@ -1394,7 +1394,7 @@ void GameApplication::render()
     GameHud::render(renderer, layout.gameHud, gameHudData);
 
     StatsHudViewData statsHudData;
-    const StatsHudConfig statsHudConfig;
+    static const StatsHudConfig statsHudConfig;
     statsHudData.primarySectionTitle = statsHudConfig.primarySectionTitle();
     statsHudData.additionalSectionTitle = statsHudConfig.additionalSectionTitle();
     if (!m_gameState.activeCharacterId.empty())
