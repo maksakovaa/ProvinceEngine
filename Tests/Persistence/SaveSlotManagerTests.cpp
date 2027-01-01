@@ -311,8 +311,8 @@ int runSlotCrashChild(int argc, char* argv[])
             for (const auto& error : result.errors())
             {
                 diagnostic << "error code: " << static_cast<int>(error.code)
-                           << "\nerror path:  << error.path
-                           << "\nerror message:  << error.message << '\n';
+                           << "\nerror path: " << error.path
+                           << "\nerror message: " << error.message << '\n';
             }
             for (const auto& slot : result.slots())
             {
@@ -923,7 +923,7 @@ void testSlotListingAndInfoWaitForConcurrentRestoreAcrossProcesses(
         if (diagnostic)
             std::cerr << diagnostic.rdbuf();
         else
-            std::cerr << "List reader diagnostic file was not created.\\n";
+            std::cerr << "List reader diagnostic file was not created.\n";
     }
     require(readerExit == 0, "list/info reader observes committed slot metadata");
 #else
