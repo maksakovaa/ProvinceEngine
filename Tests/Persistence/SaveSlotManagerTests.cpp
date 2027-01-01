@@ -1863,7 +1863,9 @@ int main(int argc, char* argv[])
                      || std::string_view(argv[1]) == "--slot-crash-after"
                      || std::string_view(argv[1]) == "--restore-crash-before"
                      || std::string_view(argv[1]) == "--restore-crash-after"
-                     || std::string_view(argv[1]) == "--restore-backup-create-crash"))
+                     || std::string_view(argv[1]) == "--restore-backup-create-crash"
+                     || std::string_view(argv[1]) == "--restore-lock-hold"
+                     || std::string_view(argv[1]) == "--restore-lock-contender"))
         return runSlotCrashChild(argc, argv);
 #ifdef _WIN32
     std::wstring executable(32768, L'\0');
