@@ -17,8 +17,9 @@ public:
         const std::filesystem::path& path,
         std::string& output) const;
 
-    // Writes through a temporary file in the target directory, then renames it
-    // over the target. On failure, the previous target file is preserved.
+    // Writes through a temporary file, synchronizes its contents, atomically
+    // replaces the target, then synchronizes the parent directory where supported.
+    // A directory-sync failure is reported after replacement; durability is uncertain.
     SaveOperationResult write(
         const std::filesystem::path& path,
         std::string_view contents) const;
