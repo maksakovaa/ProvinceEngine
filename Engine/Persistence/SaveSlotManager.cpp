@@ -348,7 +348,15 @@ SaveOperationResult SaveSlotManager::load(
         return slotError(SaveErrorCode::InvalidArgument, {},
                          "A save directory and a valid slot ID are required.");
 
-    return m_saveSystem.load(pathFor(slotId), state);
+    const auto path = pathFor(slotId);
+    std::error_code directoryError;
+    if (std::filesystem::is_directory(m_saveDirectory, directoryError) && !directoryError)
+    {
+        SlotOperationLock operationLock(path);
+        if (!operationLock.acquired()) return operationLock.result();
+        return m_saveSystem.load(path, state);
+    }
+    return m_saveSystem.load(path, state);
 }
 
 SaveOperationResult SaveSlotManager::readMetadata(
@@ -360,6 +368,22 @@ SaveOperationResult SaveSlotManager::readMetadata(
                          "A save directory and a valid slot ID are required.");
 
     const auto path = pathFor(slotId);
+    std::error_code directoryError;
+    if (std::filesystem::is_directory(m_saveDirectory, directoryError) && !directoryError)
+    {
+        SlotOperationLock operationLock(path);
+        if (!operationLock.acquired()) return operationLock.result();
+        SaveMetadata parsed;
+        bool found = false;
+        auto result = m_saveSystem.readMetadata(path, parsed, found);
+        if (!result.succeeded())
+            return result;
+        if (!found)
+            parsed = legacyMetadata(slotId, path);
+        metadata = std::move(parsed);
+        return {};
+    }
+
     SaveMetadata parsed;
     bool found = false;
     auto result = m_saveSystem.readMetadata(path, parsed, found);
@@ -456,6 +480,9 @@ SaveOperationResult SaveSlotManager::getInfo(
         return slotError(SaveErrorCode::InvalidArgument, {},
                          "A save directory and a valid slot ID are required.");
 
+    SlotOperationLock operationLock(pathFor(slotId));
+    if (!operationLock.acquired()) return operationLock.result();
+
     SaveSlotInfo parsed;
     if (!inspectSlot(slotId, parsed))
     {
@@ -473,8 +500,18 @@ bool SaveSlotManager::exists(std::string_view slotId) const
     if (m_saveDirectory.empty() || !isValidSlotId(slotId))
         return false;
 
+    const auto path = pathFor(slotId);
+    std::error_code directoryError;
+    if (std::filesystem::is_directory(m_saveDirectory, directoryError) && !directoryError)
+    {
+        SlotOperationLock operationLock(path);
+        if (!operationLock.acquired()) return false;
+        std::error_code error;
+        const auto status = std::filesystem::symlink_status(path, error);
+        return !error && std::filesystem::is_regular_file(status);
+    }
     std::error_code error;
-    const auto status = std::filesystem::symlink_status(pathFor(slotId), error);
+    const auto status = std::filesystem::symlink_status(path, error);
     return !error && std::filesystem::is_regular_file(status);
 }
 
@@ -522,6 +559,11 @@ SaveSlotListResult SaveSlotManager::list(SaveSlotSortOrder order) const
             const std::string id = entry.path().stem().string();
             if (isValidSlotId(id))
             {
+                SlotOperationLock operationLock(entry.path());
+                if (!operationLock.acquired())
+                {
+                    return SaveSlotListResult(operationLock.result());
+                }
                 SaveSlotInfo info;
                 if (!inspectSlot(id, info))
                 {
@@ -600,6 +642,9 @@ SaveOperationResult SaveSlotManager::diagnoseSlot(
     if (error || !std::filesystem::is_regular_file(status))
         return slotError(SaveErrorCode::SaveSlotNotFound, path.string(),
                          "Save slot does not exist or is not a regular file.");
+
+    SlotOperationLock operationLock(path);
+    if (!operationLock.acquired()) return operationLock.result();
 
     // Load into an isolated temporary state so diagnosis cannot mutate the live game.
     GameState probe;
