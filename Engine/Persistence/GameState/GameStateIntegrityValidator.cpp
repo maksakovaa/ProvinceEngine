@@ -131,7 +131,8 @@ std::vector<GameStateIntegrityIssue> GameStateIntegrityValidator::validate(
                 valid = valid && !line.text.empty()
                     && (line.kind == ScenarioTextKind::Narration
                         ? line.speaker.empty()
-                        : !line.speaker.empty());
+                        : line.kind == ScenarioTextKind::Dialogue
+                            && !line.speaker.empty());
             }
         }
         else if (const auto* time = std::get_if<GameTimeWait>(&wait))
