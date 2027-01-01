@@ -23,6 +23,13 @@ void testContinueAndWaitInstructions()
         WaitForChoiceInstruction{"", "after_choice"}));
 
     require(isValidScenarioInstruction(
+        WaitForContinueInstruction{"The stranger speaks.", "after_line"}));
+    require(!isValidScenarioInstruction(
+        WaitForContinueInstruction{"", "after_line"}));
+    require(!isValidScenarioInstruction(
+        WaitForContinueInstruction{"Text", ""}));
+
+    require(isValidScenarioInstruction(
         WaitForGameTimeInstruction{1440, "after_time"}));
     require(!isValidScenarioInstruction(
         WaitForGameTimeInstruction{-1, "after_time"}));
