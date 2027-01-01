@@ -946,6 +946,97 @@ void testConcurrentRenameAndRemoveAreSerializedAcrossProcesses()
             "concurrent rename/remove leaves no visible save slot");
 }
 
+
+void testConcurrentRenameAndSaveAreSerializedAcrossProcesses()
+{
+    TemporaryDirectory directory;
+    const auto saveDirectory = directory.path() / "saves";
+    const auto renameReady = directory.path() / "race-rename.ready";
+    const auto saveReady = directory.path() / "race-save.ready";
+    Fixture initial(saveDirectory);
+    GameState initialState;
+    initialState.world.currentLocationId = "initial-state";
+    require(initial.slots.create("race_slot", "Race slot", initialState).succeeded(),
+            "create initial slot for concurrent rename/save");
+
+    ChildProcess renamer{}, saver{};
+    require(launchSlotCrash(saveDirectory, renameReady, "--race-rename", renamer),
+            "concurrent rename process starts for rename/save");
+    require(launchSlotCrash(saveDirectory, saveReady, "--race-save", saver),
+            "concurrent save process starts for rename/save");
+
+    const auto waitReady = [](const std::filesystem::path& marker, ChildProcess child) {
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(30);
+        while (std::chrono::steady_clock::now() < deadline)
+        {
+            std::error_code error;
+            if (std::filesystem::file_size(marker, error) == 5 && !error) return true;
+#ifdef _WIN32
+            if (WaitForSingleObject(child, 0) == WAIT_OBJECT_0) return false;
+#else
+            int status = 0;
+            if (::waitpid(child, &status, WNOHANG) == child) return false;
+#endif
+            std::this_thread::sleep_for(std::chrono::milliseconds(2));
+        }
+        return false;
+    };
+    if (!waitReady(renameReady, renamer) || !waitReady(saveReady, saver))
+    {
+        killChild(renamer);
+        killChild(saver);
+        require(false, "concurrent rename/save processes reach the start gate");
+    }
+
+    { std::ofstream gate(saveDirectory / "race.go", std::ios::binary); gate << "go"; }
+#ifdef _WIN32
+    const DWORD renameWait = WaitForSingleObject(renamer, 30000);
+    DWORD renameExit = 1;
+    if (renameWait == WAIT_OBJECT_0)
+        GetExitCodeProcess(renamer, &renameExit);
+    if (renameWait != WAIT_OBJECT_0)
+    {
+        TerminateProcess(renamer, 124);
+        WaitForSingleObject(renamer, INFINITE);
+    }
+    CloseHandle(renamer);
+    require(renameWait == WAIT_OBJECT_0, "concurrent rename/save rename process completes");
+    require(renameExit == 0, "concurrent rename/save rename succeeds");
+
+    const DWORD saveWait = WaitForSingleObject(saver, 30000);
+    DWORD saveExit = 1;
+    if (saveWait == WAIT_OBJECT_0)
+        GetExitCodeProcess(saver, &saveExit);
+    if (saveWait != WAIT_OBJECT_0)
+    {
+        TerminateProcess(saver, 124);
+        WaitForSingleObject(saver, INFINITE);
+    }
+    CloseHandle(saver);
+    require(saveWait == WAIT_OBJECT_0, "concurrent rename/save save process completes");
+    require(saveExit == 0, "concurrent rename/save save succeeds");
+#else
+    int renameStatus = 0, saveStatus = 0;
+    const bool renameCompleted = ::waitpid(renamer, &renameStatus, 0) == renamer
+        && WIFEXITED(renameStatus) && WEXITSTATUS(renameStatus) == 0;
+    require(renameCompleted, "concurrent rename/save rename succeeds");
+    const bool saveCompleted = ::waitpid(saver, &saveStatus, 0) == saver
+        && WIFEXITED(saveStatus) && WEXITSTATUS(saveStatus) == 0;
+    require(saveCompleted, "concurrent rename/save save succeeds");
+#endif
+
+    Fixture verified(saveDirectory);
+    GameState finalState;
+    require(verified.slots.load("race_slot", finalState).succeeded(),
+            "slot remains loadable after concurrent rename/save");
+    require(finalState.world.currentLocationId == "race-save-committed",
+            "concurrent rename/save never exposes a partial document");
+    SaveMetadata metadata;
+    require(verified.slots.readMetadata("race_slot", metadata).succeeded()
+                && metadata.title == "Renamed slot",
+            "concurrent rename/save preserves the renamed title");
+}
+
 void testSlotReadWaitsForConcurrentRestoreAcrossProcesses()
 {
     TemporaryDirectory directory;
@@ -2674,6 +2765,7 @@ int main(int argc, char* argv[])
     testConcurrentRestoreOperationsAreSerializedAcrossProcesses();
     testConcurrentSaveAndRemoveAreSerializedAcrossProcesses();
     testConcurrentRenameAndRemoveAreSerializedAcrossProcesses();
+    testConcurrentRenameAndSaveAreSerializedAcrossProcesses();
     testSlotReadWaitsForConcurrentRestoreAcrossProcesses();
     testSlotDiagnosticWaitsForConcurrentRestoreAcrossProcesses();
     testSlotMetadataReadWaitsForConcurrentRestoreAcrossProcesses();
