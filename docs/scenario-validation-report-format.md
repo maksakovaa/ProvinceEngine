@@ -42,3 +42,20 @@ coverage. The summary contains counts for every validation status.
 offline validation run against isolated copies of the current game state and
 writes the JSON document through the common file storage layer. It does not
 mutate live scenario state or the live execution trace.
+
+## Loading a baseline report
+
+The engine reads this format through `ScenarioValidationSuiteReportFileStorage::read`
+or `GameApplication::loadScenarioValidationSuiteReport`. The loader validates
+the format version, required fields, enum names, scenario identities, coverage
+details, and aggregate summary. Unsupported format versions are reported
+separately from malformed documents. The destination report is changed only
+after the complete document has been parsed and validated.
+
+For a CI comparison, save a known-good report as the baseline artifact, then
+call `GameApplication::exportScenarioValidationRegressionAgainstBaseline`
+with the regression output path and baseline path. The application loads the
+baseline, runs validation against the current registered scenario content,
+compares the two reports, and writes the regression JSON. A missing, malformed,
+or unsupported baseline prevents comparison; it is never treated as an empty
+baseline.
