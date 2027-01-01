@@ -639,6 +639,8 @@ if(BUILD_TESTING)
     add_executable(ProvinceEngineNeedsTests
         Tests/Gameplay/Characters/NeedsRulesTests.cpp
         Engine/Gameplay/Characters/NeedsTimeProcessor.cpp
+        Engine/Gameplay/Characters/CharacterEffectsSystem.cpp
+        Engine/Gameplay/Characters/CharacterRepository.cpp
         Engine/Gameplay/Characters/ProvinceNeedsRules.cpp
         Engine/Gameplay/Characters/ProvinceRestSystem.cpp
         Engine/Gameplay/Time/GameTimeCoordinator.cpp
