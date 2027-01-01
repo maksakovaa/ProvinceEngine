@@ -570,8 +570,19 @@ SaveSlotListResult SaveSlotManager::list(SaveSlotSortOrder order) const
         const auto& entry = *iterator;
         std::error_code entryError;
         const auto status = entry.symlink_status(entryError);
+        if (entryError == std::errc::no_such_file_or_directory)
+        {
+            // Atomic replacement may remove a temporary directory entry after
+            // the iterator observed it but before its status can be queried.
+            iterator.increment(error);
+            continue;
+        }
         if (entryError)
-            break;
+        {
+            return SaveSlotListResult(slotError(
+                SaveErrorCode::FileReadFailed, entry.path().string(),
+                "Directory entry could not be inspected: " + entryError.message()));
+        }
 
         if (std::filesystem::is_regular_file(status)
             && entry.path().extension() == ".sav")
