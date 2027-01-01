@@ -750,6 +750,12 @@ void testConcurrentSaveAndRemoveAreSerializedAcrossProcesses()
     DWORD saveExit = 1;
     GetExitCodeProcess(saver, &saveExit);
     CloseHandle(saver);
+    if (saveExit != 0)
+    {
+        std::ifstream diagnostic(saveReady.string() + ".result", std::ios::binary);
+        std::cerr << "Concurrent save child exit code: " << saveExit << '\\n'
+                  << std::string(std::istreambuf_iterator<char>(diagnostic), {}) << '\\n';
+    }
     require(saveExit == 0, "concurrent save succeeds");
     require(WaitForSingleObject(remover, 30000) == WAIT_OBJECT_0,
             "concurrent remove process completes");
@@ -759,9 +765,15 @@ void testConcurrentSaveAndRemoveAreSerializedAcrossProcesses()
     require(removeExit == 0, "concurrent remove succeeds");
 #else
     int saveStatus = 0, removeStatus = 0;
-    require(::waitpid(saver, &saveStatus, 0) == saver
-                && WIFEXITED(saveStatus) && WEXITSTATUS(saveStatus) == 0,
-            "concurrent save succeeds");
+    const bool saveCompleted = ::waitpid(saver, &saveStatus, 0) == saver
+        && WIFEXITED(saveStatus) && WEXITSTATUS(saveStatus) == 0;
+    if (!saveCompleted)
+    {
+        std::ifstream diagnostic(saveReady.string() + ".result", std::ios::binary);
+        std::cerr << "Concurrent save child status: " << saveStatus << '\\n'
+                  << std::string(std::istreambuf_iterator<char>(diagnostic), {}) << '\\n';
+    }
+    require(saveCompleted, "concurrent save succeeds");
     require(::waitpid(remover, &removeStatus, 0) == remover
                 && WIFEXITED(removeStatus) && WEXITSTATUS(removeStatus) == 0,
             "concurrent remove succeeds");
