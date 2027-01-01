@@ -30,6 +30,8 @@ std::string integrityMessage(GameStateIntegrityIssueType type)
         return "Invalid minute of day";
     case GameStateIntegrityIssueType::CharacterStateInvalid:
         return "Character state integrity violation";
+    case GameStateIntegrityIssueType::ActiveCharacterNotFound:
+        return "Active character does not exist";
     }
     return "Unknown integrity violation";
 }
