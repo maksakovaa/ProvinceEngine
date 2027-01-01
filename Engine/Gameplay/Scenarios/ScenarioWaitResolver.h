@@ -26,8 +26,8 @@ struct ScenarioResumeRequest
 struct ScenarioWaitResolutionInput
 {
     std::vector<ScenarioChoiceSelection> choices;
-    std::vector<std::string> continueInstanceIds;
     std::vector<std::string> events;
+    std::vector<std::string> continueInstanceIds;
 };
 
 class ScenarioWaitResolver final
