@@ -275,6 +275,20 @@ int runSlotCrashChild(int argc, char* argv[])
     };
 
     Fixture fixture(directory, std::move(hooks));
+    if (phase == "--race-save" || phase == "--race-remove")
+    {
+        { std::ofstream signal(ready, std::ios::binary); signal << "ready"; }
+        auto gate = directory / "race.go";
+        while (!std::filesystem::exists(gate))
+            std::this_thread::sleep_for(std::chrono::milliseconds(2));
+        if (phase == "--race-save")
+        {
+            GameState state;
+            state.world.currentLocationId = "race-save-committed";
+            return fixture.slots.save("race_slot", state).succeeded() ? 0 : 121;
+        }
+        return fixture.slots.remove("race_slot").succeeded() ? 0 : 122;
+    }
     if (phase == "--restore-lock-contender")
     {
         { std::ofstream signal(ready, std::ios::binary); signal << "ready"; }
@@ -663,6 +677,87 @@ void testConcurrentRestoreOperationsAreSerializedAcrossProcesses()
             "slot remains loadable after competing restore operations");
     require(restored.world.currentLocationId == "single-restored-state",
             "competing restores publish only the validated recovery state");
+}
+
+
+void testConcurrentSaveAndRemoveAreSerializedAcrossProcesses()
+{
+    TemporaryDirectory directory;
+    const auto saveDirectory = directory.path() / "saves";
+    const auto saveReady = directory.path() / "race-save.ready";
+    const auto removeReady = directory.path() / "race-remove.ready";
+    Fixture initial(saveDirectory);
+    GameState initialState;
+    initialState.world.currentLocationId = "initial-state";
+    require(initial.slots.create("race_slot", "Race slot", initialState).succeeded(),
+            "create initial slot for concurrent save/remove");
+
+    ChildProcess saver{}, remover{};
+    require(launchSlotCrash(saveDirectory, saveReady, "--race-save", saver),
+            "concurrent save process starts");
+    require(launchSlotCrash(saveDirectory, removeReady, "--race-remove", remover),
+            "concurrent remove process starts");
+
+    const auto waitReady = [](const std::filesystem::path& marker, ChildProcess child) {
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(30);
+        while (std::chrono::steady_clock::now() < deadline)
+        {
+            std::error_code error;
+            if (std::filesystem::file_size(marker, error) == 5 && !error) return true;
+#ifdef _WIN32
+            if (WaitForSingleObject(child, 0) == WAIT_OBJECT_0) return false;
+#else
+            int status = 0;
+            if (::waitpid(child, &status, WNOHANG) == child) return false;
+#endif
+            std::this_thread::sleep_for(std::chrono::milliseconds(2));
+        }
+        return false;
+    };
+    if (!waitReady(saveReady, saver) || !waitReady(removeReady, remover))
+    {
+        killChild(saver);
+        killChild(remover);
+        require(false, "concurrent save/remove processes reach the start gate");
+    }
+
+    { std::ofstream gate(directory.path() / "race.go", std::ios::binary); gate << "go"; }
+#ifdef _WIN32
+    require(WaitForSingleObject(saver, 30000) == WAIT_OBJECT_0,
+            "concurrent save process completes");
+    DWORD saveExit = 1;
+    GetExitCodeProcess(saver, &saveExit);
+    CloseHandle(saver);
+    require(saveExit == 0, "concurrent save succeeds");
+    require(WaitForSingleObject(remover, 30000) == WAIT_OBJECT_0,
+            "concurrent remove process completes");
+    DWORD removeExit = 1;
+    GetExitCodeProcess(remover, &removeExit);
+    CloseHandle(remover);
+    require(removeExit == 0, "concurrent remove succeeds");
+#else
+    int saveStatus = 0, removeStatus = 0;
+    require(::waitpid(saver, &saveStatus, 0) == saver
+                && WIFEXITED(saveStatus) && WEXITSTATUS(saveStatus) == 0,
+            "concurrent save succeeds");
+    require(::waitpid(remover, &removeStatus, 0) == remover
+                && WIFEXITED(removeStatus) && WEXITSTATUS(removeStatus) == 0,
+            "concurrent remove succeeds");
+#endif
+
+    Fixture verified(saveDirectory);
+    if (verified.slots.exists("race_slot"))
+    {
+        GameState finalState;
+        require(verified.slots.load("race_slot", finalState).succeeded(),
+                "slot left by concurrent save/remove remains loadable");
+        require(finalState.world.currentLocationId == "race-save-committed",
+                "concurrent save/remove never exposes a partial document");
+        SaveMetadata metadata;
+        require(verified.slots.readMetadata("race_slot", metadata).succeeded()
+                    && metadata.title == "Race slot",
+                "concurrent save/remove leaves consistent metadata");
+    }
 }
 
 void testSlotReadWaitsForConcurrentRestoreAcrossProcesses()
@@ -2370,7 +2465,9 @@ int main(int argc, char* argv[])
                      || std::string_view(argv[1]) == "--restore-metadata-contender"
                      || std::string_view(argv[1]) == "--restore-list-contender"
                      || std::string_view(argv[1]) == "--restore-info-contender"
-                      || std::string_view(argv[1]) == "--restore-diagnose-contender"))
+                      || std::string_view(argv[1]) == "--restore-diagnose-contender"
+                      || std::string_view(argv[1]) == "--race-save"
+                      || std::string_view(argv[1]) == "--race-remove"))
         return runSlotCrashChild(argc, argv);
 #ifdef _WIN32
     std::wstring executable(32768, L'\0');
@@ -2388,6 +2485,7 @@ int main(int argc, char* argv[])
     testSlotCrashAfterReplacementKeepsNewDocument();
     testRestoreCrashDuringPreservationCopyCanBeRetried();
     testConcurrentRestoreOperationsAreSerializedAcrossProcesses();
+    testConcurrentSaveAndRemoveAreSerializedAcrossProcesses();
     testSlotReadWaitsForConcurrentRestoreAcrossProcesses();
     testSlotDiagnosticWaitsForConcurrentRestoreAcrossProcesses();
     testSlotMetadataReadWaitsForConcurrentRestoreAcrossProcesses();
