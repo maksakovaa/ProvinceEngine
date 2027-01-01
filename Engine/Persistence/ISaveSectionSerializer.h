@@ -47,4 +47,22 @@ public:
         const SaveValue& value,
         GameState& state,
         SaveError& error) const = 0;
+
+    // Serializers may explicitly support older payload versions and migrate
+    // them into the current in-memory representation.
+    virtual bool supportsSchemaVersion(std::uint32_t version) const noexcept
+    {
+        return version == schemaVersion();
+    }
+
+    virtual bool deserializeVersioned(
+        const SaveValue& value,
+        std::uint32_t version,
+        GameState& state,
+        SaveError& error) const
+    {
+        if (!supportsSchemaVersion(version))
+            return false;
+        return deserialize(value, state, error);
+    }
 };
