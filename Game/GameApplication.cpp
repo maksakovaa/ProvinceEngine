@@ -597,6 +597,20 @@ ScenarioValidationSuiteFileResult GameApplication::loadScenarioValidationSuiteRe
     return ScenarioValidationSuiteReportFileStorage{}.read(path, output);
 }
 
+ScenarioValidationCiSummaryFileResult
+GameApplication::exportScenarioValidationCiSummary(
+    const std::filesystem::path& path,
+    std::size_t instructionBudgetPerEntry,
+    std::size_t maxPathsPerScenario,
+    bool requireCompleteCoverage) const
+{
+    const auto current = validateRegisteredScenarios(
+        instructionBudgetPerEntry, maxPathsPerScenario, requireCompleteCoverage);
+    const auto summary = ScenarioValidationCiSummaryAnalyzer{}.analyze(
+        m_scenarioValidationHistory, current);
+    return ScenarioValidationCiSummaryFileStorage{}.write(path, summary);
+}
+
 ScenarioValidationRegressionFileResult
 GameApplication::exportScenarioValidationRegressionAgainstBaseline(
     const std::filesystem::path& regressionPath,
