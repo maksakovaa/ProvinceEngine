@@ -72,6 +72,7 @@ add_executable(ProvinceEngine
     Engine/Gameplay/Characters/CharacterStateIntegrityValidator.cpp
     Engine/Persistence/GameState/GameStateIntegrityValidator.cpp
     Engine/Persistence/SaveManager.cpp
+    Engine/Persistence/SaveDocumentMigrationRegistry.cpp
     Engine/Persistence/SaveDocumentCodec.cpp
     Engine/Persistence/SaveFileStorage.cpp
     Engine/Persistence/SaveSystem.cpp
@@ -757,6 +758,26 @@ if(BUILD_TESTING)
         COMMAND ProvinceEngineSaveDocumentCodecTests
     )
 
+    add_executable(ProvinceEngineSaveDocumentMigrationRegistryTests
+        Tests/Persistence/SaveDocumentMigrationRegistryTests.cpp
+        Engine/Persistence/SaveDocumentMigrationRegistry.cpp
+    )
+
+    target_include_directories(ProvinceEngineSaveDocumentMigrationRegistryTests
+        PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}
+    )
+
+    target_link_libraries(ProvinceEngineSaveDocumentMigrationRegistryTests
+        PRIVATE
+            nlohmann_json::nlohmann_json
+    )
+
+    add_test(
+        NAME ProvinceEngineSaveDocumentMigrationRegistryTests
+        COMMAND ProvinceEngineSaveDocumentMigrationRegistryTests
+    )
+
     add_executable(ProvinceEngineSaveFileStorageTests
         Tests/Persistence/SaveFileStorageTests.cpp
         Engine/Persistence/SaveFileStorage.cpp
@@ -776,6 +797,7 @@ if(BUILD_TESTING)
         Tests/Persistence/SaveSystemTests.cpp
         Engine/Persistence/SaveSystem.cpp
         Engine/Persistence/SaveManager.cpp
+    Engine/Persistence/SaveDocumentMigrationRegistry.cpp
         Engine/Persistence/SaveDocumentCodec.cpp
         Engine/Persistence/SaveFileStorage.cpp
         Engine/Persistence/WorldSaveSerializer.cpp
@@ -868,6 +890,7 @@ if(BUILD_TESTING)
         Engine/Persistence/SaveSlotManager.cpp
         Engine/Persistence/SaveSystem.cpp
         Engine/Persistence/SaveManager.cpp
+    Engine/Persistence/SaveDocumentMigrationRegistry.cpp
         Engine/Persistence/SaveDocumentCodec.cpp
         Engine/Persistence/SaveFileStorage.cpp
         Engine/Persistence/WorldSaveSerializer.cpp
@@ -898,6 +921,7 @@ if(BUILD_TESTING)
         Tests/Persistence/SaveManagerTests.cpp
         Engine/Persistence/ScenarioSaveSerializer.cpp
         Engine/Persistence/SaveManager.cpp
+    Engine/Persistence/SaveDocumentMigrationRegistry.cpp
         Engine/Persistence/GameState/GameStateIntegrityValidator.cpp
         Engine/Gameplay/Characters/CharacterStateIntegrityValidator.cpp
     )
@@ -968,6 +992,7 @@ if(BUILD_TESTING)
         Engine/Gameplay/World/WorldService.cpp
         Engine/Persistence/GameState/GameStateIntegrityValidator.cpp
         Engine/Persistence/SaveManager.cpp
+    Engine/Persistence/SaveDocumentMigrationRegistry.cpp
         Engine/Persistence/SaveDocumentCodec.cpp
         Engine/Persistence/SaveFileStorage.cpp
         Engine/Persistence/SaveSystem.cpp
