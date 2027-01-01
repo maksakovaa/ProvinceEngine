@@ -504,6 +504,14 @@ SaveOperationResult SaveSlotManager::restoreSlotFromBackup(
         return slotError(SaveErrorCode::InvalidArgument, backupPath.string(),
                          "A slot cannot be restored from itself.");
 
+    // Recovery sources must be regular files, not symlinks or special files.
+    // This keeps recovery confined to an explicitly selected save document.
+    std::error_code sourceError;
+    const auto sourceStatus = std::filesystem::symlink_status(backupPath, sourceError);
+    if (sourceError || !std::filesystem::is_regular_file(sourceStatus))
+        return slotError(SaveErrorCode::InvalidArgument, backupPath.string(),
+                         "The recovery source must be an existing regular file.");
+
     // Validate the backup before touching the destination or creating a preservation copy.
     GameState backupProbe;
     const auto backupValidation = m_saveSystem.load(backupPath, backupProbe);
