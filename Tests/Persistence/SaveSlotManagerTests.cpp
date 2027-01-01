@@ -891,6 +891,11 @@ void testSlotListingAndInfoWaitForConcurrentRestoreAcrossProcesses(
     DWORD readerExit = 1;
     GetExitCodeProcess(reader, &readerExit);
     CloseHandle(reader);
+    if (readerExit != 0)
+    {
+        std::cerr << "Concurrent reader phase " << readerPhase
+                  << " exited with code " << readerExit << '\\n';
+    }
     require(readerExit == 0, "list/info reader observes committed slot metadata");
 #else
     int writerStatus = 0, readerStatus = 0;
