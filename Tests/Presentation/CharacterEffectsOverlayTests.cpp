@@ -44,6 +44,34 @@ void testItemsPreserveGameplayOrderAndValues()
             "permanent effects are represented without a countdown");
 }
 
+void testTooltipBoundsStayInsideViewport()
+{
+    const ScreenRect viewport{100, 50, 180, 90};
+    const ScreenRect rightIcon{112, 62, 32, 32};
+    const auto rightTooltip = CharacterEffectsOverlay::tooltipBounds(
+        viewport, rightIcon, 12);
+    require(rightTooltip.x >= viewport.x
+                && rightTooltip.right() <= viewport.right()
+                && rightTooltip.y >= viewport.y
+                && rightTooltip.bottom() <= viewport.bottom(),
+            "tooltip remains inside viewport near its right edge");
+
+    const ScreenRect lowerIcon{112, 100, 32, 32};
+    const auto lowerTooltip = CharacterEffectsOverlay::tooltipBounds(
+        viewport, lowerIcon, 80);
+    require(lowerTooltip.x >= viewport.x
+                && lowerTooltip.right() <= viewport.right()
+                && lowerTooltip.y >= viewport.y
+                && lowerTooltip.bottom() <= viewport.bottom(),
+            "long tooltip remains inside viewport near its lower edge");
+
+    const ScreenRect tinyViewport{4, 8, 20, 12};
+    const auto tinyTooltip = CharacterEffectsOverlay::tooltipBounds(
+        tinyViewport, {6, 9, 8, 8}, 100);
+    require(tinyTooltip.width == 20 && tinyTooltip.height == 12,
+            "tooltip is constrained to very small viewports");
+}
+
 void testViewportRelativeHitTestingAndVisibility()
 {
     const ScreenRect viewport{100, 50, 500, 400};
@@ -74,6 +102,7 @@ int main()
     testMetadataAndFallback();
     testItemsPreserveGameplayOrderAndValues();
     testViewportRelativeHitTestingAndVisibility();
+    testTooltipBoundsStayInsideViewport();
     std::cout << "All CharacterEffectsOverlay tests passed\n";
     return 0;
 }
