@@ -40,8 +40,11 @@ ScenarioValidationCiSummary ScenarioValidationCiSummaryAnalyzer::analyze(
         }
     }
 
+    const auto classifiedScenarioCount = result.passedCount
+        + result.partialWaitingCount + result.failedScenarioCount;
     const bool validationFailed = result.scenarioCount == 0
-        || result.failedScenarioCount != 0;
+        || result.failedScenarioCount != 0
+        || classifiedScenarioCount != result.scenarioCount;
     const bool newRegression = !result.newRegressions.empty()
         || !result.reappearedRegressions.empty();
 
