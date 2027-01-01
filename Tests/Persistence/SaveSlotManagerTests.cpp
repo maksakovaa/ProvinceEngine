@@ -18,6 +18,19 @@
 #include <memory>
 #include <string>
 #include <utility>
+#include <thread>
+
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#else
+#include <csignal>
+#include <sys/types.h>
+#include <sys/wait.h>
+#include <unistd.h>
+#endif
 
 namespace
 {
@@ -75,6 +88,216 @@ public:
     SaveSystem system;
     SaveSlotManager slots;
 };
+
+
+std::filesystem::path testExecutablePath;
+
+std::string encodePath(const std::filesystem::path& path)
+{
+    const auto value = path.u8string();
+    constexpr char digits[] = "0123456789ABCDEF";
+    std::string result;
+    for (char8_t ch : value)
+    {
+        const auto byte = static_cast<unsigned char>(ch);
+        result.push_back(digits[byte >> 4]);
+        result.push_back(digits[byte & 15]);
+    }
+    return result;
+}
+
+int hexValue(char c)
+{
+    if (c >= '0' && c <= '9') return c - '0';
+    if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+    if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+    return -1;
+}
+
+std::filesystem::path decodePath(std::string_view value)
+{
+    if (value.empty() || value.size() % 2) return {};
+    std::u8string result;
+    for (std::size_t i = 0; i < value.size(); i += 2)
+    {
+        const int hi = hexValue(value[i]), lo = hexValue(value[i + 1]);
+        if (hi < 0 || lo < 0) return {};
+        result.push_back(static_cast<char8_t>((hi << 4) | lo));
+    }
+    return std::filesystem::path(result);
+}
+
+int runSlotCrashChild(int argc, char* argv[])
+{
+    if (argc != 4) return 110;
+    const auto directory = decodePath(argv[2]);
+    const auto ready = decodePath(argv[3]);
+    if (directory.empty() || ready.empty()) return 111;
+
+    SaveFileStorageHooks hooks;
+    hooks.replaceFile = [ready, phase = std::string_view(argv[1])](
+        const std::filesystem::path& temporary,
+        const std::filesystem::path& target) {
+        if (phase == "--slot-crash-after")
+        {
+#ifdef _WIN32
+            if (!MoveFileExW(temporary.c_str(), target.c_str(),
+                    MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
+                return SaveOperationResult({SaveError{SaveErrorCode::FileWriteFailed,
+                    {}, target.string(), "Crash-test replacement failed."}});
+#else
+            std::error_code error;
+            std::filesystem::rename(temporary, target, error);
+            if (error)
+                return SaveOperationResult({SaveError{SaveErrorCode::FileWriteFailed,
+                    {}, target.string(), error.message()}});
+#endif
+        }
+        {
+            std::ofstream signal(ready, std::ios::binary);
+            signal << "ready";
+            signal.close();
+            if (!signal.good())
+                return SaveOperationResult({SaveError{SaveErrorCode::FileWriteFailed,
+                    {}, ready.string(), "Could not signal crash boundary."}});
+        }
+        while (true) std::this_thread::sleep_for(std::chrono::seconds(1));
+        return SaveOperationResult{};
+    };
+
+    Fixture fixture(directory, std::move(hooks));
+    GameState replacement;
+    replacement.world.currentLocationId = "new-location";
+    return fixture.slots.save("slot_crash", replacement).succeeded() ? 0 : 112;
+}
+
+#ifdef _WIN32
+using ChildProcess = HANDLE;
+std::wstring quoteArgument(const std::wstring& value)
+{
+    std::wstring out = L"\"";
+    std::size_t slashes = 0;
+    for (wchar_t ch : value)
+    {
+        if (ch == L'\\') { ++slashes; continue; }
+        if (ch == L'"') { out.append(slashes * 2 + 1, L'\\'); out.push_back(ch); }
+        else { out.append(slashes, L'\\'); out.push_back(ch); }
+        slashes = 0;
+    }
+    out.append(slashes * 2, L'\\');
+    out.push_back(L'"');
+    return out;
+}
+bool launchSlotCrash(const std::filesystem::path& directory,
+                     const std::filesystem::path& ready,
+                     std::string_view phase, ChildProcess& child)
+{
+    std::wstring command = quoteArgument(testExecutablePath.native());
+    for (const auto& arg : {phase, std::string_view(encodePath(directory)),
+                            std::string_view(encodePath(ready))})
+    {
+        command.push_back(L' ');
+        for (char ch : arg) command.push_back(static_cast<wchar_t>(ch));
+    }
+    STARTUPINFOW startup{}; startup.cb = sizeof(startup);
+    PROCESS_INFORMATION info{};
+    if (!CreateProcessW(testExecutablePath.c_str(), command.data(), nullptr, nullptr,
+                        FALSE, CREATE_NO_WINDOW, nullptr, nullptr, &startup, &info))
+        return false;
+    CloseHandle(info.hThread); child = info.hProcess; return true;
+}
+void killChild(ChildProcess child)
+{
+    TerminateProcess(child, 137);
+    WaitForSingleObject(child, INFINITE);
+    CloseHandle(child);
+}
+#else
+using ChildProcess = pid_t;
+bool launchSlotCrash(const std::filesystem::path& directory,
+                     const std::filesystem::path& ready,
+                     std::string_view phase, ChildProcess& child)
+{
+    const pid_t pid = ::fork();
+    if (pid < 0) return false;
+    if (pid == 0)
+    {
+        const auto exe = testExecutablePath.string();
+        const auto dir = encodePath(directory), signal = encodePath(ready);
+        const std::string mode(phase);
+        char* args[] = {const_cast<char*>(exe.c_str()),
+            const_cast<char*>(mode.c_str()), const_cast<char*>(dir.c_str()),
+            const_cast<char*>(signal.c_str()), nullptr};
+        ::execv(exe.c_str(), args);
+        ::_exit(127);
+    }
+    child = pid; return true;
+}
+void killChild(ChildProcess child)
+{
+    ::kill(child, SIGKILL);
+    int status = 0;
+    while (::waitpid(child, &status, 0) < 0) {}
+}
+#endif
+
+void testSlotCrashRecovery(std::string_view phase)
+{
+    TemporaryDirectory directory;
+    const auto saveDirectory = directory.path() / "saves";
+    const auto ready = directory.path() / "child.ready";
+    Fixture initial(saveDirectory);
+    GameState original;
+    original.world.currentLocationId = "old-location";
+    require(initial.slots.create("slot_crash", "Stable title", original).succeeded(),
+            "initial slot with metadata is committed");
+
+    ChildProcess child{};
+    require(launchSlotCrash(saveDirectory, ready, phase, child),
+            "SaveSlotManager crash child starts");
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(30);
+    bool reached = false;
+    while (std::chrono::steady_clock::now() < deadline)
+    {
+        std::error_code error;
+        if (std::filesystem::file_size(ready, error) == 5 && !error)
+        { reached = true; break; }
+        std::this_thread::sleep_for(std::chrono::milliseconds(2));
+    }
+    if (!reached)
+    {
+        killChild(child);
+        require(false, "child reaches SaveSlotManager replacement boundary");
+    }
+    killChild(child);
+
+    Fixture recovered(saveDirectory);
+    GameState state;
+    require(recovered.slots.load("slot_crash", state).succeeded(),
+            "slot remains loadable after process termination");
+    SaveMetadata metadata;
+    require(recovered.slots.readMetadata("slot_crash", metadata).succeeded(),
+            "slot metadata remains readable after process termination");
+    require(metadata.title == "Stable title",
+            "slot metadata title remains consistent across crash");
+
+    if (phase == "--slot-crash-before")
+        require(state.world.currentLocationId == "old-location",
+                "crash before replacement preserves old slot state");
+    else
+        require(state.world.currentLocationId == "new-location",
+                "crash after replacement exposes complete new slot state");
+}
+
+void testSlotCrashBeforeReplacementPreservesOldDocument()
+{
+    testSlotCrashRecovery("--slot-crash-before");
+}
+
+void testSlotCrashAfterReplacementKeepsNewDocument()
+{
+    testSlotCrashRecovery("--slot-crash-after");
+}
 
 void testSaveLoadAndOverwriteMetadata()
 {
@@ -564,8 +787,25 @@ void testInvalidSlotLoadAndRemove()
 }
 }
 
-int main()
+int main(int argc, char* argv[])
 {
+    if (argc > 1 && (std::string_view(argv[1]) == "--slot-crash-before"
+                     || std::string_view(argv[1]) == "--slot-crash-after"))
+        return runSlotCrashChild(argc, argv);
+#ifdef _WIN32
+    std::wstring executable(32768, L'\\0');
+    const DWORD length = GetModuleFileNameW(nullptr, executable.data(),
+                                            static_cast<DWORD>(executable.size()));
+    if (length == 0 || length >= executable.size()) return 120;
+    executable.resize(length);
+    testExecutablePath = std::filesystem::path(executable);
+#else
+    std::error_code executableError;
+    testExecutablePath = std::filesystem::absolute(argv[0], executableError);
+    if (executableError) testExecutablePath = argv[0];
+#endif
+    testSlotCrashBeforeReplacementPreservesOldDocument();
+    testSlotCrashAfterReplacementKeepsNewDocument();
     testSaveLoadAndOverwriteMetadata();
     testRenamePreservesSaveDates();
     testLegacySaveIsListedAndCanBeRenamed();
