@@ -189,6 +189,26 @@ int runSlotCrashChild(int argc, char* argv[])
         if (phase == "--restore-backup-create-crash")
             return SaveOperationResult{};
 
+        // The lock-hold phase pauses only during file sync. Once released,
+        // both the preservation copy and restored slot must use a real atomic
+        // replacement so the first process can finish and release its lock.
+        if (phase == "--restore-lock-hold")
+        {
+#ifdef _WIN32
+            if (!MoveFileExW(temporary.c_str(), target.c_str(),
+                    MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
+                return SaveOperationResult({SaveError{SaveErrorCode::FileWriteFailed,
+                    {}, target.string(), "Lock-test replacement failed."}});
+#else
+            std::error_code error;
+            std::filesystem::rename(temporary, target, error);
+            if (error)
+                return SaveOperationResult({SaveError{SaveErrorCode::FileWriteFailed,
+                    {}, target.string(), error.message()}});
+#endif
+            return SaveOperationResult{};
+        }
+
         // The pre-restore preservation copy must complete before the crash
         // hook pauses the subsequent replacement of the actual slot.
         const bool isPreservationCopy =
