@@ -97,3 +97,12 @@ CI workflow: load the baseline suite report, load existing history when present,
 validate the current registered scenarios, compare against the baseline, append
 the revision lifecycle events, and persist the updated history. A failed
 write restores the in-memory history snapshot.
+
+
+## CI summary
+
+The final CI artifact is described in [scenario-validation-ci-summary.md](scenario-validation-ci-summary.md).
+It combines the current offline suite result with the lifecycle history for the latest
+recorded revision. New and reappeared regressions fail the build; existing active
+regressions and externally waiting scenarios produce warnings; a fully passing
+suite with no active regressions produces a passed result.
