@@ -53,6 +53,7 @@ std::string ScenarioValidationHistoryJsonExporter::exportHistory(
         {"formatVersion", 1},
         {"activeIssueCount", history.activeIssueCount()},
         {"recordCount", history.records().size()},
+        {"lastRevision", history.lastRevision()},
         {"records", nlohmann::json::array()},
         {"updates", nlohmann::json::array()}
     };
