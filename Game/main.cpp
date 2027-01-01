@@ -28,7 +28,8 @@ bool configureProvinceContent(GameApplication& application)
             {"decline", "Пройти мимо", true, std::nullopt}
         }
     });
-    if (choiceStatus != ChoiceRegistrationStatus::Registered)
+    if (choiceStatus != ChoiceRegistrationStatus::Registered
+        || !application.initializeScenarioContent())
         return false;
 
     std::vector<ScenarioTransitionSignal> signals;
