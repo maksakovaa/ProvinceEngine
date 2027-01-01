@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CharacterAttributes.h"
+#include "CharacterClothingState.h"
 #include "CharacterCondition.h"
 #include "CharacterIdentity.h"
 #include "CharacterNeeds.h"
@@ -15,6 +16,7 @@ struct CharacterData
 {
     CharacterIdentity identity;
     CharacterAttributes attributes;
+    CharacterClothingState clothing;
     CharacterNeeds needs;
     CharacterNeedsProgress needsProgress;
     CharacterRestState rest;
