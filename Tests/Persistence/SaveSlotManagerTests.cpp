@@ -400,7 +400,7 @@ void testRestoreCrashRecovery(std::string_view phase)
                            std::istreambuf_iterator<char>());
     };
     require(readBytes(preserved) == damaged,
-            "pre-restore copy is durable and byte-identical after process crash");
+            "completed pre-restore copy remains byte-identical after process crash");
 
     Fixture recovered(saveDirectory);
     GameState state;
