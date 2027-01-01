@@ -1,34 +1,44 @@
 # Scenario dialogue runtime
 
-A dialogue line is an explicit scenario instruction. It is not a choice set and
-does not consume a gameplay choice.
+# Scenario text: narration and dialogue
 
-A C++ fragment can suspend at a line:
+Scenario text is represented by `ScenarioTextLine` values inside a
+`ShowTextSequenceInstruction`.
+
+Each line has an explicit kind:
+- `Narration`: descriptive text without a speaker.
+- `Dialogue`: a character's line with a required speaker name.
+
+Example:
 
 ```cpp
 ScenarioTask greeting(ScriptExecutionContext)
 {
-    co_yield WaitForContinueInstruction{
-        "A stranger approaches and begins speaking.",
+    co_yield ShowTextSequenceInstruction{
+        {
+            {ScenarioTextKind::Narration, {}, "The street is quiet."},
+            {ScenarioTextKind::Dialogue, "Stranger", "Could you help me?"},
+            {ScenarioTextKind::Narration, {}, "The stranger waits."}
+        },
         "after_greeting"
     };
 }
 ```
 
-The runner stores a `ContinueWait` in `GameState`, including the text and
-continuation fragment. The presentation layer reads it through
-`GameApplication::currentScenarioDialogue()` and submits
-`ContinueScenarioAction{instanceId}` when the player confirms.
+The runner stores a `ContinueWait` in `GameState`. It contains the complete
+sequence, current line index, and continuation fragment. Each player
+confirmation advances exactly one line. Intermediate confirmations do not
+resume the scenario coroutine; the final confirmation advances to the
+continuation fragment and exposes `ScenarioResumeInput` with reason
+`PlayerContinue`.
 
-The action is validated against the instance's current wait state. The
-application queues the continue signal; the normal scenario execution cycle
-resolves it, advances to the continuation fragment, and exposes a
-`ScenarioResumeInput` with reason `PlayerContinue` and an empty payload.
+The sequence and its current index are serialized. Loading a save restores
+the exact line, speaker, and position. The legacy single-text `continue`
+wait format remains readable and is interpreted as one narration line.
 
-Dialogue wait state and pending resume input are serialized with scenario
-state. Loading a save restores the same visible line and continuation point.
-Coroutine frames are still transient and are never serialized.
+The presentation layer reads the active line through
+`GameApplication::currentScenarioText()` and submits
+`ContinueScenarioAction{instanceId}` when the player confirms. The SDL
+prototype labels narration separately and displays the speaker for dialogue.
+These presentation details are independent of gameplay execution.
 
-The SDL prototype currently uses ENTER to continue. This input is presentation
-behavior; the instruction, wait state, action, and resolver are independent
-of SDL.
