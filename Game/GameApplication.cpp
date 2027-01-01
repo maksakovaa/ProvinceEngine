@@ -22,6 +22,107 @@
 #include <utility>
 #include <variant>
 #include <type_traits>
+#include <string_view>
+
+namespace
+{
+std::string toDebugAscii(std::string_view text)
+{
+    std::string result;
+    result.reserve(text.size());
+
+    const auto appendCyrillic = [&result](std::uint32_t codepoint)
+    {
+        switch (codepoint)
+        {
+        case 0x0410: case 0x0430: result += "a"; break;
+        case 0x0411: case 0x0431: result += "b"; break;
+        case 0x0412: case 0x0432: result += "v"; break;
+        case 0x0413: case 0x0433: result += "g"; break;
+        case 0x0414: case 0x0434: result += "d"; break;
+        case 0x0415: case 0x0435: result += "e"; break;
+        case 0x0401: case 0x0451: result += "yo"; break;
+        case 0x0416: case 0x0436: result += "zh"; break;
+        case 0x0417: case 0x0437: result += "z"; break;
+        case 0x0418: case 0x0438: result += "i"; break;
+        case 0x0419: case 0x0439: result += "y"; break;
+        case 0x041A: case 0x043A: result += "k"; break;
+        case 0x041B: case 0x043B: result += "l"; break;
+        case 0x041C: case 0x043C: result += "m"; break;
+        case 0x041D: case 0x043D: result += "n"; break;
+        case 0x041E: case 0x043E: result += "o"; break;
+        case 0x041F: case 0x043F: result += "p"; break;
+        case 0x0420: case 0x0440: result += "r"; break;
+        case 0x0421: case 0x0441: result += "s"; break;
+        case 0x0422: case 0x0442: result += "t"; break;
+        case 0x0423: case 0x0443: result += "u"; break;
+        case 0x0424: case 0x0444: result += "f"; break;
+        case 0x0425: case 0x0445: result += "kh"; break;
+        case 0x0426: case 0x0446: result += "ts"; break;
+        case 0x0427: case 0x0447: result += "ch"; break;
+        case 0x0428: case 0x0448: result += "sh"; break;
+        case 0x0429: case 0x0449: result += "shch"; break;
+        case 0x042B: case 0x044B: result += "y"; break;
+        case 0x042D: case 0x044D: result += "e"; break;
+        case 0x042E: case 0x044E: result += "yu"; break;
+        case 0x042F: case 0x044F: result += "ya"; break;
+        case 0x042C: case 0x044C: case 0x042A: case 0x044A: break;
+        default: result += "?"; break;
+        }
+    };
+
+    for (std::size_t i = 0; i < text.size();)
+    {
+        const auto first = static_cast<unsigned char>(text[i]);
+        if (first < 0x80)
+        {
+            result.push_back(static_cast<char>(first));
+            ++i;
+            continue;
+        }
+
+        std::uint32_t codepoint = 0;
+        std::size_t length = 0;
+        if ((first & 0xE0) == 0xC0 && i + 1 < text.size())
+        {
+            codepoint = first & 0x1F;
+            length = 2;
+        }
+        else if ((first & 0xF0) == 0xE0 && i + 2 < text.size())
+        {
+            codepoint = first & 0x0F;
+            length = 3;
+        }
+        else
+        {
+            result += "?";
+            ++i;
+            continue;
+        }
+
+        bool valid = true;
+        for (std::size_t j = 1; j < length; ++j)
+        {
+            const auto next = static_cast<unsigned char>(text[i + j]);
+            if ((next & 0xC0) != 0x80)
+            {
+                valid = false;
+                break;
+            }
+            codepoint = (codepoint << 6) | (next & 0x3F);
+        }
+
+        if (valid)
+            appendCyrillic(codepoint);
+        else
+            result += "?";
+        i += valid ? length : 1;
+    }
+
+    return result;
+}
+}
+
 
 GameApplication::GameApplication(std::filesystem::path saveDirectory)
     : m_worldService(m_gameState.world)
@@ -284,6 +385,31 @@ ChoiceAvailabilityResult GameApplication::availableChoiceOptions(
         *instance,
         choiceSetId,
         *m_choiceAvailabilityEvaluator);
+}
+
+std::optional<ScenarioChoicePresentation> GameApplication::currentScenarioChoice() const
+{
+    for (const auto& instance : m_gameState.scenarios.instances)
+    {
+        const auto* wait = std::get_if<PlayerChoiceWait>(&instance.waitState);
+        if (!wait)
+            continue;
+
+        ScenarioChoicePresentation presentation;
+        presentation.instanceId = instance.instanceId;
+        presentation.scenarioId = instance.scenarioId;
+        presentation.choiceSetId = wait->choiceSetId;
+        presentation.resumePointId = wait->resumePointId;
+
+        const auto available = availableChoiceOptions(
+            instance.instanceId, wait->choiceSetId);
+        if (available.succeeded())
+            presentation.options = available.options;
+
+        return presentation;
+    }
+
+    return std::nullopt;
 }
 
 bool GameApplication::queueScenarioEvent(std::string eventId)
@@ -983,7 +1109,89 @@ void GameApplication::processEvents()
     while (SDL_PollEvent(&event))
     {
         if (event.type == SDL_EVENT_QUIT)
+        {
             m_gameLoop.stop();
+        }
+        else if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat)
+        {
+            handleChoiceKey(event.key.key);
+        }
+    }
+}
+
+void GameApplication::synchronizeChoiceSelection(
+    const ScenarioChoicePresentation& presentation)
+{
+    if (m_choiceSelectionInstanceId != presentation.instanceId
+        || m_choiceSelectionSetId != presentation.choiceSetId
+        || m_choiceSelectionResumePointId != presentation.resumePointId)
+    {
+        m_choiceSelectionInstanceId = presentation.instanceId;
+        m_choiceSelectionSetId = presentation.choiceSetId;
+        m_choiceSelectionResumePointId = presentation.resumePointId;
+        m_selectedChoiceIndex = 0;
+        m_choiceInputPending = false;
+    }
+
+    if (presentation.options.empty())
+        m_selectedChoiceIndex = 0;
+    else if (m_selectedChoiceIndex >= presentation.options.size())
+        m_selectedChoiceIndex = presentation.options.size() - 1;
+
+    if (m_choiceInputPending
+        && (m_choiceInputPendingInstanceId != presentation.instanceId
+            || m_choiceInputPendingSetId != presentation.choiceSetId
+            || m_choiceInputPendingResumePointId != presentation.resumePointId))
+        m_choiceInputPending = false;
+}
+
+void GameApplication::handleChoiceKey(SDL_Keycode key)
+{
+    const auto presentation = currentScenarioChoice();
+    if (!presentation)
+        return;
+
+    synchronizeChoiceSelection(*presentation);
+    if (presentation->options.empty() || m_choiceInputPending)
+        return;
+
+    if (key == SDLK_UP)
+    {
+        m_selectedChoiceIndex = m_selectedChoiceIndex == 0
+            ? presentation->options.size() - 1
+            : m_selectedChoiceIndex - 1;
+        m_choiceStatusMessage.clear();
+        return;
+    }
+
+    if (key == SDLK_DOWN)
+    {
+        m_selectedChoiceIndex =
+            (m_selectedChoiceIndex + 1) % presentation->options.size();
+        m_choiceStatusMessage.clear();
+        return;
+    }
+
+    if (key != SDLK_RETURN && key != SDLK_KP_ENTER)
+        return;
+
+    const auto& selected = presentation->options[m_selectedChoiceIndex];
+    const auto result = dispatchPlayerAction(SelectScenarioOptionAction{
+        presentation->instanceId,
+        presentation->choiceSetId,
+        selected.optionId});
+
+    if (result.accepted())
+    {
+        m_choiceInputPending = true;
+        m_choiceInputPendingInstanceId = presentation->instanceId;
+        m_choiceInputPendingSetId = presentation->choiceSetId;
+        m_choiceInputPendingResumePointId = presentation->resumePointId;
+        m_choiceStatusMessage = "Choice submitted";
+    }
+    else
+    {
+        m_choiceStatusMessage = "Choice rejected; refresh and try again";
     }
 }
 
@@ -993,6 +1201,23 @@ void GameApplication::update(double deltaTime)
     // Time waits are resolved against GameState after gameplay advances time.
     (void)deltaTime;
     processScenarios();
+
+    const auto presentation = currentScenarioChoice();
+    if (!presentation)
+    {
+        m_choiceInputPending = false;
+        m_choiceInputPendingInstanceId.clear();
+        m_choiceInputPendingSetId.clear();
+        m_choiceInputPendingResumePointId.clear();
+        m_choiceSelectionInstanceId.clear();
+        m_choiceSelectionSetId.clear();
+        m_choiceSelectionResumePointId.clear();
+        m_selectedChoiceIndex = 0;
+    }
+    else
+    {
+        synchronizeChoiceSelection(*presentation);
+    }
 }
 
 void GameApplication::resetScenarioDispatchStateAfterLoad()
@@ -1013,6 +1238,68 @@ void GameApplication::resetScenarioDispatchStateAfterLoad()
 
 void GameApplication::render()
 {
+    auto* renderer = m_platform.renderer();
+    if (!renderer)
+        return;
+
+    SDL_SetRenderDrawColor(renderer, 18, 22, 30, 255);
+    SDL_RenderClear(renderer);
+
+    const auto presentation = currentScenarioChoice();
+    SDL_SetRenderDrawColor(renderer, 225, 230, 238, 255);
+    SDL_RenderDebugText(renderer, 24.0f, 24.0f, "PROVINCE ENGINE");
+    SDL_RenderDebugText(renderer, 24.0f, 44.0f, "Scenario choice prototype");
+    SDL_RenderDebugText(renderer, 24.0f, 68.0f, "Use UP/DOWN to select, ENTER to confirm.");
+
+    if (!presentation)
+    {
+        SDL_RenderDebugText(renderer, 24.0f, 116.0f, "Waiting for scenario...");
+    }
+    else
+    {
+        synchronizeChoiceSelection(*presentation);
+        const auto heading = "Choice: " + toDebugAscii(presentation->choiceSetId);
+        SDL_RenderDebugText(renderer, 24.0f, 112.0f, heading.c_str());
+
+        if (presentation->options.empty())
+        {
+            SDL_RenderDebugText(
+                renderer, 24.0f, 144.0f,
+                "No options are currently available.");
+        }
+        else
+        {
+            float y = 152.0f;
+            for (std::size_t i = 0; i < presentation->options.size(); ++i)
+            {
+                if (i == m_selectedChoiceIndex)
+                {
+                    SDL_FRect highlight{20.0f, y - 3.0f, 600.0f, 18.0f};
+                    SDL_SetRenderDrawColor(renderer, 48, 66, 92, 255);
+                    SDL_RenderFillRect(renderer, &highlight);
+                    SDL_SetRenderDrawColor(renderer, 255, 255, 255, 255);
+                }
+                else
+                {
+                    SDL_SetRenderDrawColor(renderer, 185, 195, 208, 255);
+                }
+
+                const auto line = std::to_string(i + 1) + ". "
+                    + toDebugAscii(presentation->options[i].text);
+                SDL_RenderDebugText(renderer, 28.0f, y, line.c_str());
+                y += 28.0f;
+            }
+        }
+    }
+
+    if (!m_choiceStatusMessage.empty())
+    {
+        SDL_SetRenderDrawColor(renderer, 180, 205, 230, 255);
+        const auto status = toDebugAscii(m_choiceStatusMessage);
+        SDL_RenderDebugText(renderer, 24.0f, 650.0f, status.c_str());
+    }
+
+    SDL_RenderPresent(renderer);
 }
 
 void GameApplication::shutdown()
