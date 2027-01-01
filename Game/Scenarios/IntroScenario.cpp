@@ -8,7 +8,10 @@ namespace
 {
 ScenarioTask introStart(ScriptExecutionContext)
 {
-    co_yield ContinueInstruction{"decision"};
+    co_yield WaitForContinueInstruction{
+        "На тихой улице незнакомец останавливается рядом и обращается к вам.",
+        "decision"
+    };
 }
 
 ScenarioTask introDecision(ScriptExecutionContext)
