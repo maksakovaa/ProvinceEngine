@@ -2,6 +2,7 @@
 
 #include "ScenarioValidationSuiteReport.h"
 
+#include <algorithm>
 #include <string>
 #include <vector>
 
@@ -35,7 +36,27 @@ struct ScenarioValidationRegressionReport
     std::size_t baselineScenarioCount = 0;
     std::size_t currentScenarioCount = 0;
 
-    bool hasRegressions() const noexcept { return !regressions.empty(); }
+    bool hasRegressions() const noexcept
+    {
+        return std::any_of(regressions.begin(), regressions.end(), [](const auto& item) {
+            switch (item.kind)
+            {
+            case ScenarioValidationRegressionKind::ScenarioRemoved:
+            case ScenarioValidationRegressionKind::StatusWorsened:
+            case ScenarioValidationRegressionKind::FragmentCoverageDecreased:
+            case ScenarioValidationRegressionKind::TransitionCoverageDecreased:
+            case ScenarioValidationRegressionKind::FragmentNoLongerObserved:
+            case ScenarioValidationRegressionKind::TransitionNoLongerObserved:
+            case ScenarioValidationRegressionKind::NewGraphDiagnostic:
+                return true;
+            case ScenarioValidationRegressionKind::ScenarioAdded:
+            case ScenarioValidationRegressionKind::StatusImproved:
+            case ScenarioValidationRegressionKind::ResolvedGraphDiagnostic:
+                return false;
+            }
+            return false;
+        });
+    }
 };
 
 class ScenarioValidationRegressionAnalyzer final
