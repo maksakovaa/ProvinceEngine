@@ -34,9 +34,10 @@ struct ScenarioGraphPathGenerationResult
     }
 };
 
-// Builds deterministic shortest test paths from each entry to every declared
-// transition and terminal. Externally gated transitions are supplied with
-// event/choice/time signal batches; ordinary Continue edges need no binding.
+// Builds deterministic test paths from each entry through every declared edge
+// to each reachable terminal. This keeps generated validation runs complete
+// instead of intentionally stopping at intermediate wait states. Externally
+// gated transitions are supplied with event/choice/time signal batches.
 class ScenarioGraphPathGenerator final
 {
 public:
