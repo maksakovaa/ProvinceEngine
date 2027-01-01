@@ -96,6 +96,26 @@ void testEventsReleaseAllMatchingInstancesInStableOrder()
     require(ready[0].payload == "door_opened");
 }
 
+void testDialogueWaitRequiresExplicitContinueSignal()
+{
+    GameState state;
+    state.scenarios.instances.push_back(
+        makeInstance("dialogue", ContinueWait{"A line of dialogue.", "after_line"}));
+    ScenarioWaitResolutionInput input;
+
+    require(ScenarioWaitResolver{}.resolve(state, input).empty());
+    input.continueInstanceIds.push_back("another");
+    require(ScenarioWaitResolver{}.resolve(state, input).empty());
+    input.continueInstanceIds.push_back("dialogue");
+
+    const auto ready = ScenarioWaitResolver{}.resolve(state, input);
+    require(ready.size() == 1);
+    require(ready[0].instanceId == "dialogue");
+    require(ready[0].resumePointId == "after_line");
+    require(ready[0].reason == ScenarioResumeReason::PlayerContinue);
+    require(ready[0].payload.empty());
+}
+
 void testResolverDoesNotMutateState()
 {
     GameState state;
@@ -128,5 +148,6 @@ int main()
     testGameTimeUsesAbsoluteMinutesAndInclusiveBoundary();
     testInvalidTimeDoesNotReleaseTimeWaits();
     testEventsReleaseAllMatchingInstancesInStableOrder();
+    testDialogueWaitRequiresExplicitContinueSignal();
     testResolverDoesNotMutateState();
 }
