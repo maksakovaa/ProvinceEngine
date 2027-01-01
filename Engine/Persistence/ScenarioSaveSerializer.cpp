@@ -194,6 +194,18 @@ bool encodeWaitState(const ScenarioWaitState& waitState, Json& output)
         return true;
     }
 
+    if (const auto* dialogue = std::get_if<ContinueWait>(&waitState))
+    {
+        if (dialogue->text.empty() || dialogue->resumePointId.empty())
+            return false;
+        output = {
+            {"kind", "continue"},
+            {"text", dialogue->text},
+            {"resumePointId", dialogue->resumePointId}
+        };
+        return true;
+    }
+
     if (const auto* time = std::get_if<GameTimeWait>(&waitState))
     {
         if (time->targetGameMinute < 0 || time->resumePointId.empty())
@@ -246,6 +258,21 @@ bool decodeWaitState(
         };
         if (wait.choiceSetId.empty() || wait.resumePointId.empty())
             return fail(error, path, "Player-choice wait identifiers must not be empty");
+        output = std::move(wait);
+        return true;
+    }
+
+    if (kind == "continue")
+    {
+        if (!input.contains("text") || !input.at("text").is_string()
+            || !input.contains("resumePointId") || !input.at("resumePointId").is_string())
+            return fail(error, path, "Invalid dialogue wait state");
+        ContinueWait wait{
+            input.at("text").get<std::string>(),
+            input.at("resumePointId").get<std::string>()
+        };
+        if (wait.text.empty() || wait.resumePointId.empty())
+            return fail(error, path, "Dialogue wait values must not be empty");
         output = std::move(wait);
         return true;
     }
@@ -312,14 +339,17 @@ bool encodeResumeInput(const std::optional<ScenarioResumeInput>& input, Json& ou
     switch (input->reason)
     {
     case ScenarioResumeReason::PlayerChoice: reason = "player_choice"; break;
+    case ScenarioResumeReason::PlayerContinue: reason = "player_continue"; break;
     case ScenarioResumeReason::GameTime: reason = "game_time"; break;
     case ScenarioResumeReason::Event: reason = "event"; break;
     }
     if (!reason)
         return false;
 
-    if ((input->reason == ScenarioResumeReason::GameTime && !input->payload.empty())
-        || (input->reason != ScenarioResumeReason::GameTime && input->payload.empty()))
+    if ((input->reason == ScenarioResumeReason::GameTime
+            || input->reason == ScenarioResumeReason::PlayerContinue)
+            ? !input->payload.empty()
+            : input->payload.empty())
         return false;
 
     output = {{"reason", reason}, {"payload", input->payload}};
@@ -345,13 +375,16 @@ bool decodeResumeInput(
     const auto reasonText = input.at("reason").get<std::string>();
     ScenarioResumeReason reason;
     if (reasonText == "player_choice") reason = ScenarioResumeReason::PlayerChoice;
+    else if (reasonText == "player_continue") reason = ScenarioResumeReason::PlayerContinue;
     else if (reasonText == "game_time") reason = ScenarioResumeReason::GameTime;
     else if (reasonText == "event") reason = ScenarioResumeReason::Event;
     else return fail(error, path + ".reason", "Unknown scenario resume reason");
 
     auto payload = input.at("payload").get<std::string>();
-    if ((reason == ScenarioResumeReason::GameTime && !payload.empty())
-        || (reason != ScenarioResumeReason::GameTime && payload.empty()))
+    if ((reason == ScenarioResumeReason::GameTime
+            || reason == ScenarioResumeReason::PlayerContinue)
+            ? !payload.empty()
+            : payload.empty())
         return fail(error, path, "Scenario resume payload is inconsistent with its reason");
 
     output = ScenarioResumeInput{reason, std::move(payload)};
