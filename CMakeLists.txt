@@ -357,9 +357,6 @@ if(BUILD_TESTING)
         Engine/Gameplay/Scenarios/ScenarioValidationHistoryJsonLoader.cpp
         Engine/Gameplay/Scenarios/ScenarioValidationHistoryFileStorage.cpp
         Engine/Persistence/SaveFileStorage.cpp
-        Engine/Gameplay/Scenarios/ScenarioValidationHistoryJsonLoader.cpp
-        Engine/Gameplay/Scenarios/ScenarioValidationHistoryFileStorage.cpp
-        Engine/Gameplay/Scenarios/ScenarioValidationHistoryJsonExporter.cpp
     )
 
     target_include_directories(ProvinceEngineScenarioValidationHistoryTests
@@ -917,6 +914,9 @@ if(BUILD_TESTING)
         Engine/Gameplay/Scenarios/ScenarioValidationRegressionJsonExporter.cpp
         Engine/Gameplay/Scenarios/ScenarioValidationRegressionReportFileStorage.cpp
         Engine/Gameplay/Scenarios/ScenarioValidationHistory.cpp
+        Engine/Gameplay/Scenarios/ScenarioValidationHistoryJsonExporter.cpp
+        Engine/Gameplay/Scenarios/ScenarioValidationHistoryJsonLoader.cpp
+        Engine/Gameplay/Scenarios/ScenarioValidationHistoryFileStorage.cpp
         Engine/Core/GameLoop/GameLoop.cpp
         Engine/Gameplay/Characters/CharacterRepository.cpp
         Engine/Gameplay/Characters/CharacterRelationshipsRepository.cpp
