@@ -26,3 +26,10 @@ The SaveFileStorage test suite verifies that an orphaned temporary file cannot r
 ## Damaged-save diagnostics
 
 SaveSlotManager provides `diagnoseSlot`, which runs the normal load and validation pipeline against an isolated temporary `GameState`. A healthy slot returns success; a damaged slot returns the original structured `SaveError` entries, including error code, section ID where applicable, file path, and diagnostic message. Missing or invalid slot IDs are reported explicitly. Diagnosis does not mutate the live game state or rewrite the save file. Tests verify malformed JSON diagnostics, healthy and missing slots, and byte-for-byte preservation of the damaged source.
+
+
+## Explicit restoration from a validated backup
+
+SaveSlotManager provides `restoreSlotFromBackup(slotId, backupPath, confirmReplaceDamagedSlot)`. The source is an explicitly supplied save file and must pass the complete normal load/validation pipeline before the destination is touched. The method copies the exact validated document bytes through SaveFileStorage's atomic replacement path, preserving metadata, legacy representation, and unknown optional sections. The `.corrupt.bak` file created by `backupDamagedSlot` is a byte-for-byte copy of the damaged original; it is a preservation artifact, not necessarily a valid recovery source.
+
+A missing destination slot can be restored without replacement confirmation. An existing destination must be a regular file, must fail normal loading, and requires explicit confirmation. A healthy destination is never replaced. Before replacing a damaged destination, its exact bytes are copied to `<slot>.sav.pre-restore.bak` using no-overwrite semantics. If that preservation file already exists, restoration stops without changing either file. Invalid backups are rejected before preservation or destination changes. If atomic replacement fails, the damaged destination remains in place and the pre-restoration copy remains available. Tests cover confirmation, invalid backups, healthy destinations, missing destinations, pre-existing preservation copies, and injected replacement failure.
