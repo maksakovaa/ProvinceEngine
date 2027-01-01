@@ -255,6 +255,43 @@ SaveOperationResult SaveSystem::readMetadata(
     return {};
 }
 
+SaveOperationResult SaveSystem::restoreFromFile(
+    const std::filesystem::path& source,
+    const std::filesystem::path& destination)
+{
+    if (source.empty() || destination.empty()
+        || source.lexically_normal() == destination.lexically_normal())
+    {
+        return metadataError(SaveErrorCode::InvalidArgument, destination,
+                             "Distinct source and destination paths are required for save restoration.");
+    }
+
+    std::string contents;
+    auto result = m_storage.read(source, contents);
+    if (!result.succeeded())
+        return result;
+
+    SaveValue document;
+    result = m_codec.decode(contents, document);
+    if (!result.succeeded())
+        return withDocumentPath(result, source);
+
+    SaveMetadata parsedMetadata;
+    bool metadataFound = false;
+    result = decodeMetadata(document, source, parsedMetadata, metadataFound);
+    if (!result.succeeded())
+        return result;
+
+    GameState probe;
+    result = m_manager.deserialize(document, probe);
+    if (!result.succeeded())
+        return withDocumentPath(result, source);
+
+    // Write the exact validated bytes, preserving unknown optional sections and
+    // legacy representation while relying on SaveFileStorage's atomic replacement.
+    return m_storage.write(destination, contents);
+}
+
 SaveOperationResult SaveSystem::writeMetadata(
     const std::filesystem::path& path,
     const SaveMetadata& metadata)
