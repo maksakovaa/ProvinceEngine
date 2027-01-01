@@ -123,6 +123,9 @@ public:
         for (std::size_t i = 0; i < items.size(); ++i)
         {
             const auto bounds = iconBounds(viewport, i);
+            if (bounds.right() > viewport.right()
+                || bounds.bottom() > viewport.bottom())
+                continue;
             if (mouseX >= bounds.x && mouseX < bounds.right()
                 && mouseY >= bounds.y && mouseY < bounds.bottom())
                 return i;
