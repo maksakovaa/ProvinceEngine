@@ -1316,7 +1316,7 @@ void GameApplication::render()
 
     if (!presentation)
     {
-        if (const auto dialogue = currentScenarioDialogue())
+        if (const auto dialogue = currentScenarioText())
         {
             const auto heading = dialogue->kind == ScenarioTextKind::Narration
                 ? std::string("Narration")
