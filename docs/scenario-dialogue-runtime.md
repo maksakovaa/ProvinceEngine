@@ -32,7 +32,7 @@ resume the scenario coroutine; the final confirmation advances to the
 continuation fragment and exposes `ScenarioResumeInput` with reason
 `PlayerContinue`.
 
-The sequence and its current index are serialized. Loading a save restores
+The sequence and its current index are serialized in scenario section schema version 2. Loading a save restores
 the exact line, speaker, and position. The legacy single-text `continue`
 wait format remains readable and is interpreted as one narration line.
 
