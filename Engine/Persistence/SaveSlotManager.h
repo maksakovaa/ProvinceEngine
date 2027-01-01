@@ -51,12 +51,12 @@ public:
 
     SaveOperationResult remove(std::string_view slotId);
 
-    // Preserves an unreadable slot byte-for-byte as '<slot>.sav.corrupt.bak'.
-    // Existing backups are never overwritten; the original slot is never modified.
     // Validates a slot without changing live state or the save file. On failure,
     // returns the structured SaveError diagnostics produced by the persistence pipeline.
     SaveOperationResult diagnoseSlot(std::string_view slotId) const;
 
+    // Preserves an unreadable slot byte-for-byte as '<slot>.sav.corrupt.bak'.
+    // Existing backups are never overwritten; the original slot is never modified.
     SaveOperationResult backupDamagedSlot(std::string_view slotId) const;
 
     // Restores a validated external backup. Replacing an existing damaged slot
