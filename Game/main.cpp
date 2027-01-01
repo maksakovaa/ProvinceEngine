@@ -35,6 +35,11 @@ bool configureProvinceContent(GameApplication& application)
 
     std::vector<ScenarioTransitionSignal> signals;
     signals.push_back({
+        "start",
+        "decision",
+        {{}, {""}, {}}
+    });
+    signals.push_back({
         "decision",
         "after_choice",
         {{{"", "intro_choice", "accept"}}, {}}
