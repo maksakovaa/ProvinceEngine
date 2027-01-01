@@ -562,15 +562,10 @@ SaveOperationResult SaveSlotManager::restoreSlotFromBackup(
         }
         else
         {
-            error.clear();
-            const bool copied = std::filesystem::copy_file(
-                target, preserved, std::filesystem::copy_options::none, error);
-            if (!copied)
-            {
-                return slotError(SaveErrorCode::FileWriteFailed, preserved.string(),
-                    error ? "The damaged original could not be preserved: " + error.message()
-                          : "A pre-restoration backup already exists; it was not overwritten.");
-            }
+            const auto preserveResult = m_saveSystem.copyFileAtomically(
+                target, preserved);
+            if (!preserveResult.succeeded())
+                return preserveResult;
         }
     }
 
