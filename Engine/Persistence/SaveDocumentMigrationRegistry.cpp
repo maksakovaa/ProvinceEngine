@@ -1,5 +1,6 @@
 #include "SaveDocumentMigrationRegistry.h"
 
+#include <exception>
 #include <limits>
 #include <string>
 #include <utility>
