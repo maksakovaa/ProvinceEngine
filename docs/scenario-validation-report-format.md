@@ -80,3 +80,20 @@ revision, recurrence count, and active state. Empty and duplicate consecutive
 revision identifiers are rejected. The history tracker is deliberately
 independent of file storage and CI orchestration; the caller owns the sequence
 of reports and the persistence policy.
+
+
+### Persistent history file
+
+The history JSON uses `formatVersion: 1` and stores `lastRevision`,
+`activeIssueCount`, `recordCount`, the complete issue records, and the ordered
+lifecycle update stream. The loader validates enum names, required fields,
+counts, unique issue identities, revision metadata, and active/resolved state
+before replacing an existing history object. Unsupported versions and malformed
+documents are rejected without changing the caller's output.
+
+`ScenarioValidationHistoryFileStorage` provides file read/write. At the
+application level, `updateScenarioValidationHistoryForRevision` performs the
+CI workflow: load the baseline suite report, load existing history when present,
+validate the current registered scenarios, compare against the baseline, append
+the revision lifecycle events, and persist the updated history. A failed
+write restores the in-memory history snapshot.
