@@ -255,6 +255,24 @@ SaveOperationResult SaveSystem::readMetadata(
     return {};
 }
 
+SaveOperationResult SaveSystem::preserveFile(
+    const std::filesystem::path& source,
+    const std::filesystem::path& destination)
+{
+    if (source.empty() || destination.empty()
+        || source.lexically_normal() == destination.lexically_normal())
+    {
+        return metadataError(SaveErrorCode::InvalidArgument, destination,
+                             "Distinct source and destination paths are required for file preservation.");
+    }
+
+    std::string contents;
+    auto result = m_storage.read(source, contents);
+    if (!result.succeeded())
+        return result;
+    return m_storage.write(destination, contents);
+}
+
 SaveOperationResult SaveSystem::restoreFromFile(
     const std::filesystem::path& source,
     const std::filesystem::path& destination)
