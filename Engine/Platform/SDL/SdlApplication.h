@@ -20,10 +20,12 @@ public:
     void shutdown();
 
     SDL_Window* window() const;
+    SDL_Renderer* renderer() const;
 
     bool isInitialized() const;
 
 private:
     SDL_Window* m_window = nullptr;
+    SDL_Renderer* m_renderer = nullptr;
     bool m_initialized = false;
 };
