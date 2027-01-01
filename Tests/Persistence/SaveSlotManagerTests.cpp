@@ -832,8 +832,8 @@ void testConcurrentSaveAndRemoveAreSerializedAcrossProcesses()
                 "concurrent save/remove never exposes a partial document");
         SaveMetadata metadata;
         require(verified.slots.readMetadata("race_slot", metadata).succeeded()
-                    && metadata.title == "Race slot",
-                "concurrent save/remove leaves consistent metadata");
+                    && metadata.title == "race_slot",
+                "save recreated after remove has consistent default metadata");
     }
 }
 
