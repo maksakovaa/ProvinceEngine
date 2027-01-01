@@ -578,6 +578,18 @@ ScenarioCoverageFileResult GameApplication::exportScenarioCoverageReport(
     return ScenarioCoverageReportFileStorage{}.write(path, reports);
 }
 
+ScenarioValidationSuiteFileResult
+GameApplication::exportScenarioValidationSuiteReport(
+    const std::filesystem::path& path,
+    std::size_t instructionBudgetPerEntry,
+    std::size_t maxPathsPerScenario,
+    bool requireCompleteCoverage) const
+{
+    const auto report = validateRegisteredScenarios(
+        instructionBudgetPerEntry, maxPathsPerScenario, requireCompleteCoverage);
+    return ScenarioValidationSuiteReportFileStorage{}.write(path, report);
+}
+
 SaveOperationResult GameApplication::saveGame(
     const std::filesystem::path& path)
 {
