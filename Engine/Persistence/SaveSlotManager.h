@@ -59,6 +59,14 @@ public:
 
     SaveOperationResult backupDamagedSlot(std::string_view slotId) const;
 
+    // Restores a validated external backup. Replacing an existing damaged slot
+    // requires explicit confirmation; its exact bytes are preserved as
+    // '<slot>.sav.pre-restore.bak', which is never overwritten.
+    SaveOperationResult restoreSlotFromBackup(
+        std::string_view slotId,
+        const std::filesystem::path& backupPath,
+        bool confirmReplaceDamagedSlot = false);
+
 private:
     static bool isValidSlotId(std::string_view slotId) noexcept;
     static bool isValidTitle(std::string_view title) noexcept;
