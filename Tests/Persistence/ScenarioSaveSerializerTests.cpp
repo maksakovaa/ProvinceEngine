@@ -202,6 +202,10 @@ void testVersionOneDialogueWaitMigratesToNarration()
     source.scenarios.instances.push_back(std::move(dialogue));
 
     ScenarioSaveSerializer serializer;
+    require(serializer.schemaVersion() == 2);
+    require(serializer.supportsSchemaVersion(1));
+    require(serializer.supportsSchemaVersion(2));
+    require(!serializer.supportsSchemaVersion(3));
     SaveValue encoded;
     SaveError error;
     require(serializer.serialize(source, encoded, error));
