@@ -1,5 +1,6 @@
 #include "SaveManager.h"
 
+#include <limits>
 #include <string>
 #include <utility>
 
@@ -213,7 +214,8 @@ SaveOperationResult SaveManager::deserialize(
         if (it != sections.end())
         {
             const auto version = it->at("schemaVersion").get<std::uint64_t>();
-            if (version != serializer->schemaVersion())
+            if (version > std::numeric_limits<std::uint32_t>::max()
+                || !serializer->supportsSchemaVersion(static_cast<std::uint32_t>(version)))
             {
                 return failure(
                     SaveErrorCode::UnsupportedSectionVersion, id,
@@ -235,7 +237,10 @@ SaveOperationResult SaveManager::deserialize(
             continue;
 
         SaveError error;
-        if (!serializer->deserialize(it->at("data"), candidate, error))
+        const auto version = static_cast<std::uint32_t>(
+            it->at("schemaVersion").get<std::uint64_t>());
+        if (!serializer->deserializeVersioned(
+                it->at("data"), version, candidate, error))
         {
             if (error.code == SaveErrorCode::None)
                 error.code = SaveErrorCode::SectionDeserializationFailed;
