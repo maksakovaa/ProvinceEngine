@@ -129,3 +129,20 @@ fields, thresholds, or state ownership. Map each source variable to an existing
 ProvinceEngine API first; identify missing gameplay models separately. Keep
 localized strings out of gameplay rules. Treat `bugs` as a development
 diagnostic.
+
+
+## Clothing branch details
+
+The inspected `set_statuses` implementation uses `cloth[0]` for the main
+outfit category and `cloth[1]` for the underwear condition. The `dress`
+indicator is omitted for naked/towel states; other outfit categories select
+their corresponding icon, and dirty clothing overrides that icon and tooltip.
+The `nude` indicator distinguishes fully nude, underwear-only, towel, and
+selected no-underwear states. A swimsuit has no separate `nude` indicator.
+
+The current `CharacterClothingStatusProvider` implements only branches that
+can be represented by `CharacterClothingState`. It intentionally does not
+recreate the skirt/modesty-specific tooltip because the legacy branch also
+checks `shameless['flag']`, which has no typed equivalent yet. The dampness
+indicator is also separate: it requires the legacy sexual-state dampness query
+and is not inferred from clothing alone.
