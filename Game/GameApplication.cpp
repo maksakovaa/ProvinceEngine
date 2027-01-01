@@ -1303,6 +1303,21 @@ void GameApplication::resetScenarioDispatchStateAfterLoad()
     }
 }
 
+bool GameApplication::setActiveCharacterId(std::string_view characterId)
+{
+    if (characterId.empty())
+    {
+        m_activeCharacterId.clear();
+        return true;
+    }
+
+    if (!m_gameContext.characters().find(characterId))
+        return false;
+
+    m_activeCharacterId.assign(characterId);
+    return true;
+}
+
 void GameApplication::render()
 {
     auto* renderer = m_platform.renderer();
@@ -1377,9 +1392,43 @@ void GameApplication::render()
     gameHudData.location = toDebugAscii(m_gameState.world.currentLocationId);
     GameHud::render(renderer, layout.gameHud, gameHudData);
 
-    // Character selection is not part of the current runtime contract yet.
-    // Keep the widget independent and avoid choosing an arbitrary map entry.
-    StatsHud::render(renderer, layout.statsHud, StatsHudViewData{});
+    StatsHudViewData statsHudData;
+    if (!m_activeCharacterId.empty())
+    {
+        if (const auto* character = m_gameContext.characters().find(m_activeCharacterId))
+        {
+            statsHudData.characterName = toDebugAscii(character->identity.displayName);
+
+            statsHudData.metrics.push_back({
+                "Food", character->needs.food, 0});
+            statsHudData.metrics.push_back({
+                "Water", character->needs.water, 0});
+            statsHudData.metrics.push_back({
+                "Energy", character->needs.energy, 0});
+            statsHudData.metrics.push_back({
+                "Health", character->condition.health, 0});
+            statsHudData.metrics.push_back({
+                "Mood", character->condition.mood, 0});
+
+            std::vector<std::pair<std::string, int>> attributes(
+                character->attributes.values.begin(),
+                character->attributes.values.end());
+            std::sort(
+                attributes.begin(),
+                attributes.end(),
+                [](const auto& lhs, const auto& rhs)
+                {
+                    return lhs.first < rhs.first;
+                });
+
+            for (const auto& [id, value] : attributes)
+            {
+                statsHudData.metrics.push_back({
+                    toDebugAscii(id), value, 0});
+            }
+        }
+    }
+    StatsHud::render(renderer, layout.statsHud, statsHudData);
     drawLabel(layout.buttonsPanel, "ButtonsPanel");
     drawLabel(layout.actionsPanel, "ActionsPanel");
     drawLabel(layout.descriptionPanel, "DescriptionPanel");
