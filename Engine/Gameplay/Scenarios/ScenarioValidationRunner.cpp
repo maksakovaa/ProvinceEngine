@@ -60,7 +60,7 @@ bool isTerminalEvent(ScenarioTraceEventKind kind)
         || kind == ScenarioTraceEventKind::Return;
 }
 
-void bindChoiceSignals(
+void bindPlayerSignals(
     ScenarioWaitResolutionInput& signals,
     const std::string& instanceId)
 {
@@ -196,7 +196,7 @@ ScenarioValidationResult ScenarioValidationRunner::validate(
 
                 ScenarioExecutionInput resumeInput;
                 resumeInput.signals = scriptedSignals;
-                bindChoiceSignals(resumeInput.signals, instanceId);
+                bindPlayerSignals(resumeInput.signals, instanceId);
                 execution = coordinator.process(
                     isolatedState, resumeInput, 1, remainingBudget);
                 collectExecution(execution);
