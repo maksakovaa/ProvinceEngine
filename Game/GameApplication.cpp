@@ -387,12 +387,20 @@ ChoiceAvailabilityResult GameApplication::availableChoiceOptions(
         *m_choiceAvailabilityEvaluator);
 }
 
-std::optional<std::pair<std::string, std::string>> GameApplication::currentScenarioDialogue() const
+std::optional<ScenarioTextPresentation> GameApplication::currentScenarioText() const
 {
     for (const auto& instance : m_gameState.scenarios.instances)
     {
-        if (const auto* wait = std::get_if<ContinueWait>(&instance.waitState))
-            return std::pair{instance.instanceId, wait->text};
+        const auto* wait = std::get_if<ContinueWait>(&instance.waitState);
+        if (!wait)
+            continue;
+        const auto* line = wait->currentLine();
+        if (!line)
+            continue;
+        return ScenarioTextPresentation{
+            instance.instanceId, line->kind, line->speaker, line->text,
+            wait->currentLineIndex, wait->lines.size()
+        };
     }
     return std::nullopt;
 }
@@ -1155,12 +1163,12 @@ void GameApplication::processEvents()
         }
         else if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat)
         {
-            if (const auto dialogue = currentScenarioDialogue())
+            if (const auto dialogue = currentScenarioText())
             {
                 if (event.key.key == SDLK_RETURN || event.key.key == SDLK_KP_ENTER)
                 {
                     const auto result = dispatchPlayerAction(
-                        ContinueScenarioAction{dialogue->first});
+                        ContinueScenarioAction{dialogue->instanceId});
                     if (result.accepted())
                         m_choiceStatusMessage = "Continue submitted";
                 }
@@ -1310,10 +1318,16 @@ void GameApplication::render()
     {
         if (const auto dialogue = currentScenarioDialogue())
         {
-            SDL_RenderDebugText(renderer, 24.0f, 112.0f, "Dialogue");
-            const auto line = toDebugAscii(dialogue->second);
+            const auto heading = dialogue->kind == ScenarioTextKind::Narration
+                ? std::string("Narration")
+                : toDebugAscii(dialogue->speaker);
+            SDL_RenderDebugText(renderer, 24.0f, 112.0f, heading.c_str());
+            const auto line = toDebugAscii(dialogue->text);
             SDL_RenderDebugText(renderer, 24.0f, 144.0f, line.c_str());
-            SDL_RenderDebugText(renderer, 24.0f, 184.0f, "Press ENTER to continue.");
+            const auto progress = std::to_string(dialogue->lineIndex + 1)
+                + "/" + std::to_string(dialogue->lineCount);
+            SDL_RenderDebugText(renderer, 24.0f, 168.0f, progress.c_str());
+            SDL_RenderDebugText(renderer, 24.0f, 192.0f, "Press ENTER to continue.");
         }
         else
         {
