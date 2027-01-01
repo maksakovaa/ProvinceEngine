@@ -97,10 +97,13 @@ ScenarioValidationRegressionReport ScenarioValidationRegressionAnalyzer::compare
     for (const auto& entry : current.scenarios)
         after.emplace(Identity{entry.scenarioId, entry.version}, &entry);
 
-    for (const auto& [id, entry] : after)
+    for (const auto& item : after)
+    {
+        const auto& id = item.first;
         if (!before.contains(id))
             add(result, ScenarioValidationRegressionKind::ScenarioAdded, id, {},
                 "Scenario is present only in the current validation report.");
+    }
     for (const auto& [id, entry] : before)
         if (!after.contains(id))
             add(result, ScenarioValidationRegressionKind::ScenarioRemoved, id, {},
