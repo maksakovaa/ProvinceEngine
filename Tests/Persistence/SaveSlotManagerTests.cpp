@@ -307,19 +307,19 @@ int runSlotCrashChild(int argc, char* argv[])
         diagnosticPath += ".result";
         {
             std::ofstream diagnostic(diagnosticPath, std::ios::binary);
-            diagnostic << "list succeeded: " << result.succeeded() << '\\n';
+            diagnostic << "list succeeded: " << result.succeeded() << '\n';
             for (const auto& error : result.errors())
             {
                 diagnostic << "error code: " << static_cast<int>(error.code)
-                           << "\\nerror path: " << error.path
-                           << "\\nerror message: " << error.message << '\\n';
+                           << "\nerror path:  << error.path
+                           << "\nerror message:  << error.message << '\n';
             }
             for (const auto& slot : result.slots())
             {
                 diagnostic << "slot: " << slot.id
                            << ", title: " << slot.title
                            << ", metadata status: "
-                           << static_cast<int>(slot.metadataStatus) << '\\n';
+                           << static_cast<int>(slot.metadataStatus) << '\n';
             }
         }
         if (!result.succeeded()) return 116;
