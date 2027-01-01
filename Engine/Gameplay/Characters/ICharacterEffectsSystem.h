@@ -33,4 +33,9 @@ public:
     virtual CharacterEffectOperationResult advanceMinutes(
         std::string_view characterId,
         int minutes) = 0;
+
+    // Advances effects on an already resolved character instance.
+    virtual CharacterEffectOperationResult advanceMinutes(
+        CharacterData& character,
+        int minutes) = 0;
 };
