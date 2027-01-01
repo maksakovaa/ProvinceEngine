@@ -46,6 +46,25 @@ void testChoiceResumeAdvancesFrameAndReturnsOption()
     require(pending->payload == "ask_name");
 }
 
+void testPlayerContinueResumeStoresEmptyPayload()
+{
+    GameState state;
+    state.scenarios.instances.push_back(
+        makeInstance("dialogue", ContinueWait{"A line.", "after_line"}));
+
+    const auto result = ScenarioRuntime{}.resume(
+        state, {"dialogue", "after_line", ScenarioResumeReason::PlayerContinue, {}});
+
+    require(result.succeeded());
+    require(result.payload.empty());
+    const auto pending = ScenarioRuntime{}.pendingResumeInput(state, "dialogue");
+    require(pending.has_value());
+    require(pending->reason == ScenarioResumeReason::PlayerContinue);
+    require(pending->payload.empty());
+    require(state.scenarios.instances.front().execution.current()->fragmentId()
+        == "after_line");
+}
+
 void testGameTimeResumeHasNoPayload()
 {
     GameState state;
@@ -220,6 +239,7 @@ void testInvalidExecutionStackDoesNotConsumeWait()
 int main()
 {
     testChoiceResumeAdvancesFrameAndReturnsOption();
+    testPlayerContinueResumeStoresEmptyPayload();
     testGameTimeResumeHasNoPayload();
     testEventResumeReturnsEventId();
     testStaleRequestDoesNotMutateState();
