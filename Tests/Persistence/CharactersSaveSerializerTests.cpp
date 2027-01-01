@@ -28,6 +28,11 @@ CharacterData makeCharacter(const std::string& id, const std::string& name)
     character.needs = {13, 9, 21};
     character.needsProgress = {4, 2};
     character.rest.isSleeping = true;
+    character.clothing.outfitType = CharacterOutfitType::Skirt;
+    character.clothing.underwearWorn = false;
+    character.clothing.stockingsWorn = true;
+    character.clothing.dirty = true;
+    character.clothing.skirtStyle = true;
     character.condition = {87, 63};
     character.activeEffects = {{"inspired", 45, 2}, {"blessing", std::nullopt, 1}};
     return character;
@@ -68,6 +73,12 @@ void testRoundTripAllCharacterFields()
     require(character->needsProgress.hungryTime == 4
             && character->needsProgress.noSleepTime == 2, "needs progress");
     require(character->rest.isSleeping, "rest state");
+    require(character->clothing.outfitType == CharacterOutfitType::Skirt
+                && !character->clothing.underwearWorn
+                && character->clothing.stockingsWorn
+                && character->clothing.dirty
+                && character->clothing.skirtStyle,
+            "clothing state restored");
     require(character->condition.health == 87
             && character->condition.mood == 63, "condition");
     require(character->activeEffects.size() == 2, "active effects restored");
@@ -98,6 +109,11 @@ void testLegacyPayloadDefaultsEffectsToEmpty()
             "legacy payload without effects is accepted");
     require(restored.characters.byId.at("legacy").activeEffects.empty(),
             "legacy character starts with no active effects");
+    const auto& clothing = restored.characters.byId.at("legacy").clothing;
+    require(clothing.outfitType == CharacterOutfitType::None
+                && !clothing.underwearWorn && !clothing.stockingsWorn
+                && !clothing.dirty && !clothing.skirtStyle,
+            "legacy character receives default clothing state");
 }
 
 void testEmptyCollectionAndDefaultValues()
@@ -133,6 +149,17 @@ void testInvalidPayloadDoesNotMutateCharacters()
             {"needsProgress", {{"hungryTime", 0}, {"noSleepTime", 0}}},
             {"rest", {{"isSleeping", "yes"}}},
             {"condition", {{"health", 100}, {"mood", 100}}}
+        }}),
+        SaveValue::array({SaveValue{
+            {"id", "npc"}, {"displayName", "NPC"},
+            {"attributes", SaveValue::object()},
+            {"needs", {{"food", 1}, {"water", 2}, {"energy", 3}}},
+            {"needsProgress", {{"hungryTime", 0}, {"noSleepTime", 0}}},
+            {"rest", {{"isSleeping", false}}},
+            {"condition", {{"health", 100}, {"mood", 100}}},
+            {"clothing", {{"outfitType", "unknown"},
+                          {"underwearWorn", false}, {"stockingsWorn", false},
+                          {"dirty", false}, {"skirtStyle", false}}}
         }}),
         SaveValue::array({SaveValue{
             {"id", "npc"}, {"displayName", "NPC"},
