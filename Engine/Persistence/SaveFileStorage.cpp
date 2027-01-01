@@ -151,6 +151,11 @@ void removeTemporaryFile(const std::filesystem::path& path) noexcept
 }
 }
 
+SaveFileStorage::SaveFileStorage(SaveFileStorageHooks hooks)
+    : m_hooks(std::move(hooks))
+{
+}
+
 SaveOperationResult SaveFileStorage::read(
     const std::filesystem::path& path,
     std::string& output) const
@@ -312,7 +317,9 @@ SaveOperationResult SaveFileStorage::write(
             "A unique temporary save file could not be created.");
     }
 
-    const auto fileSyncResult = syncFileToDisk(temporaryPath);
+    const auto fileSyncResult = m_hooks.syncFile
+        ? m_hooks.syncFile(temporaryPath)
+        : syncFileToDisk(temporaryPath);
     if (!fileSyncResult.succeeded())
     {
         removeTemporaryFile(temporaryPath);
@@ -321,12 +328,16 @@ SaveOperationResult SaveFileStorage::write(
 
     // Replacement is atomic. On Windows the operation requests write-through;
     // on POSIX the parent directory is synchronized immediately afterwards.
-    const auto replaceResult = replaceFileAtomically(temporaryPath, path);
+    const auto replaceResult = m_hooks.replaceFile
+        ? m_hooks.replaceFile(temporaryPath, path)
+        : replaceFileAtomically(temporaryPath, path);
     if (!replaceResult.succeeded())
     {
         removeTemporaryFile(temporaryPath);
         return replaceResult;
     }
 
-    return syncDirectoryToDisk(path.parent_path());
+    return m_hooks.syncDirectory
+        ? m_hooks.syncDirectory(path.parent_path())
+        : syncDirectoryToDisk(path.parent_path());
 }
