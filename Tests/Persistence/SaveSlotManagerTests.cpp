@@ -144,12 +144,9 @@ int runSlotCrashChild(int argc, char* argv[])
     hooks.replaceFile = [ready, phase, restoreMode](
         const std::filesystem::path& temporary,
         const std::filesystem::path& target) {
-        const auto targetName = target.filename().string();
-        const bool preservationCopy = restoreMode
-            && targetName.ends_with(".pre-restore.bak");
         const bool replaceBeforeCrash = phase == "--slot-crash-after"
             || phase == "--restore-crash-after";
-        if (preservationCopy || replaceBeforeCrash)
+        if (replaceBeforeCrash)
         {
 #ifdef _WIN32
             if (!MoveFileExW(temporary.c_str(), target.c_str(),
@@ -164,8 +161,6 @@ int runSlotCrashChild(int argc, char* argv[])
                     {}, target.string(), error.message()}});
 #endif
         }
-        if (preservationCopy)
-            return SaveOperationResult{};
         {
             std::ofstream signal(ready, std::ios::binary);
             signal << "ready";
@@ -1157,24 +1152,8 @@ void testRestoreToMissingSlotAndReplacementFailureAreSafe()
     { std::ofstream output(damagedTarget, std::ios::binary); output << damaged; }
 
     SaveFileStorageHooks hooks;
-    hooks.replaceFile = [](const std::filesystem::path& temporary,
+    hooks.replaceFile = [](const std::filesystem::path&,
                            const std::filesystem::path& target) {
-        if (target.filename().string().ends_with(".pre-restore.bak"))
-        {
-#ifdef _WIN32
-            if (!MoveFileExW(temporary.c_str(), target.c_str(),
-                    MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
-                return SaveOperationResult({SaveError{SaveErrorCode::FileWriteFailed,
-                    {}, target.string(), "Injected-test preservation replacement failed."}});
-#else
-            std::error_code error;
-            std::filesystem::rename(temporary, target, error);
-            if (error)
-                return SaveOperationResult({SaveError{SaveErrorCode::FileWriteFailed,
-                    {}, target.string(), error.message()}});
-#endif
-            return SaveOperationResult{};
-        }
         return SaveOperationResult({SaveError{
             SaveErrorCode::FileWriteFailed, {}, target.string(),
             "injected recovery replacement failure"}});
