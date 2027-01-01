@@ -24,6 +24,7 @@
 #include "../Engine/Gameplay/Scenarios/ScenarioValidationRunner.h"
 #include "../Engine/Gameplay/Scenarios/ScenarioValidationSuiteReport.h"
 #include "../Engine/Gameplay/Scenarios/ScenarioValidationHistory.h"
+#include "../Engine/Gameplay/Scenarios/ScenarioValidationHistoryFileStorage.h"
 #include "../Engine/Gameplay/Scenarios/ScenarioCoverageReportFileStorage.h"
 #include "../Engine/Gameplay/Scenarios/ScenarioValidationSuiteReportFileStorage.h"
 #include "../Engine/Gameplay/Scenarios/ScenarioValidationRegressionReportFileStorage.h"
@@ -164,6 +165,11 @@ public:
         std::string revision,
         const ScenarioValidationSuiteReport& baseline,
         const ScenarioValidationSuiteReport& current);
+
+    ScenarioValidationHistoryFileResult saveScenarioValidationHistory(
+        const std::filesystem::path& path) const;
+    ScenarioValidationHistoryFileResult loadScenarioValidationHistory(
+        const std::filesystem::path& path);
 
     const ScenarioValidationHistory& scenarioValidationHistory() const noexcept
     {
