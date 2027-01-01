@@ -26,7 +26,8 @@ bool configureProvinceContent(GameApplication& application)
         {
             {"accept", "Поговорить с незнакомцем", true, std::nullopt},
             {"decline", "Пройти мимо", true, std::nullopt}
-        }
+        },
+        "На тихой улице незнакомец обращается к вам. Как поступить?"
     });
     if (choiceStatus != ChoiceRegistrationStatus::Registered
         || !application.initializeScenarioContent())
