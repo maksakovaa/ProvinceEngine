@@ -646,6 +646,100 @@ bool GameApplication::recordScenarioValidationRegressionRevision(
         std::move(revision), comparison);
 }
 
+
+ScenarioValidationCiRunResult GameApplication::runScenarioValidationCi(
+    std::string revision,
+    const std::filesystem::path& baselineReportPath,
+    const std::filesystem::path& historyPath,
+    const std::filesystem::path& summaryPath,
+    std::size_t instructionBudgetPerEntry,
+    std::size_t maxPathsPerScenario,
+    bool requireCompleteCoverage)
+{
+    ScenarioValidationCiRunResult result;
+    if (revision.empty() || baselineReportPath.empty() || historyPath.empty()
+        || summaryPath.empty() || instructionBudgetPerEntry == 0
+        || maxPathsPerScenario == 0
+        || baselineReportPath.lexically_normal() == historyPath.lexically_normal()
+        || baselineReportPath.lexically_normal() == summaryPath.lexically_normal()
+        || historyPath.lexically_normal() == summaryPath.lexically_normal())
+    {
+        result.status = ScenarioValidationCiRunStatus::InvalidRequest;
+        result.message = "Revision, distinct report paths, and positive validation budgets are required.";
+        return result;
+    }
+
+    ScenarioValidationSuiteReport baseline;
+    const auto baselineResult =
+        ScenarioValidationSuiteReportFileStorage{}.read(baselineReportPath, baseline);
+    if (!baselineResult.succeeded())
+    {
+        result.status = ScenarioValidationCiRunStatus::BaselineLoadFailed;
+        result.message = baselineResult.message;
+        return result;
+    }
+
+    ScenarioValidationHistory stagedHistory;
+    std::error_code fileError;
+    const bool historyExists = std::filesystem::exists(historyPath, fileError);
+    if (fileError)
+    {
+        result.status = ScenarioValidationCiRunStatus::HistoryLoadFailed;
+        result.message = fileError.message();
+        return result;
+    }
+    if (historyExists)
+    {
+        result.historyFile =
+            ScenarioValidationHistoryFileStorage{}.read(historyPath, stagedHistory);
+        if (!result.historyFile.succeeded())
+        {
+            result.status = ScenarioValidationCiRunStatus::HistoryLoadFailed;
+            result.message = result.historyFile.message;
+            return result;
+        }
+    }
+
+    result.validation = validateRegisteredScenarios(
+        instructionBudgetPerEntry, maxPathsPerScenario, requireCompleteCoverage);
+    result.regression = ScenarioValidationRegressionAnalyzer{}.compare(
+        baseline, result.validation);
+    if (!stagedHistory.record(std::move(revision), result.regression))
+    {
+        result.status = ScenarioValidationCiRunStatus::HistoryUpdateFailed;
+        result.message = "The revision is empty, duplicated, or out of sequence.";
+        return result;
+    }
+
+    result.summary = ScenarioValidationCiSummaryAnalyzer{}.analyze(
+        stagedHistory, result.validation);
+
+    result.historyFile =
+        ScenarioValidationHistoryFileStorage{}.write(historyPath, stagedHistory);
+    if (!result.historyFile.succeeded())
+    {
+        result.status = ScenarioValidationCiRunStatus::HistoryWriteFailed;
+        result.message = result.historyFile.message;
+        return result;
+    }
+
+    // The history is now durable. Keep in-memory state aligned even if the
+    // separate summary artifact cannot be written.
+    m_scenarioValidationHistory = std::move(stagedHistory);
+
+    result.summaryFile =
+        ScenarioValidationCiSummaryFileStorage{}.write(summaryPath, result.summary);
+    if (!result.summaryFile.succeeded())
+    {
+        result.status = ScenarioValidationCiRunStatus::SummaryWriteFailed;
+        result.message = result.summaryFile.message;
+        return result;
+    }
+
+    result.status = ScenarioValidationCiRunStatus::Completed;
+    return result;
+}
+
 bool GameApplication::updateScenarioValidationHistoryForRevision(
     std::string revision,
     const std::filesystem::path& baselineReportPath,
