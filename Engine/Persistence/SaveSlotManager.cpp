@@ -494,10 +494,13 @@ SaveOperationResult SaveSlotManager::restoreSlotFromBackup(
 
     std::error_code error;
     const auto targetStatus = std::filesystem::symlink_status(target, error);
-    const bool targetMissing = !error
+    bool targetMissing = !error
         && targetStatus.type() == std::filesystem::file_type::not_found;
     if (error == std::errc::no_such_file_or_directory)
+    {
         error.clear();
+        targetMissing = true;
+    }
     if (error)
         return slotError(SaveErrorCode::FileReadFailed, target.string(),
                          "The destination slot could not be inspected: " + error.message());
