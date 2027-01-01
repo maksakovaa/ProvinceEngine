@@ -204,6 +204,7 @@ int runSlotCrashChild(int argc, char* argv[])
         // than the crash-test hook that deliberately pauses at this boundary.
         if (phase == "--race-save")
         {
+            { std::ofstream stage(ready.string() + ".stage", std::ios::trunc); stage << "inside replace hook"; }
 #ifdef _WIN32
             if (!MoveFileExW(temporary.c_str(), target.c_str(),
                     MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
@@ -216,6 +217,7 @@ int runSlotCrashChild(int argc, char* argv[])
                 return SaveOperationResult({SaveError{SaveErrorCode::FileWriteFailed,
                     {}, target.string(), error.message()}});
 #endif
+            { std::ofstream stage(ready.string() + ".stage", std::ios::trunc); stage << "replacement complete"; }
             return SaveOperationResult{};
         }
 
@@ -304,7 +306,9 @@ int runSlotCrashChild(int argc, char* argv[])
         {
             GameState state;
             state.world.currentLocationId = "race-save-committed";
+            { std::ofstream stage(ready.string() + ".stage", std::ios::trunc); stage << "calling save"; }
             const auto result = fixture.slots.save("race_slot", state);
+            { std::ofstream stage(ready.string() + ".stage", std::ios::trunc); stage << "save returned"; }
             if (!result.succeeded())
             {
                 std::ofstream diagnostic(ready.string() + ".result", std::ios::binary);
@@ -764,11 +768,23 @@ void testConcurrentSaveAndRemoveAreSerializedAcrossProcesses()
 
     { std::ofstream gate(saveDirectory / "race.go", std::ios::binary); gate << "go"; }
 #ifdef _WIN32
-    require(WaitForSingleObject(saver, 30000) == WAIT_OBJECT_0,
-            "concurrent save process completes");
+    const DWORD saveWait = WaitForSingleObject(saver, 30000);
     DWORD saveExit = 1;
-    GetExitCodeProcess(saver, &saveExit);
+    if (saveWait == WAIT_OBJECT_0)
+        GetExitCodeProcess(saver, &saveExit);
+    else
+    {
+        std::ifstream stage(saveReady.string() + ".stage", std::ios::binary);
+        std::ifstream diagnostic(saveReady.string() + ".result", std::ios::binary);
+        std::cerr << "Concurrent save timed out; stage: "
+                  << std::string(std::istreambuf_iterator<char>(stage), {})
+                  << "\\n" << std::string(std::istreambuf_iterator<char>(diagnostic), {})
+                  << '\\n';
+        TerminateProcess(saver, 124);
+        WaitForSingleObject(saver, INFINITE);
+    }
     CloseHandle(saver);
+    require(saveWait == WAIT_OBJECT_0, "concurrent save process completes");
     if (saveExit != 0)
     {
         std::ifstream diagnostic(saveReady.string() + ".result", std::ios::binary);
