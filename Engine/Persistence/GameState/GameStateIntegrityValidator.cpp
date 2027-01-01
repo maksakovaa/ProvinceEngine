@@ -109,6 +109,7 @@ std::vector<GameStateIntegrityIssue> GameStateIntegrityValidator::validate(
                 validPayload = !input.payload.empty();
                 break;
             case ScenarioResumeReason::GameTime:
+            case ScenarioResumeReason::PlayerContinue:
                 validPayload = input.payload.empty();
                 break;
             }
@@ -120,6 +121,9 @@ std::vector<GameStateIntegrityIssue> GameStateIntegrityValidator::validate(
         if (const auto* choice = std::get_if<PlayerChoiceWait>(&wait))
             valid = valid && !choice->choiceSetId.empty()
                 && !choice->resumePointId.empty();
+        else if (const auto* dialogue = std::get_if<ContinueWait>(&wait))
+            valid = valid && !dialogue->text.empty()
+                && !dialogue->resumePointId.empty();
         else if (const auto* time = std::get_if<GameTimeWait>(&wait))
             valid = valid && time->targetGameMinute >= 0
                 && !time->resumePointId.empty();
