@@ -147,6 +147,112 @@ void testInterruptedTemporaryFileDoesNotReplaceCommittedSave()
             "unrecognized temporary residue is not modified");
 }
 
+SaveOperationResult injectedFailure(SaveErrorCode code, const char* message)
+{
+    return SaveOperationResult({SaveError{code, {}, {}, message}});
+}
+
+bool hasTemporarySaveFiles(const std::filesystem::path& directory)
+{
+    for (const auto& entry : std::filesystem::directory_iterator(directory))
+    {
+        if (entry.path().filename().string().find(".tmp-") != std::string::npos)
+            return true;
+    }
+    return false;
+}
+
+void testFileSyncFailurePreservesCommittedSave()
+{
+    TemporaryDirectory directory;
+    SaveFileStorage normalStorage;
+    const auto path = directory.path() / "slot.sav";
+    require(normalStorage.write(path, "committed old data").succeeded(),
+            "initial save succeeds before injected file-sync failure");
+
+    SaveFileStorageHooks hooks;
+    hooks.syncFile = [](const std::filesystem::path&) {
+        return injectedFailure(SaveErrorCode::FileDurabilityFailed,
+                               "injected file sync failure");
+    };
+    SaveFileStorage storage(std::move(hooks));
+    const auto result = storage.write(path, "uncommitted new data");
+
+    require(!result.succeeded(), "file-sync failure is reported");
+    require(result.errors().front().code == SaveErrorCode::FileDurabilityFailed,
+            "file-sync failure has durability error code");
+    require(readRawFile(path) == "committed old data",
+            "file-sync failure preserves old committed save");
+    require(!hasTemporarySaveFiles(directory.path()),
+            "temporary file is cleaned after file-sync failure");
+}
+
+void testAtomicReplaceFailurePreservesCommittedSave()
+{
+    TemporaryDirectory directory;
+    SaveFileStorage normalStorage;
+    const auto path = directory.path() / "slot.sav";
+    require(normalStorage.write(path, "committed old data").succeeded(),
+            "initial save succeeds before injected replace failure");
+
+    SaveFileStorageHooks hooks;
+    hooks.replaceFile = [](const std::filesystem::path&,
+                           const std::filesystem::path&) {
+        return injectedFailure(SaveErrorCode::FileWriteFailed,
+                               "injected atomic replace failure");
+    };
+    SaveFileStorage storage(std::move(hooks));
+    const auto result = storage.write(path, "uncommitted new data");
+
+    require(!result.succeeded(), "atomic replace failure is reported");
+    require(result.errors().front().code == SaveErrorCode::FileWriteFailed,
+            "replace failure has write error code");
+    require(readRawFile(path) == "committed old data",
+            "replace failure preserves old committed save");
+    require(!hasTemporarySaveFiles(directory.path()),
+            "temporary file is cleaned after replace failure");
+}
+
+void testDirectorySyncFailureReportsVisibleReplacement()
+{
+    TemporaryDirectory directory;
+    SaveFileStorageHooks hooks;
+    bool fileSynced = false;
+    bool replaced = false;
+    hooks.syncFile = [&](const std::filesystem::path&) {
+        fileSynced = true;
+        return SaveOperationResult{};
+    };
+    hooks.replaceFile = [&](const std::filesystem::path& temporary,
+                            const std::filesystem::path& target) {
+        require(fileSynced, "file is synchronized before replacement");
+        std::error_code error;
+        std::filesystem::rename(temporary, target, error);
+        if (error)
+            return injectedFailure(SaveErrorCode::FileWriteFailed,
+                                   "test replacement failed");
+        replaced = true;
+        return SaveOperationResult{};
+    };
+    hooks.syncDirectory = [&](const std::filesystem::path&) {
+        require(replaced, "directory sync runs after replacement");
+        return injectedFailure(SaveErrorCode::FileDurabilityFailed,
+                               "injected directory sync failure");
+    };
+
+    SaveFileStorage storage(std::move(hooks));
+    const auto path = directory.path() / "slot.sav";
+    const auto result = storage.write(path, "new visible data");
+
+    require(!result.succeeded(), "directory-sync failure is reported");
+    require(result.errors().front().code == SaveErrorCode::FileDurabilityFailed,
+            "directory-sync failure has durability error code");
+    require(readRawFile(path) == "new visible data",
+            "replacement remains visible after directory-sync failure");
+    require(!hasTemporarySaveFiles(directory.path()),
+            "no temporary file remains after replacement");
+}
+
 void testFailedReadPreservesOutput()
 {
     TemporaryDirectory directory;
@@ -210,6 +316,9 @@ int main()
     testEmptyFileCanBeWrittenAndRead();
     testExistingFileIsReplaced();
     testInterruptedTemporaryFileDoesNotReplaceCommittedSave();
+    testFileSyncFailurePreservesCommittedSave();
+    testAtomicReplaceFailurePreservesCommittedSave();
+    testDirectorySyncFailureReportsVisibleReplacement();
     testFailedReadPreservesOutput();
     testReadDirectoryFailsAndPreservesOutput();
     testInvalidPathsAreRejected();
