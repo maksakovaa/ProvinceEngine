@@ -353,6 +353,16 @@ if(BUILD_TESTING)
         Engine/Gameplay/Scenarios/ScenarioValidationHistoryJsonExporter.cpp
     )
 
+    target_include_directories(ProvinceEngineScenarioValidationHistoryTests
+        PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}
+    )
+
+    target_link_libraries(ProvinceEngineScenarioValidationHistoryTests
+        PRIVATE
+            nlohmann_json::nlohmann_json
+    )
+
     add_test(
         NAME ProvinceEngineScenarioValidationHistoryTests
         COMMAND ProvinceEngineScenarioValidationHistoryTests
