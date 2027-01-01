@@ -7,6 +7,7 @@ enum class GameStateIntegrityIssueType
     InvalidDayNumber,
     InvalidMinuteOfDay,
     CharacterStateInvalid,
+    ActiveCharacterNotFound,
     ScenarioStateInvalid
 };
 
