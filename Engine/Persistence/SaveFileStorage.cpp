@@ -243,11 +243,30 @@ SaveOperationResult replaceFileAtomically(
     const std::filesystem::path& target)
 {
 #ifdef _WIN32
-    if (!MoveFileExW(temporary.c_str(), target.c_str(),
-                     MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
-        return makeError(SaveErrorCode::FileWriteFailed, target,
-                         "The temporary save file could not replace the target (Windows error "
-                             + std::to_string(GetLastError()) + ").");
+    // Concurrent writers can briefly contend while replacing the same target.
+    // Retry only transient sharing/locking errors; permanent failures are
+    // returned immediately and the caller retains responsibility for cleanup.
+    constexpr int maxAttempts = 32;
+    DWORD lastError = ERROR_SUCCESS;
+    for (int attempt = 0; attempt < maxAttempts; ++attempt)
+    {
+        if (MoveFileExW(temporary.c_str(), target.c_str(),
+                        MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
+            return {};
+
+        lastError = GetLastError();
+        if (lastError != ERROR_ACCESS_DENIED
+            && lastError != ERROR_SHARING_VIOLATION
+            && lastError != ERROR_LOCK_VIOLATION)
+            break;
+
+        if (attempt + 1 < maxAttempts)
+            Sleep(1);
+    }
+
+    return makeError(SaveErrorCode::FileWriteFailed, target,
+                     "The temporary save file could not replace the target (Windows error "
+                         + std::to_string(lastError) + ").");
 #else
     std::error_code error;
     std::filesystem::rename(temporary, target, error);
