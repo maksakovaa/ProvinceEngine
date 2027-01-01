@@ -134,7 +134,9 @@ int runSlotCrashChild(int argc, char* argv[])
     const std::string_view phase(argv[1]);
     const bool restoreMode = phase == "--restore-crash-before"
         || phase == "--restore-crash-after"
-        || phase == "--restore-backup-create-crash";
+        || phase == "--restore-backup-create-crash"
+        || phase == "--restore-lock-hold"
+        || phase == "--restore-lock-contender";
     if ((!restoreMode && argc != 4) || (restoreMode && argc != 5)) return 110;
     const auto directory = decodePath(argv[2]);
     const auto ready = decodePath(argv[3]);
@@ -142,6 +144,24 @@ int runSlotCrashChild(int argc, char* argv[])
     if (directory.empty() || ready.empty() || (restoreMode && backup.empty())) return 111;
 
     SaveFileStorageHooks hooks;
+    if (phase == "--restore-lock-hold")
+    {
+        const auto preserved = std::filesystem::path(
+            (directory / "slot_restore_crash.sav").string() + ".pre-restore.bak");
+        hooks.syncFile = [ready, preserved](
+            const std::filesystem::path& temporary) {
+            if (temporary.string().rfind(preserved.string() + ".tmp-", 0) != 0)
+                return SaveOperationResult{};
+            {
+                std::ofstream signal(ready, std::ios::binary);
+                signal << "ready";
+            }
+            const auto release = std::filesystem::path(ready.string() + ".release");
+            while (!std::filesystem::exists(release))
+                std::this_thread::sleep_for(std::chrono::milliseconds(2));
+            return SaveOperationResult{};
+        };
+    }
     if (phase == "--restore-backup-create-crash")
     {
         const auto preserved = std::filesystem::path(
@@ -221,6 +241,15 @@ int runSlotCrashChild(int argc, char* argv[])
     };
 
     Fixture fixture(directory, std::move(hooks));
+    if (phase == "--restore-lock-contender")
+    {
+        { std::ofstream signal(ready, std::ios::binary); signal << "ready"; }
+        const auto result = fixture.slots.restoreSlotFromBackup(
+            "slot_restore_crash", backup, true);
+        return !result.succeeded()
+            && !result.errors().empty()
+            && result.errors().front().code == SaveErrorCode::InvalidArgument ? 0 : 113;
+    }
     if (restoreMode)
         return fixture.slots.restoreSlotFromBackup(
             "slot_restore_crash", backup, true).succeeded() ? 0 : 112;
@@ -401,6 +430,100 @@ void testSlotCrashBeforeReplacementPreservesOldDocument()
 void testSlotCrashAfterReplacementKeepsNewDocument()
 {
     testSlotCrashRecovery("--slot-crash-after");
+}
+
+void testConcurrentRestoreOperationsAreSerializedAcrossProcesses()
+{
+    TemporaryDirectory directory;
+    const auto saveDirectory = directory.path() / "saves";
+    const auto backupPath = directory.path() / "known-good.sav";
+    const auto firstReady = directory.path() / "restore-first.ready";
+    const auto secondReady = directory.path() / "restore-second.ready";
+    Fixture initial(saveDirectory);
+
+    GameState recoveryState;
+    recoveryState.world.currentLocationId = "single-restored-state";
+    require(initial.slots.create("known_good", "Known good", recoveryState).succeeded(),
+            "create recovery source for concurrent restore");
+    std::filesystem::copy_file(saveDirectory / "known_good.sav", backupPath);
+
+    const auto target = saveDirectory / "slot_restore_crash.sav";
+    const std::string damaged = "{damaged before concurrent restore";
+    { std::ofstream output(target, std::ios::binary); output << damaged; }
+
+    ChildProcess first{};
+    require(launchRestoreCrash(saveDirectory, firstReady, backupPath,
+                               "--restore-lock-hold", first),
+            "first restore process starts");
+    const auto waitReady = [](const std::filesystem::path& ready) {
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(30);
+        while (std::chrono::steady_clock::now() < deadline)
+        {
+            std::error_code error;
+            if (std::filesystem::file_size(ready, error) == 5 && !error)
+                return true;
+            std::this_thread::sleep_for(std::chrono::milliseconds(2));
+        }
+        return false;
+    };
+    if (!waitReady(firstReady))
+    {
+        killChild(first);
+        require(false, "first restore process holds the per-slot lock");
+    }
+
+    ChildProcess second{};
+    require(launchRestoreCrash(saveDirectory, secondReady, backupPath,
+                               "--restore-lock-contender", second),
+            "competing restore process starts");
+    if (!waitReady(secondReady))
+    {
+        killChild(first);
+        killChild(second);
+        require(false, "competing restore process reaches lock acquisition");
+    }
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+#ifdef _WIN32
+    require(WaitForSingleObject(second, 0) == WAIT_TIMEOUT,
+            "second process remains blocked while first restore owns the lock");
+#else
+    int earlyStatus = 0;
+    require(::waitpid(second, &earlyStatus, WNOHANG) == 0,
+            "second process remains blocked while first restore owns the lock");
+#endif
+
+    { std::ofstream release(firstReady.string() + ".release", std::ios::binary); release << "go"; }
+#ifdef _WIN32
+    require(WaitForSingleObject(first, 30000) == WAIT_OBJECT_0,
+            "first restore process completes after lock release");
+    DWORD firstExit = 1;
+    GetExitCodeProcess(first, &firstExit);
+    CloseHandle(first);
+    require(firstExit == 0, "first restore commits successfully");
+    require(WaitForSingleObject(second, 30000) == WAIT_OBJECT_0,
+            "second restore process completes after acquiring released lock");
+    DWORD secondExit = 1;
+    GetExitCodeProcess(second, &secondExit);
+    CloseHandle(second);
+    require(secondExit == 0,
+            "second restore observes healthy committed slot and refuses replacement");
+#else
+    int firstStatus = 0;
+    require(::waitpid(first, &firstStatus, 0) == first && WIFEXITED(firstStatus)
+                && WEXITSTATUS(firstStatus) == 0,
+            "first restore commits successfully");
+    int secondStatus = 0;
+    require(::waitpid(second, &secondStatus, 0) == second && WIFEXITED(secondStatus)
+                && WEXITSTATUS(secondStatus) == 0,
+            "second restore observes healthy committed slot and refuses replacement");
+#endif
+
+    Fixture verified(saveDirectory);
+    GameState restored;
+    require(verified.slots.load("slot_restore_crash", restored).succeeded(),
+            "slot remains loadable after competing restore operations");
+    require(restored.world.currentLocationId == "single-restored-state",
+            "competing restores publish only the validated recovery state");
 }
 
 void testRestoreCrashRecovery(std::string_view phase)
@@ -1737,6 +1860,7 @@ int main(int argc, char* argv[])
     testSlotCrashBeforeReplacementPreservesOldDocument();
     testSlotCrashAfterReplacementKeepsNewDocument();
     testRestoreCrashDuringPreservationCopyCanBeRetried();
+    testConcurrentRestoreOperationsAreSerializedAcrossProcesses();
     testRestoreCrashBeforeReplacementCanBeRetried();
     testRestoreCrashAfterReplacementIsComplete();
     testSaveLoadAndOverwriteMetadata();
