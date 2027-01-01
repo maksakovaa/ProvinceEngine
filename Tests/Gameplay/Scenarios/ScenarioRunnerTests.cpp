@@ -26,6 +26,11 @@ ScenarioTask waitFragment(ScriptExecutionContext)
     co_yield WaitForEventInstruction{"door_opened", "after_door"};
 }
 
+ScenarioTask dialogueFragment(ScriptExecutionContext)
+{
+    co_yield WaitForContinueInstruction{"A stranger speaks.", "after_line"};
+}
+
 ScenarioTask calledFragment(ScriptExecutionContext)
 {
     co_yield ReturnInstruction{};
@@ -126,6 +131,28 @@ void testWaitPersistsResumePointAndBlocksExecution()
     const auto blocked = runner.run(state, "one", 3);
     require(blocked.status == ScenarioRunStatus::Waiting);
     require(blocked.instructionsProcessed == 0);
+}
+
+void testDialogueInstructionPersistsTextAndResumePoint()
+{
+    ScenarioRegistry registry;
+    require(registry.registerScenario({"story", 1, {"line", "after_line"}})
+        == ScenarioRegistrationStatus::Registered);
+    require(registry.registerFragmentFactory("story", 1, "line", dialogueFragment)
+        == ScenarioFragmentRegistrationStatus::Registered);
+    require(registry.registerFragmentFactory("story", 1, "after_line", finishFragment)
+        == ScenarioFragmentRegistrationStatus::Registered);
+
+    GameState state;
+    addInstance(state, "dialogue", "story", 1, "line");
+    const auto run = ScenarioRunner{registry}.run(state, "dialogue", 1);
+    require(run.status == ScenarioRunStatus::Waiting);
+    require(run.trace.size() == 1
+        && run.trace.front().kind == ScenarioTraceEventKind::WaitForContinue);
+    const auto* wait = std::get_if<ContinueWait>(
+        &state.scenarios.instances.front().waitState);
+    require(wait && wait->text == "A stranger speaks."
+        && wait->resumePointId == "after_line");
 }
 
 void testCallAndReturnUsePersistentExecutionStack()
@@ -255,6 +282,7 @@ int main()
 {
     testContinueThenComplete();
     testWaitPersistsResumePointAndBlocksExecution();
+    testDialogueInstructionPersistsTextAndResumePoint();
     testCallAndReturnUsePersistentExecutionStack();
     testInstructionBudgetIsBounded();
     testInvalidContinuationReferencesAreRejected();
