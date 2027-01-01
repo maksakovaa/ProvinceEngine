@@ -20,4 +20,6 @@ struct ChoiceSet
 {
     std::string choiceSetId;
     std::vector<ChoiceOption> options;
+    // Optional narrative prompt displayed above the available options.
+    std::string prompt;
 };
