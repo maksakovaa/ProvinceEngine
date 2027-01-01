@@ -303,13 +303,32 @@ int runSlotCrashChild(int argc, char* argv[])
     {
         { std::ofstream signal(ready, std::ios::binary); signal << "ready"; }
         const auto result = fixture.slots.list();
+        auto diagnosticPath = ready;
+        diagnosticPath += ".result";
+        {
+            std::ofstream diagnostic(diagnosticPath, std::ios::binary);
+            diagnostic << "list succeeded: " << result.succeeded() << '\\n';
+            for (const auto& error : result.errors())
+            {
+                diagnostic << "error code: " << static_cast<int>(error.code)
+                           << "\\nerror path: " << error.path
+                           << "\\nerror message: " << error.message << '\\n';
+            }
+            for (const auto& slot : result.slots())
+            {
+                diagnostic << "slot: " << slot.id
+                           << ", title: " << slot.title
+                           << ", metadata status: "
+                           << static_cast<int>(slot.metadataStatus) << '\\n';
+            }
+        }
         if (!result.succeeded()) return 116;
         for (const auto& slot : result.slots())
             if (slot.id == "slot_restore_crash"
                 && slot.title == "Known good"
                 && slot.metadataStatus == SaveSlotMetadataStatus::Valid)
                 return 0;
-        return 116;
+        return 118;
     }
     if (phase == "--restore-info-contender")
     {
@@ -894,7 +913,17 @@ void testSlotListingAndInfoWaitForConcurrentRestoreAcrossProcesses(
     if (readerExit != 0)
     {
         std::cerr << "Concurrent reader phase " << readerPhase
-                  << " exited with code " << readerExit << '\\n';
+                  << " exited with code " << readerExit << '\n';
+    }
+    if (readerExit != 0 && readerPhase == "--restore-list-contender")
+    {
+        auto diagnosticPath = readerReady;
+        diagnosticPath += ".result";
+        std::ifstream diagnostic(diagnosticPath, std::ios::binary);
+        if (diagnostic)
+            std::cerr << diagnostic.rdbuf();
+        else
+            std::cerr << "List reader diagnostic file was not created.\\n";
     }
     require(readerExit == 0, "list/info reader observes committed slot metadata");
 #else
