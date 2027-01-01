@@ -301,7 +301,8 @@ bool decodeWaitState(
         if (!input.contains("lines") || !input.at("lines").is_array()
             || input.at("lines").empty()
             || !input.contains("currentLineIndex")
-            || !input.at("currentLineIndex").is_number_unsigned()
+            || !(input.at("currentLineIndex").is_number_integer()
+                 || input.at("currentLineIndex").is_number_unsigned())
             || !input.contains("resumePointId")
             || !input.at("resumePointId").is_string())
             return fail(error, path, "Invalid text-sequence wait state");
@@ -339,7 +340,17 @@ bool decodeWaitState(
             lines.push_back(std::move(line));
         }
 
-        const auto rawIndex = input.at("currentLineIndex").get<std::uint64_t>();
+        std::uint64_t rawIndex = 0;
+        const auto& rawIndexValue = input.at("currentLineIndex");
+        if (rawIndexValue.is_number_unsigned())
+            rawIndex = rawIndexValue.get<std::uint64_t>();
+        else
+        {
+            const auto signedIndex = rawIndexValue.get<std::int64_t>();
+            if (signedIndex < 0)
+                return fail(error, path, "Text-sequence position is out of range");
+            rawIndex = static_cast<std::uint64_t>(signedIndex);
+        }
         const auto resumePoint = input.at("resumePointId").get<std::string>();
         if (rawIndex >= lines.size() || resumePoint.empty())
             return fail(error, path, "Text-sequence position is out of range");
