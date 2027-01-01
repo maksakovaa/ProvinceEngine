@@ -107,11 +107,10 @@ void testDuplicateAndInvalidRegistrationsRejected()
 void testThrowingMigrationIsAtomic()
 {
     SaveDocumentMigrationRegistry registry;
-    require(registry.registerMigration(1, [](SaveValue& value, SaveError&)
+    require(registry.registerMigration(1, [](SaveValue& value, SaveError&) -> bool
     {
         value["partial"] = true;
         throw std::runtime_error("migration exploded");
-        return true;
     }).succeeded(), "register throwing migration");
 
     SaveValue output = {{"sentinel", "preserved"}};
