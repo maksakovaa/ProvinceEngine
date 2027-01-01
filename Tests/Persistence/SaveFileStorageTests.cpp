@@ -131,18 +131,19 @@ std::filesystem::path decodePath(std::string_view encoded)
 
 int runStorageWriterChild(int argc, char* argv[])
 {
-    if (argc != 6 || argv[4][0] == '\0' || argv[4][1] != '\0')
+    if (argc != 7 || argv[5][0] == '\0' || argv[5][1] != '\0')
         return 90;
 
     const auto targetPath = decodePath(argv[2]);
     const auto gatePath = decodePath(argv[3]);
-    if (targetPath.empty() || gatePath.empty())
+    const auto readyPath = decodePath(argv[4]);
+    if (targetPath.empty() || gatePath.empty() || readyPath.empty())
         return 91;
 
     std::size_t payloadSize = 0;
     try
     {
-        const auto parsedSize = std::stoull(argv[5]);
+        const auto parsedSize = std::stoull(argv[6]);
         if (parsedSize > 16ULL * 1024ULL * 1024ULL)
             return 92;
         payloadSize = static_cast<std::size_t>(parsedSize);
@@ -152,6 +153,14 @@ int runStorageWriterChild(int argc, char* argv[])
         return 92;
     }
 
+    {
+        std::ofstream ready(readyPath, std::ios::binary);
+        ready << "ready";
+        ready.close();
+        if (!ready.good())
+            return 93;
+    }
+
     const auto deadline = std::chrono::steady_clock::now()
         + std::chrono::seconds(30);
     while (true)
@@ -159,15 +168,15 @@ int runStorageWriterChild(int argc, char* argv[])
         std::error_code error;
         const bool released = std::filesystem::exists(gatePath, error);
         if (error)
-            return 93;
+            return 94;
         if (released)
             break;
         if (std::chrono::steady_clock::now() >= deadline)
-            return 94;
+            return 95;
         std::this_thread::sleep_for(std::chrono::milliseconds(2));
     }
 
-    const std::string payload(payloadSize, argv[4][0]);
+    const std::string payload(payloadSize, argv[5][0]);
     SaveFileStorage storage;
     return storage.write(targetPath, payload).succeeded() ? 0 : 95;
 }
@@ -220,6 +229,7 @@ bool launchStorageWriterProcess(
     const std::filesystem::path& executable,
     const std::filesystem::path& target,
     const std::filesystem::path& gate,
+    const std::filesystem::path& ready,
     char marker,
     std::size_t payloadSize,
     ChildProcess& child)
@@ -234,6 +244,7 @@ bool launchStorageWriterProcess(
     appendAsciiArgument("--storage-child-write");
     appendAsciiArgument(encodePath(target));
     appendAsciiArgument(encodePath(gate));
+    appendAsciiArgument(encodePath(ready));
     appendAsciiArgument(std::string(1, marker));
     appendAsciiArgument(std::to_string(payloadSize));
 
@@ -303,6 +314,7 @@ bool launchStorageWriterProcess(
         const std::string executableArgument = executable.string();
         const std::string targetArgument = encodePath(target);
         const std::string gateArgument = encodePath(gate);
+        const std::string readyArgument = encodePath(ready);
         const std::string markerArgument(1, marker);
         const std::string sizeArgument = std::to_string(payloadSize);
 
@@ -311,6 +323,7 @@ bool launchStorageWriterProcess(
             const_cast<char*>("--storage-child-write"),
             const_cast<char*>(targetArgument.c_str()),
             const_cast<char*>(gateArgument.c_str()),
+            const_cast<char*>(readyArgument.c_str()),
             const_cast<char*>(markerArgument.c_str()),
             const_cast<char*>(sizeArgument.c_str()),
             nullptr
@@ -369,8 +382,10 @@ void testInterprocessWrites(bool sameSlot)
     const auto sharedTarget = directory.path() / "shared-interprocess-slot.sav";
 
     std::vector<std::string> payloads;
+    std::vector<std::filesystem::path> readyPaths;
     std::vector<ChildProcess> children;
     payloads.reserve(writerCount);
+    readyPaths.reserve(writerCount);
     children.reserve(writerCount);
 
     bool allProcessesStarted = true;
@@ -381,25 +396,58 @@ void testInterprocessWrites(bool sameSlot)
         const auto target = sameSlot
             ? sharedTarget
             : directory.path() / ("interprocess-slot-" + std::to_string(i) + ".sav");
+        const auto readyPath = directory.path()
+            / ("writer-" + std::to_string(i) + ".ready");
 
         ChildProcess child{};
         if (!launchStorageWriterProcess(
-                testExecutablePath, target, gatePath,
+                testExecutablePath, target, gatePath, readyPath,
                 marker, payloadSize, child))
         {
             allProcessesStarted = false;
             break;
         }
+        readyPaths.push_back(readyPath);
         children.push_back(child);
     }
 
-    // Every child waits for this file, so all processes are alive before
-    // any of them starts writing.
+    bool allProcessesReady = allProcessesStarted;
+    if (allProcessesReady)
+    {
+        const auto readyDeadline = std::chrono::steady_clock::now()
+            + std::chrono::seconds(30);
+        for (const auto& readyPath : readyPaths)
+        {
+            while (true)
+            {
+                std::error_code error;
+                const bool ready = std::filesystem::exists(readyPath, error);
+                if (error)
+                {
+                    allProcessesReady = false;
+                    break;
+                }
+                if (ready)
+                    break;
+                if (std::chrono::steady_clock::now() >= readyDeadline)
+                {
+                    allProcessesReady = false;
+                    break;
+                }
+                std::this_thread::sleep_for(std::chrono::milliseconds(2));
+            }
+            if (!allProcessesReady)
+                break;
+        }
+    }
+
+    // Every child has signaled that it reached the barrier before release.
     {
         std::ofstream release(gatePath, std::ios::binary);
         release << "start";
         release.close();
-        require(release.good(), "interprocess writers are released");
+        if (!release.good())
+            allProcessesReady = false;
     }
 
     bool allProcessesCompleted = true;
@@ -411,6 +459,7 @@ void testInterprocessWrites(bool sameSlot)
     }
 
     require(allProcessesStarted, "all independent writer processes start");
+    require(allProcessesReady, "all independent writer processes reach the start barrier");
     require(allProcessesCompleted, "all independent writer processes complete successfully");
 
     if (sameSlot)
