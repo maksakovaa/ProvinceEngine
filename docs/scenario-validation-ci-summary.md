@@ -79,3 +79,29 @@ history succeeds, the history remains committed and the in-memory state stays
 aligned with it; the result is SummaryWriteFailed and contains the successful
 history write result. The two independent files cannot be committed as one
 filesystem transaction.
+
+
+## GitHub Actions
+
+The repository workflow `.github/workflows/ci.yml` runs on pushes, pull
+requests, and manual dispatch. It builds SDL3, configures and builds
+ProvinceEngine, runs the GameApplication scenario-validation integration tests,
+then runs the complete CTest suite. JUnit XML and CTest logs are uploaded as
+the `province-engine-ci-reports` artifact even when a test fails.
+
+The integration test exercises `runScenarioValidationCi`, including clean
+baseline success, persisted history, duplicate revisions, invalid baseline and
+history, and summary-write failure. The workflow therefore verifies the CI
+orchestration contract as part of every build.
+
+**Runtime scenario JSON publication is not enabled yet.** The current game
+entry point does not configure a production scenario definition file or register
+production C++ fragment factories; there is no checked-in scenario catalog or
+baseline report in the repository. Running the application-level validator
+against that empty registry would correctly produce a failed/empty suite, so
+the workflow does not fabricate a passing scenario report. Once real scenario
+definitions, factory registration, and a reviewed baseline are added, the
+workflow can invoke `runScenarioValidationCi` with the commit SHA as revision
+and upload the generated validation, history, and summary JSON files. Until
+then, the published artifact contains the build/test reports, while scenario
+CI behavior is covered by the dedicated integration test.
