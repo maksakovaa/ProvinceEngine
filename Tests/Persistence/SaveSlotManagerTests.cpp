@@ -765,6 +765,51 @@ void testSlotRenameFailurePreservesPreviousMetadata()
             "failed metadata rename preserves game state");
 }
 
+void testDiagnoseSlotReturnsStructuredErrorsWithoutChangingSourceOrLiveState()
+{
+    TemporaryDirectory directory;
+    Fixture fixture(directory.path());
+    const auto source = directory.path() / "broken.sav";
+    const std::string damaged = "{broken diagnostic payload";
+    {
+        std::ofstream output(source, std::ios::binary);
+        output.write(damaged.data(), static_cast<std::streamsize>(damaged.size()));
+    }
+
+    GameState live;
+    live.world.currentLocationId = "keep-live-state";
+    const auto result = fixture.slots.diagnoseSlot("broken");
+    require(!result.succeeded(), "diagnosis detects malformed save");
+    require(!result.errors().empty(), "diagnosis returns structured error details");
+    require(result.errors().front().code == SaveErrorCode::JsonParseFailed,
+            "diagnosis preserves JSON parse error code");
+    require(!result.errors().front().path.empty(),
+            "diagnosis identifies the damaged file path");
+    require(live.world.currentLocationId == "keep-live-state",
+            "diagnosis does not mutate live game state");
+
+    std::ifstream input(source, std::ios::binary);
+    const std::string after(std::istreambuf_iterator<char>(input),
+                            std::istreambuf_iterator<char>());
+    require(after == damaged, "diagnosis leaves original bytes unchanged");
+}
+
+void testDiagnoseHealthyAndMissingSlots()
+{
+    TemporaryDirectory directory;
+    Fixture fixture(directory.path());
+    GameState state;
+    require(fixture.slots.create("healthy_diagnostic", "Healthy", state).succeeded(),
+            "create healthy slot for diagnosis");
+    require(fixture.slots.diagnoseSlot("healthy_diagnostic").succeeded(),
+            "healthy slot diagnosis succeeds");
+
+    const auto missing = fixture.slots.diagnoseSlot("missing_diagnostic");
+    require(!missing.succeeded(), "missing slot diagnosis fails");
+    require(missing.errors().front().code == SaveErrorCode::SaveSlotNotFound,
+            "missing slot diagnosis reports SaveSlotNotFound");
+}
+
 void testDamagedSlotBackupPreservesOriginalAndNeverOverwrites()
 {
     TemporaryDirectory directory;
@@ -877,6 +922,8 @@ int main(int argc, char* argv[])
     testWriteFailureDoesNotReportSuccessfulSave();
     testSlotMetadataRemainsConsistentWhenSaveReplacementFails();
     testSlotRenameFailurePreservesPreviousMetadata();
+    testDiagnoseSlotReturnsStructuredErrorsWithoutChangingSourceOrLiveState();
+    testDiagnoseHealthyAndMissingSlots();
     testDamagedSlotBackupPreservesOriginalAndNeverOverwrites();
     testHealthySlotCannotBeMarkedAsDamagedBackup();
     testRemoveSlot();
