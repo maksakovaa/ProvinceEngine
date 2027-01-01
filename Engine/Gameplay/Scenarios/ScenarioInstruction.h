@@ -19,6 +19,12 @@ struct WaitForChoiceInstruction
     std::string resumePointId;
 };
 
+struct WaitForContinueInstruction
+{
+    std::string text;
+    std::string resumePointId;
+};
+
 struct WaitForGameTimeInstruction
 {
     std::int64_t targetGameMinute = 0;
@@ -51,6 +57,7 @@ struct CompleteInstruction
 using ScenarioInstruction = std::variant<
     ContinueInstruction,
     WaitForChoiceInstruction,
+    WaitForContinueInstruction,
     WaitForGameTimeInstruction,
     WaitForEventInstruction,
     CallInstruction,
@@ -84,6 +91,8 @@ inline bool isValidScenarioInstruction(const ScenarioInstruction& instruction)
             else if constexpr (std::is_same_v<T, WaitForChoiceInstruction>)
                 return !value.choiceSetId.empty()
                     && !value.resumePointId.empty();
+            else if constexpr (std::is_same_v<T, WaitForContinueInstruction>)
+                return !value.text.empty() && !value.resumePointId.empty();
             else if constexpr (std::is_same_v<T, WaitForGameTimeInstruction>)
                 return value.targetGameMinute >= 0
                     && !value.resumePointId.empty();
