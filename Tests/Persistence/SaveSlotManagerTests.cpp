@@ -54,8 +54,11 @@ private:
 class Fixture final
 {
 public:
-    Fixture(const std::filesystem::path& directory)
-        : system(manager, codec, storage)
+    Fixture(
+        const std::filesystem::path& directory,
+        SaveFileStorageHooks hooks = {})
+        : storage(std::move(hooks))
+        , system(manager, codec, storage)
         , slots(system, directory, "0.1.0")
     {
         require(manager.registerSerializer(std::make_unique<WorldSaveSerializer>()).succeeded(), "register world");
@@ -455,6 +458,85 @@ void testWriteFailureDoesNotReportSuccessfulSave()
     require(std::filesystem::is_directory(blockedPath), "blocking directory remains intact");
 }
 
+void testSlotMetadataRemainsConsistentWhenSaveReplacementFails()
+{
+    TemporaryDirectory directory;
+    const auto saveDirectory = directory.path() / "saves";
+
+    Fixture normal(saveDirectory);
+    GameState original;
+    original.world.currentLocationId = "old-location";
+    require(normal.slots.create("slot_atomic", "Original title", original).succeeded(),
+            "create slot before injected replacement failure");
+
+    SaveFileStorageHooks hooks;
+    hooks.replaceFile = [](const std::filesystem::path&,
+                           const std::filesystem::path&) {
+        return SaveOperationResult({SaveError{
+            SaveErrorCode::FileWriteFailed, {}, {},
+            "injected slot replacement failure"}});
+    };
+    Fixture failing(saveDirectory, std::move(hooks));
+
+    GameState replacement;
+    replacement.world.currentLocationId = "new-location";
+    const auto saveResult = failing.slots.save("slot_atomic", replacement);
+    require(!saveResult.succeeded(),
+            "slot save reports replacement failure");
+
+    GameState restored;
+    require(normal.slots.load("slot_atomic", restored).succeeded(),
+            "old slot remains loadable after failed replacement");
+    require(restored.world.currentLocationId == "old-location",
+            "failed slot save does not publish replacement game state");
+
+    SaveMetadata metadata;
+    require(normal.slots.readMetadata("slot_atomic", metadata).succeeded(),
+            "slot metadata remains readable after failed save");
+    require(metadata.title == "Original title",
+            "failed save preserves slot title");
+    require(metadata.gameVersion == "0.1.0",
+            "failed save preserves slot game version");
+}
+
+void testSlotRenameFailurePreservesPreviousMetadata()
+{
+    TemporaryDirectory directory;
+    const auto saveDirectory = directory.path() / "saves";
+
+    Fixture normal(saveDirectory);
+    GameState state;
+    state.world.currentLocationId = "town";
+    require(normal.slots.create("slot_rename_atomic", "Before rename", state).succeeded(),
+            "create slot before injected rename failure");
+
+    SaveFileStorageHooks hooks;
+    hooks.replaceFile = [](const std::filesystem::path&,
+                           const std::filesystem::path&) {
+        return SaveOperationResult({SaveError{
+            SaveErrorCode::FileWriteFailed, {}, {},
+            "injected metadata replacement failure"}});
+    };
+    Fixture failing(saveDirectory, std::move(hooks));
+
+    const auto renameResult = failing.slots.rename(
+        "slot_rename_atomic", "After rename");
+    require(!renameResult.succeeded(),
+            "slot rename reports replacement failure");
+
+    SaveMetadata metadata;
+    require(normal.slots.readMetadata("slot_rename_atomic", metadata).succeeded(),
+            "metadata remains readable after failed rename");
+    require(metadata.title == "Before rename",
+            "failed rename preserves previous title");
+
+    GameState restored;
+    require(normal.slots.load("slot_rename_atomic", restored).succeeded(),
+            "failed metadata rename leaves save data loadable");
+    require(restored.world.currentLocationId == "town",
+            "failed metadata rename preserves game state");
+}
+
 void testRemoveSlot()
 {
     TemporaryDirectory directory;
@@ -497,6 +579,8 @@ int main()
     testMissingDirectoryListsAsEmpty();
     testCorruptSlotDoesNotChangeLiveState();
     testWriteFailureDoesNotReportSuccessfulSave();
+    testSlotMetadataRemainsConsistentWhenSaveReplacementFails();
+    testSlotRenameFailurePreservesPreviousMetadata();
     testRemoveSlot();
     testInvalidSlotLoadAndRemove();
     std::cout << "All SaveSlotManager tests passed.\n";
