@@ -296,7 +296,8 @@ int runSlotCrashChild(int argc, char* argv[])
     };
 
     Fixture fixture(directory, std::move(hooks));
-    if (phase == "--race-save" || phase == "--race-remove")
+    if (phase == "--race-save" || phase == "--race-remove"
+        || phase == "--race-rename")
     {
         { std::ofstream signal(ready, std::ios::binary); signal << "ready"; }
         auto gate = directory / "race.go";
@@ -321,6 +322,22 @@ int runSlotCrashChild(int argc, char* argv[])
             }
             return 0;
         }
+        if (phase == "--race-rename")
+        {
+            const auto result = fixture.slots.rename("race_slot", "Renamed slot");
+            if (result.succeeded()) return 0;
+
+            std::ofstream diagnostic(ready.string() + ".result", std::ios::binary);
+            diagnostic << "rename failed; this is expected only when remove wins the lock\n";
+            const bool expectedMissingSlot = !result.errors().empty()
+                && result.errors().front().code == SaveErrorCode::FileReadFailed;
+            for (const auto& error : result.errors())
+                diagnostic << "code: " << static_cast<int>(error.code)
+                           << "\npath: " << error.path
+                           << "\nmessage: " << error.message << '\n';
+            return expectedMissingSlot ? 0 : 123;
+        }
+
         const auto result = fixture.slots.remove("race_slot");
         if (!result.succeeded())
         {
@@ -835,6 +852,98 @@ void testConcurrentSaveAndRemoveAreSerializedAcrossProcesses()
                     && metadata.title == "race_slot",
                 "save recreated after remove has consistent default metadata");
     }
+}
+
+void testConcurrentRenameAndRemoveAreSerializedAcrossProcesses()
+{
+    TemporaryDirectory directory;
+    const auto saveDirectory = directory.path() / "saves";
+    const auto renameReady = directory.path() / "race-rename.ready";
+    const auto removeReady = directory.path() / "race-remove.ready";
+    Fixture initial(saveDirectory);
+    GameState initialState;
+    initialState.world.currentLocationId = "initial-state";
+    require(initial.slots.create("race_slot", "Race slot", initialState).succeeded(),
+            "create initial slot for concurrent rename/remove");
+
+    ChildProcess renamer{}, remover{};
+    require(launchSlotCrash(saveDirectory, renameReady, "--race-rename", renamer),
+            "concurrent rename process starts");
+    require(launchSlotCrash(saveDirectory, removeReady, "--race-remove", remover),
+            "concurrent remove process starts");
+
+    const auto waitReady = [](const std::filesystem::path& marker, ChildProcess child) {
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(30);
+        while (std::chrono::steady_clock::now() < deadline)
+        {
+            std::error_code error;
+            if (std::filesystem::file_size(marker, error) == 5 && !error) return true;
+#ifdef _WIN32
+            if (WaitForSingleObject(child, 0) == WAIT_OBJECT_0) return false;
+#else
+            int status = 0;
+            if (::waitpid(child, &status, WNOHANG) == child) return false;
+#endif
+            std::this_thread::sleep_for(std::chrono::milliseconds(2));
+        }
+        return false;
+    };
+    if (!waitReady(renameReady, renamer) || !waitReady(removeReady, remover))
+    {
+        killChild(renamer);
+        killChild(remover);
+        require(false, "concurrent rename/remove processes reach the start gate");
+    }
+
+    { std::ofstream gate(saveDirectory / "race.go", std::ios::binary); gate << "go"; }
+#ifdef _WIN32
+    const DWORD renameWait = WaitForSingleObject(renamer, 30000);
+    DWORD renameExit = 1;
+    if (renameWait == WAIT_OBJECT_0)
+        GetExitCodeProcess(renamer, &renameExit);
+    if (renameWait != WAIT_OBJECT_0)
+    {
+        TerminateProcess(renamer, 124);
+        WaitForSingleObject(renamer, INFINITE);
+    }
+    CloseHandle(renamer);
+    require(renameWait == WAIT_OBJECT_0, "concurrent rename process completes");
+    if (renameExit != 0)
+    {
+        std::ifstream diagnostic(renameReady.string() + ".result", std::ios::binary);
+        std::cerr << "Concurrent rename child exit code: " << renameExit << '\n'
+                  << std::string(std::istreambuf_iterator<char>(diagnostic), {}) << '\n';
+    }
+    require(renameExit == 0, "concurrent rename succeeds or observes removed slot");
+
+    require(WaitForSingleObject(remover, 30000) == WAIT_OBJECT_0,
+            "concurrent remove process completes");
+    DWORD removeExit = 1;
+    GetExitCodeProcess(remover, &removeExit);
+    CloseHandle(remover);
+    require(removeExit == 0, "concurrent remove succeeds");
+#else
+    int renameStatus = 0, removeStatus = 0;
+    const bool renameCompleted = ::waitpid(renamer, &renameStatus, 0) == renamer
+        && WIFEXITED(renameStatus) && WEXITSTATUS(renameStatus) == 0;
+    if (!renameCompleted)
+    {
+        std::ifstream diagnostic(renameReady.string() + ".result", std::ios::binary);
+        std::cerr << "Concurrent rename child status: " << renameStatus << '\n'
+                  << std::string(std::istreambuf_iterator<char>(diagnostic), {}) << '\n';
+    }
+    require(renameCompleted, "concurrent rename succeeds or observes removed slot");
+    require(::waitpid(remover, &removeStatus, 0) == remover
+                && WIFEXITED(removeStatus) && WEXITSTATUS(removeStatus) == 0,
+            "concurrent remove succeeds");
+#endif
+
+    Fixture verified(saveDirectory);
+    require(!verified.slots.exists("race_slot"),
+            "concurrent rename/remove leaves the slot removed");
+    const auto listed = verified.slots.list(SaveSlotSortOrder::IdAscending);
+    require(listed.succeeded() && listed.slots().empty(),
+            "concurrent rename/remove leaves no visible save slot");
 }
 
 void testSlotReadWaitsForConcurrentRestoreAcrossProcesses()
@@ -2544,7 +2653,8 @@ int main(int argc, char* argv[])
                      || std::string_view(argv[1]) == "--restore-info-contender"
                       || std::string_view(argv[1]) == "--restore-diagnose-contender"
                       || std::string_view(argv[1]) == "--race-save"
-                      || std::string_view(argv[1]) == "--race-remove"))
+                      || std::string_view(argv[1]) == "--race-remove"
+                      || std::string_view(argv[1]) == "--race-rename"))
         return runSlotCrashChild(argc, argv);
 #ifdef _WIN32
     std::wstring executable(32768, L'\0');
@@ -2563,6 +2673,7 @@ int main(int argc, char* argv[])
     testRestoreCrashDuringPreservationCopyCanBeRetried();
     testConcurrentRestoreOperationsAreSerializedAcrossProcesses();
     testConcurrentSaveAndRemoveAreSerializedAcrossProcesses();
+    testConcurrentRenameAndRemoveAreSerializedAcrossProcesses();
     testSlotReadWaitsForConcurrentRestoreAcrossProcesses();
     testSlotDiagnosticWaitsForConcurrentRestoreAcrossProcesses();
     testSlotMetadataReadWaitsForConcurrentRestoreAcrossProcesses();
