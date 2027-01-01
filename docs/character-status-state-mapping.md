@@ -135,3 +135,29 @@ repeated as a side effect of rendering or collecting statuses.
    systems after those systems exist.
 
 No gameplay fields or interfaces are added by this audit.
+
+
+## Clothing-derived status provider
+
+`CharacterClothingStatusProvider` is a focused, read-only source for the
+legacy `dress` and `nude` indicators. It does not change the metric-based
+`CharacterStatusProvider` and does not own clothing state.
+
+The provider reproduces the clothing-category branches that are expressible
+with the current typed model:
+
+- no outfit: fully nude or underwear-only;
+- towel: towel indicator;
+- swimsuit: outfit indicator, without a separate nude indicator;
+- other outfits: outfit indicator, and a nude indicator when underwear is
+  absent;
+- dirty clothing overrides the regular outfit icon and tooltip.
+
+Icon keys and localized tooltips are supplied through
+`CharacterClothingStatusConfig`. Missing metadata suppresses the corresponding
+status rather than inventing a label or resource. The legacy skirt/modesty
+wording is not reproduced yet: the old condition also depended on a separate
+modesty flag that is not represented in `CharacterData`. The current
+`underwearWorn` flag is a simplified aggregate and does not distinguish
+individual underwear slots. Stockings are retained in state but are not used
+by these two legacy status branches.
