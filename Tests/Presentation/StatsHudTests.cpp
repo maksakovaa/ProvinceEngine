@@ -1,4 +1,5 @@
 #include "../../Engine/Presentation/Hud/StatsHud.h"
+#include "../../Engine/Presentation/Hud/StatsHudConfig.h"
 
 #include <cstdlib>
 #include <iostream>
@@ -63,6 +64,40 @@ void testPrimaryAndAdditionalMetricsAreIndependent()
     require(std::holds_alternative<int>(data.additionalMetrics.front().value),
             "additional attributes can use plain numeric values");
 }
+
+void testDefaultConfigurationAndFallbackLabels()
+{
+    const StatsHudConfig config;
+    const auto food = config.primaryMetric("food", 75);
+    const auto unknown = config.additionalMetric("social_skill", 14);
+
+    require(food.label == "Food" && food.order == 10 && food.visible,
+            "default primary metric metadata is configured");
+    require(unknown.label == "Social Skill" && unknown.visible,
+            "unknown attributes receive a readable fallback label");
+    require(unknown.order == 1000,
+            "unknown attributes are placed after configured attributes");
+}
+
+void testConfigurationOverridesAndSectionTitles()
+{
+    StatsHudConfig config;
+    config.definePrimary("health", {"Vitality", 5, false});
+    config.defineAdditional("charisma", {"Charisma", 15, true});
+    config.setSectionTitles("Core", "Traits");
+
+    const auto health = config.primaryMetric("health", 90);
+    const auto charisma = config.additionalMetric("charisma", 22);
+
+    require(health.label == "Vitality" && health.order == 5 && !health.visible,
+            "primary metadata can be overridden");
+    require(charisma.label == "Charisma" && charisma.order == 15,
+            "additional metadata can be configured");
+    require(config.primarySectionTitle() == "Core"
+                && config.additionalSectionTitle() == "Traits",
+            "section titles are configurable");
+}
+
 }
 
 int main()
@@ -70,6 +105,8 @@ int main()
     testMetricValueFormatting();
     testMetricVisibilityAndOrdering();
     testPrimaryAndAdditionalMetricsAreIndependent();
+    testDefaultConfigurationAndFallbackLabels();
+    testConfigurationOverridesAndSectionTitles();
     std::cout << "All StatsHud tests passed\n";
     return 0;
 }
