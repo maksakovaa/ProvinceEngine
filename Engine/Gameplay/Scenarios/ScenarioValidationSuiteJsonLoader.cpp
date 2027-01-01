@@ -59,6 +59,7 @@ ScenarioTraceEventKind traceKind(const std::string& value)
 {
     if (value == "continue") return ScenarioTraceEventKind::Continue;
     if (value == "wait_for_choice") return ScenarioTraceEventKind::WaitForChoice;
+    if (value == "wait_for_continue") return ScenarioTraceEventKind::WaitForContinue;
     if (value == "wait_for_game_time") return ScenarioTraceEventKind::WaitForGameTime;
     if (value == "wait_for_event") return ScenarioTraceEventKind::WaitForEvent;
     if (value == "call") return ScenarioTraceEventKind::Call;
