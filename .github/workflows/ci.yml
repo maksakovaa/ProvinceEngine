@@ -62,7 +62,7 @@ jobs:
         run: ctest --test-dir build --output-on-failure -R ProvinceEngineGameApplicationPersistenceTests
 
       - name: Run complete test suite
-        run: ctest --test-dir build --output-on-failure --output-junit ctest-results.xml
+        run: ctest --output-on-failure --output-junit ctest-results.xml
         working-directory: ${{ github.workspace }}/build
 
       - name: Upload test reports
