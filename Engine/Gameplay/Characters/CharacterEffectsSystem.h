@@ -20,6 +20,10 @@ public:
         std::string_view characterId,
         int minutes) override;
 
+    CharacterEffectOperationResult advanceMinutes(
+        CharacterData& character,
+        int minutes) override;
+
 private:
     ICharacters& m_characters;
 };
