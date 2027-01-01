@@ -35,6 +35,13 @@ ScenarioResumeResult ScenarioRuntime::resume(
             return {ScenarioResumeStatus::StaleRequest};
         payload = request.payload;
     }
+    else if (request.reason == ScenarioResumeReason::PlayerContinue)
+    {
+        const auto* dialogue = std::get_if<ContinueWait>(&wait);
+        if (!dialogue || dialogue->resumePointId != request.resumePointId
+            || !request.payload.empty())
+            return {ScenarioResumeStatus::StaleRequest};
+    }
     else if (request.reason == ScenarioResumeReason::GameTime)
     {
         const auto* time = std::get_if<GameTimeWait>(&wait);
