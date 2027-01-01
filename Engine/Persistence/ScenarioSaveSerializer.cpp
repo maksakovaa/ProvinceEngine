@@ -137,7 +137,8 @@ bool decodeFrame(
         || !input.contains("scenarioId") || !input.at("scenarioId").is_string()
         || !input.contains("fragmentId") || !input.at("fragmentId").is_string()
         || (input.contains("scenarioVersion")
-            && !input.at("scenarioVersion").is_number_unsigned())
+            && !(input.at("scenarioVersion").is_number_integer()
+                 || input.at("scenarioVersion").is_number_unsigned()))
         || !input.contains("returnPointId") || !input.at("returnPointId").is_string()
         || !input.contains("arguments") || !input.contains("locals"))
         return fail(error, path, "Invalid execution frame");
@@ -145,7 +146,17 @@ bool decodeFrame(
     std::uint32_t scenarioVersion = 1;
     if (input.contains("scenarioVersion"))
     {
-        const auto rawVersion = input.at("scenarioVersion").get<std::uint64_t>();
+        const auto& rawVersionValue = input.at("scenarioVersion");
+        std::uint64_t rawVersion = 0;
+        if (rawVersionValue.is_number_unsigned())
+            rawVersion = rawVersionValue.get<std::uint64_t>();
+        else
+        {
+            const auto signedVersion = rawVersionValue.get<std::int64_t>();
+            if (signedVersion <= 0)
+                return fail(error, path + ".scenarioVersion", "Frame scenario version is out of range");
+            rawVersion = static_cast<std::uint64_t>(signedVersion);
+        }
         if (rawVersion == 0
             || rawVersion > std::numeric_limits<std::uint32_t>::max())
             return fail(error, path + ".scenarioVersion", "Frame scenario version is out of range");
@@ -517,13 +528,25 @@ bool decodeInstance(
     if (!input.is_object()
         || !input.contains("instanceId") || !input.at("instanceId").is_string()
         || !input.contains("scenarioId") || !input.at("scenarioId").is_string()
-        || !input.contains("scenarioVersion") || !input.at("scenarioVersion").is_number_unsigned()
+        || !input.contains("scenarioVersion")
+        || !(input.at("scenarioVersion").is_number_integer()
+             || input.at("scenarioVersion").is_number_unsigned())
         || !input.contains("variables") || !input.contains("frames")
         || !input.at("frames").is_array())
         return fail(error, path, "Invalid scenario instance");
 
     ScenarioInstanceState instance;
-    const auto rawVersion = input.at("scenarioVersion").get<std::uint64_t>();
+    const auto& rawVersionValue = input.at("scenarioVersion");
+    std::uint64_t rawVersion = 0;
+    if (rawVersionValue.is_number_unsigned())
+        rawVersion = rawVersionValue.get<std::uint64_t>();
+    else
+    {
+        const auto signedVersion = rawVersionValue.get<std::int64_t>();
+        if (signedVersion <= 0)
+            return fail(error, path + ".scenarioVersion", "Scenario version is out of range");
+        rawVersion = static_cast<std::uint64_t>(signedVersion);
+    }
     if (rawVersion == 0
         || rawVersion > std::numeric_limits<std::uint32_t>::max())
         return fail(error, path + ".scenarioVersion", "Scenario version is out of range");
