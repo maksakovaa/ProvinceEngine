@@ -11,6 +11,7 @@
 enum class ScenarioResumeStatus
 {
     Resumed,
+    AdvancedTextLine,
     InvalidRequest,
     InstanceNotFound,
     AmbiguousInstance,
