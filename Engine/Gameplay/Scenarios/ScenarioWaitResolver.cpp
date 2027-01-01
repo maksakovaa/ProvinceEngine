@@ -47,9 +47,11 @@ std::vector<ScenarioResumeRequest> ScenarioWaitResolver::resolve(
         }
         else if (const auto* dialogue = std::get_if<ContinueWait>(&instance.waitState))
         {
-            if (std::find(input.continueInstanceIds.begin(),
-                          input.continueInstanceIds.end(), instance.instanceId)
-                != input.continueInstanceIds.end())
+            const auto continueCount = static_cast<std::size_t>(std::count(
+                input.continueInstanceIds.begin(),
+                input.continueInstanceIds.end(),
+                instance.instanceId));
+            for (std::size_t i = 0; i < continueCount; ++i)
             {
                 ready.push_back({
                     instance.instanceId,
