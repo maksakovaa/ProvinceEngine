@@ -2,6 +2,7 @@
 
 #include <cstdlib>
 #include <iostream>
+#include <utility>
 
 namespace
 {
@@ -61,6 +62,19 @@ void testDirtyClothingOverridesOutfitPresentation()
     require(statuses.all()[0].icon == "dirty"
                 && statuses.all()[0].tooltip == "Clothing is dirty",
             "dirty clothing overrides the regular outfit presentation");
+}
+
+void testDirtyFlagOverridesEvenWithoutRegularOutfit()
+{
+    CharacterData character;
+    character.clothing.outfitType = CharacterOutfitType::None;
+    character.clothing.dirty = true;
+
+    CharacterClothingStatusProvider provider(makeConfig());
+    const auto statuses = provider.collect(character);
+    require(statuses.contains("dress")
+                && statuses.all()[0].icon == "dirty",
+            "legacy dirty-clothing override is applied after outfit classification");
 }
 
 void testNudeStatusBranchesMatchLegacyClothingCategories()
@@ -139,6 +153,7 @@ int main()
 {
     testOutfitStatusUsesConfiguredMetadata();
     testDirtyClothingOverridesOutfitPresentation();
+    testDirtyFlagOverridesEvenWithoutRegularOutfit();
     testNudeStatusBranchesMatchLegacyClothingCategories();
     testClothingStatusesKeepLegacyOrderAndRequireMetadata();
     testMissingTooltipDoesNotCreateStatus();
