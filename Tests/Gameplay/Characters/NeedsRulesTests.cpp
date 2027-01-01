@@ -161,6 +161,41 @@ void testGameTimeCoordinatorCountsCrossedHours()
     require(gameTime.minuteOfDay() == 11 * 60);
 }
 
+void testGameTimeCoordinatorAdvancesActiveCharacterEffects()
+{
+    GameState state;
+    state.time.minuteOfDay = 8 * 60;
+
+    TimeSystem time(state.time);
+    RecordingRules rules;
+    NeedsTimeProcessor processor(rules);
+    CharactersState charactersState;
+    CharacterRepository characters(charactersState);
+    CharacterData character;
+    character.identity.id = "hero";
+    CharacterEffect timed;
+    timed.id = "temporary";
+    timed.remainingGameMinutes = 75;
+    character.activeEffects.push_back(timed);
+    CharacterEffect permanent;
+    permanent.id = "permanent";
+    character.activeEffects.push_back(permanent);
+    require(characters.add(character));
+
+    CharacterEffectsSystem effects(characters);
+    GameTimeCoordinator gameTime(time, processor, effects);
+    CharacterData* active = characters.find("hero");
+
+    require(gameTime.advanceMinutes(30, *active));
+    require(active->activeEffects.size() == 2);
+    require(active->activeEffects[0].remainingGameMinutes == 45);
+
+    require(gameTime.advanceMinutes(45, *active));
+    require(active->activeEffects.size() == 1);
+    require(active->activeEffects.front().id == "permanent");
+    require(!active->activeEffects.front().remainingGameMinutes);
+}
+
 void testGameTimeCoordinatorHandlesMidnight()
 {
     GameState state;
@@ -539,6 +574,7 @@ int main()
     testExistingSleepDeprivationPenaltyIsHourly();
     testNegativeNeedsConsequences();
     testGameTimeCoordinatorCountsCrossedHours();
+    testGameTimeCoordinatorAdvancesActiveCharacterEffects();
     testGameTimeCoordinatorHandlesMidnight();
     testProcessorRunsConsequencesWithoutElapsedHours();
     testProcessorPhaseOrder();
