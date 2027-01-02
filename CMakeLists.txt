@@ -1360,6 +1360,7 @@ if(BUILD_TESTING)
         Engine/Gameplay/World/WorldService.cpp
         Engine/Gameplay/Events/EventRegistry.cpp
         Engine/Gameplay/Events/EventManager.cpp
+        Engine/Gameplay/Events/EventTextCatalog.cpp
         Engine/Gameplay/World/Location.cpp
         Engine/Gameplay/World/LocationRegistry.cpp
         Engine/Gameplay/World/LocationTextCatalog.cpp
