@@ -7,7 +7,7 @@ WorldService::WorldService(WorldState& state) noexcept
 {
 }
 
-void WorldService::setLocationRuntime(
+bool WorldService::setLocationRuntime(
     LocationRegistry* registry, GameContext* context)
 {
     if (m_currentLocation && m_context)
@@ -16,8 +16,11 @@ void WorldService::setLocationRuntime(
     m_currentLocation = nullptr;
     m_locationRegistry = registry;
     m_context = context;
-    if (m_locationRegistry && m_context && !m_state.currentLocationId.empty())
-        (void)setCurrentLocationId(m_state.currentLocationId);
+    if (!m_locationRegistry || !m_context)
+        return false;
+    if (m_state.currentLocationId.empty())
+        return true;
+    return setCurrentLocationId(m_state.currentLocationId);
 }
 
 std::string_view WorldService::currentLocationId() const noexcept
