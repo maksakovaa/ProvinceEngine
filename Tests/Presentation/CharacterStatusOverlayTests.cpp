@@ -47,6 +47,46 @@ void testViewportGeometryAndHitTesting()
             "hidden overlay does not intercept input");
 }
 
+void testRenderResolvesEachVisibleIcon()
+{
+    SDL_Surface* target = SDL_CreateSurface(160, 120, SDL_PIXELFORMAT_RGBA32);
+    require(target != nullptr, "overlay render target is created");
+    SDL_Renderer* renderer = SDL_CreateSoftwareRenderer(target);
+    require(renderer != nullptr, "overlay software renderer is created");
+
+    SDL_Surface* iconSurface = SDL_CreateSurface(8, 8, SDL_PIXELFORMAT_RGBA32);
+    require(iconSurface != nullptr, "test icon surface is created");
+    SDL_Texture* iconTexture = SDL_CreateTextureFromSurface(renderer, iconSurface);
+    require(iconTexture != nullptr, "test icon texture is created");
+    SDL_DestroySurface(iconSurface);
+
+    const std::vector<CharacterStatus> items = {
+        {"dress", "dress_casual", "Casual outfit", 1, true},
+        {"unknown", "unmapped_status", "Unknown status", 2, true}
+    };
+    std::vector<std::string> requested;
+    CharacterStatusOverlay::render(
+        renderer,
+        {0, 0, 160, 120},
+        items,
+        true,
+        std::nullopt,
+        [&](std::string_view id)
+        {
+            requested.emplace_back(id);
+            return id == "dress_casual" ? iconTexture : nullptr;
+        });
+
+    require(requested.size() == 2,
+            "renderer resolves each displayed icon through the texture catalog");
+    require(requested[0] == "dress_casual" && requested[1] == "unmapped_status",
+            "logical icon IDs are passed unchanged to the texture catalog");
+
+    SDL_DestroyTexture(iconTexture);
+    SDL_DestroyRenderer(renderer);
+    SDL_DestroySurface(target);
+}
+
 void testTooltipBoundsStayInsideViewport()
 {
     const ScreenRect viewport{100, 50, 180, 90};
@@ -62,6 +102,7 @@ int main()
 {
     testItemsAreVisibleAndOrdered();
     testViewportGeometryAndHitTesting();
+    testRenderResolvesEachVisibleIcon();
     testTooltipBoundsStayInsideViewport();
     std::cout << "All CharacterStatusOverlay tests passed\n";
     return 0;
