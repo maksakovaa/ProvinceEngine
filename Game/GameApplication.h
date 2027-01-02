@@ -35,6 +35,7 @@
 #include "../Engine/Gameplay/Time/GameTimeCoordinator.h"
 #include "../Engine/Gameplay/Time/TimeSystem.h"
 #include "../Engine/Gameplay/World/WorldService.h"
+#include "../Engine/Gameplay/World/LocationCatalog.h"
 #include "../Engine/Persistence/SaveManager.h"
 #include "../Engine/Persistence/SaveDocumentCodec.h"
 #include "../Engine/Persistence/SaveFileStorage.h"
@@ -360,6 +361,7 @@ private:
 
     GameState m_gameState;
     WorldService m_worldService;
+    LocationCatalog m_locationCatalog;
     TimeSystem m_timeSystem;
     ProvinceNeedsRules m_provinceNeedsRules;
     NeedsTimeProcessor m_needsTimeProcessor;
