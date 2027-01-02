@@ -164,6 +164,7 @@ public:
     // Register C++ Location instances before initialize().
     LocationRegistry& locations() noexcept { return m_locationRegistry; }
     EventRegistry& events() noexcept { return m_eventRegistry; }
+    const EventText* eventText(std::string_view eventId) const;
     EventExecutionStatus executeEvent(std::string_view eventId);
 
     // Selects the character whose current values are shown in StatsHud.
