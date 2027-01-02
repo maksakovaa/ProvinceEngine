@@ -342,6 +342,8 @@ private:
     void render();
     void resetScenarioDispatchStateAfterLoad();
     void handleChoiceKey(SDL_Keycode key);
+    ScreenRect viewportBounds() const;
+    void scrollDialogueBy(int deltaPixels);
     void synchronizeChoiceSelection(const ScenarioChoicePresentation& presentation);
 
     SdlApplication m_platform;
@@ -400,6 +402,9 @@ private:
     bool m_characterStatusOverlayVisible = true;
     int m_mouseX = -1;
     int m_mouseY = -1;
+    int m_dialogueScrollOffset = 0;
+    std::string m_dialogueScrollInstanceId;
+    std::size_t m_dialogueScrollLineIndex = 0;
 
     SaveManager m_saveManager;
     SaveDocumentCodec m_saveCodec;
