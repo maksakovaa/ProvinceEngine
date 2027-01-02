@@ -116,14 +116,28 @@ public:
                     hoveredIndex == i ? 155 : 96,
                     235);
                 SDL_RenderFillRect(renderer, &rect);
-                SDL_SetRenderDrawColor(renderer, 240, 244, 250, 255);
-                const auto symbol = items[i].icon.empty()
-                    ? "?" : items[i].icon.substr(0, 3);
-                SDL_RenderDebugText(
+                // Missing art is represented by a neutral geometric marker.
+                // Do not expose internal resource IDs as UI text.
+                SDL_SetRenderDrawColor(renderer, 205, 214, 226, 255);
+                const SDL_FRect marker{
+                    static_cast<float>(bounds.x + 9),
+                    static_cast<float>(bounds.y + 9),
+                    14.0f,
+                    14.0f
+                };
+                SDL_RenderRect(renderer, &marker);
+                SDL_RenderLine(
                     renderer,
-                    static_cast<float>(bounds.x + 8),
-                    static_cast<float>(bounds.y + 10),
-                    symbol.c_str());
+                    static_cast<float>(bounds.x + 12),
+                    static_cast<float>(bounds.y + 16),
+                    static_cast<float>(bounds.x + 20),
+                    static_cast<float>(bounds.y + 16));
+                SDL_RenderLine(
+                    renderer,
+                    static_cast<float>(bounds.x + 16),
+                    static_cast<float>(bounds.y + 12),
+                    static_cast<float>(bounds.x + 16),
+                    static_cast<float>(bounds.y + 20));
             }
         }
 
