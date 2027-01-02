@@ -6,6 +6,7 @@
 #include "../Engine/Presentation/Hud/StatsHudConfig.h"
 #include "../Engine/Presentation/Overlay/CharacterStatusOverlay.h"
 #include "../Engine/Gameplay/Characters/CharacterStatusCoordinator.h"
+#include "../Engine/Gameplay/Characters/CharacterStatusContentLoader.h"
 
 #include "../Engine/Persistence/WorldSaveSerializer.h"
 #include "../Engine/Persistence/TimeSaveSerializer.h"
@@ -33,32 +34,6 @@
 
 namespace
 {
-CharacterClothingStatusConfig makeCharacterClothingStatusConfig()
-{
-    CharacterClothingStatusConfig config;
-    config.outfitPresentations = {
-        {CharacterOutfitType::Swimsuit, {"dress_swimsuit", "Wearing a swimsuit"}},
-        {CharacterOutfitType::Sundress, {"dress_sundress", "Wearing a sundress"}},
-        {CharacterOutfitType::SchoolUniform, {"dress_school", "Wearing a school uniform"}},
-        {CharacterOutfitType::WaitressUniform, {"dress_waitress", "Wearing a uniform"}},
-        {CharacterOutfitType::Sportswear, {"dress_sportswear", "Wearing sportswear"}},
-        {CharacterOutfitType::Jeans, {"dress_jeans", "Wearing jeans"}},
-        {CharacterOutfitType::Skirt, {"dress_skirt", "Wearing a skirt"}},
-        {CharacterOutfitType::Casual, {"dress_casual", "Wearing casual clothes"}},
-        {CharacterOutfitType::Evening, {"dress_evening", "Wearing evening clothes"}},
-        {CharacterOutfitType::Office, {"dress_office", "Wearing office clothes"}},
-        {CharacterOutfitType::Revealing, {"dress_revealing", "Wearing revealing clothes"}},
-        {CharacterOutfitType::BlouseAndShorts, {"dress_blouse_shorts", "Wearing a blouse and shorts"}},
-        {CharacterOutfitType::Other, {"dress", "Wearing an outfit"}}
-    };
-    config.dirtyOutfit = {"dress_dirty", "Clothing is dirty"};
-    config.fullyNude = {"all_nude", "No clothing or underwear"};
-    config.underwearOnly = {"", "Wearing underwear only"};
-    config.towel = {"towel", "Wearing a towel"};
-    config.noUnderwear = {"nude", "No underwear under the outfit"};
-    return config;
-}
-
 std::string toDebugAscii(std::string_view text)
 {
     std::string result;
@@ -163,7 +138,7 @@ GameApplication::GameApplication(std::filesystem::path saveDirectory)
     , m_needsTimeProcessor(m_provinceNeedsRules)
     , m_characters(m_gameState.characters)
     , m_characterStatusProvider({})
-    , m_characterClothingStatusProvider(makeCharacterClothingStatusConfig())
+    , m_characterClothingStatusProvider()
     , m_characterStatusCoordinator(m_characterStatusProvider, m_characterClothingStatusProvider)
     , m_gameTime(m_timeSystem, m_needsTimeProcessor)
     , m_characterRestSystem(m_gameTime)
@@ -244,6 +219,35 @@ bool GameApplication::initialize()
 {
     if (!initializePersistence() || !initializeScenarioContent())
         return false;
+
+    std::ifstream statusInput(
+        PROVINCE_CHARACTER_STATUS_DEFINITION_FILE, std::ios::binary);
+    if (!statusInput)
+    {
+        std::cerr << "Cannot open character status definitions: "
+                  << PROVINCE_CHARACTER_STATUS_DEFINITION_FILE << '\\n';
+        return false;
+    }
+
+    std::ostringstream statusBuffer;
+    statusBuffer << statusInput.rdbuf();
+    if (!statusInput.good() && !statusInput.eof())
+    {
+        std::cerr << "Cannot read character status definitions: "
+                  << PROVINCE_CHARACTER_STATUS_DEFINITION_FILE << '\\n';
+        return false;
+    }
+
+    const auto statusContent = CharacterStatusContentLoader{}.load(
+        statusBuffer.str(), "ru");
+    if (!statusContent.succeeded)
+    {
+        std::cerr << "Character status content load failed at "
+                  << statusContent.errorPath << ": "
+                  << statusContent.message << '\\n';
+        return false;
+    }
+    m_characterClothingStatusProvider.setConfig(statusContent.config);
 
     if (!m_platform.initialize(
         "Province Engine",
