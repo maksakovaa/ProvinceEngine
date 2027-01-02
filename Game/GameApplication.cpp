@@ -16,7 +16,7 @@
 #include "../Engine/Persistence/CharacterRelationshipsSaveSerializer.h"
 #include "../Engine/Persistence/ScenarioSaveSerializer.h"
 #include "../Engine/Gameplay/Scenarios/ScenarioDefinitionJsonLoader.h"
-#include "../Engine/Gameplay/World/LocationCatalog.h"
+#include "../Engine/Gameplay/World/LocationTextCatalog.h"
 #include "../Engine/Gameplay/Scenarios/ScenarioCoverageReportFileStorage.h"
 #include "../Engine/Gameplay/Scenarios/ScenarioGraphPathGenerator.h"
 #include "../Engine/Gameplay/Scenarios/ScenarioTestReadinessAnalyzer.h"
@@ -1758,7 +1758,7 @@ void GameApplication::render()
     gameHudData.dayNumber = m_gameState.time.dayNumber;
     gameHudData.minuteOfDay = m_gameState.time.minuteOfDay;
     gameHudData.location = m_gameState.world.currentLocationId;
-    const auto* currentLocation = m_locationCatalog.find(m_gameState.world.currentLocationId);
+    const auto* currentLocation = m_locationTextCatalog.find(m_gameState.world.currentLocationId);
     if (currentLocation)
         gameHudData.location = currentLocation->displayName;
     GameHud::render(layout.gameHud, gameHudData, drawText);
@@ -1949,7 +1949,7 @@ void GameApplication::render()
 
     if (layout.descriptionPanel.width > 0 && layout.descriptionPanel.height > 0)
     {
-        const auto* location = m_locationCatalog.find(m_gameState.world.currentLocationId);
+        const auto* location = m_locationTextCatalog.find(m_gameState.world.currentLocationId);
         const std::string& locationDescription = location
             ? location->description : m_choiceStatusMessage;
         const auto& panelText = !m_descriptionText.empty()
