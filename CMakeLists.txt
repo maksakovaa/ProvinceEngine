@@ -94,6 +94,8 @@ add_executable(ProvinceEngine
     Engine/Gameplay/Characters/ProvinceRestSystem.cpp
     Engine/Gameplay/Time/GameTimeCoordinator.cpp
     Engine/Gameplay/World/WorldService.cpp
+    Engine/Gameplay/World/Location.cpp
+    Engine/Gameplay/World/LocationRegistry.cpp
     Engine/Gameplay/World/LocationCatalog.cpp
     Engine/Resources/Media/MediaCatalog.cpp
     Engine/Resources/Media/MediaManager.cpp
@@ -204,6 +206,8 @@ if(BUILD_TESTING)
 
     add_executable(ProvinceEngineLocationCatalogTests
         Tests/Gameplay/World/LocationCatalogTests.cpp
+        Engine/Gameplay/World/Location.cpp
+        Engine/Gameplay/World/LocationRegistry.cpp
         Engine/Gameplay/World/LocationCatalog.cpp
         Engine/Gameplay/World/WorldService.cpp
     )
@@ -1289,6 +1293,8 @@ if(BUILD_TESTING)
         Engine/Gameplay/Time/GameTimeCoordinator.cpp
         Engine/Gameplay/Time/TimeSystem.cpp
         Engine/Gameplay/World/WorldService.cpp
+        Engine/Gameplay/World/Location.cpp
+        Engine/Gameplay/World/LocationRegistry.cpp
         Engine/Gameplay/World/LocationCatalog.cpp
         Engine/Persistence/GameState/GameStateIntegrityValidator.cpp
         Engine/Persistence/SaveManager.cpp
