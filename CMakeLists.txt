@@ -208,7 +208,7 @@ if(BUILD_TESTING)
         Tests/Gameplay/World/LocationTextCatalogTests.cpp
         Engine/Gameplay/World/Location.cpp
         Engine/Gameplay/World/LocationRegistry.cpp
-        Engine/Gameplay/World/LocationCatalog.cpp
+        Engine/Gameplay/World/LocationTextCatalog.cpp
         Engine/Gameplay/World/WorldService.cpp
     )
 
@@ -1295,7 +1295,7 @@ if(BUILD_TESTING)
         Engine/Gameplay/World/WorldService.cpp
         Engine/Gameplay/World/Location.cpp
         Engine/Gameplay/World/LocationRegistry.cpp
-        Engine/Gameplay/World/LocationCatalog.cpp
+        Engine/Gameplay/World/LocationTextCatalog.cpp
         Engine/Persistence/GameState/GameStateIntegrityValidator.cpp
         Engine/Persistence/SaveManager.cpp
     Engine/Persistence/SaveDocumentMigrationRegistry.cpp
