@@ -7,6 +7,7 @@
 #include "../Characters/ICharacterRestSystem.h"
 #include "../Time/IGameTime.h"
 #include "../World/IWorld.h"
+#include "../../Resources/Media/IMediaLoader.h"
 
 class GameContext final
 {
@@ -37,6 +38,9 @@ public:
     ICharacterRelationshipsSystem& characterRelationships() const noexcept { return m_characterRelationships; }
     ICharacterRestSystem& characterRest() const noexcept { return m_characterRest; }
 
+    void setMediaLoader(IMediaLoader* loader) noexcept { m_mediaLoader = loader; }
+    IMediaLoader* media() const noexcept { return m_mediaLoader; }
+
 private:
     IWorld& m_world;
     IGameTime& m_time;
@@ -45,4 +49,5 @@ private:
     ICharacterNeedsSystem& m_characterNeeds;
     ICharacterRelationshipsSystem& m_characterRelationships;
     ICharacterRestSystem& m_characterRest;
+    IMediaLoader* m_mediaLoader = nullptr;
 };
