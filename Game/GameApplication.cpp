@@ -16,6 +16,7 @@
 #include "../Engine/Persistence/CharacterRelationshipsSaveSerializer.h"
 #include "../Engine/Persistence/ScenarioSaveSerializer.h"
 #include "../Engine/Gameplay/Scenarios/ScenarioDefinitionJsonLoader.h"
+#include "../Engine/Gameplay/World/LocationCatalog.h"
 #include "../Engine/Gameplay/Scenarios/ScenarioCoverageReportFileStorage.h"
 #include "../Engine/Gameplay/Scenarios/ScenarioGraphPathGenerator.h"
 #include "../Engine/Gameplay/Scenarios/ScenarioTestReadinessAnalyzer.h"
@@ -221,6 +222,29 @@ bool GameApplication::initialize()
 {
     if (!initializePersistence() || !initializeScenarioContent())
         return false;
+
+    std::ifstream locationInput(PROVINCE_LOCATION_DEFINITION_FILE, std::ios::binary);
+    if (!locationInput)
+    {
+        std::cerr << "Cannot open location definitions: "
+                  << PROVINCE_LOCATION_DEFINITION_FILE << '\n';
+        return false;
+    }
+    std::ostringstream locationBuffer;
+    locationBuffer << locationInput.rdbuf();
+    if (!locationInput.good() && !locationInput.eof())
+    {
+        std::cerr << "Cannot read location definitions: "
+                  << PROVINCE_LOCATION_DEFINITION_FILE << '\n';
+        return false;
+    }
+    const auto locationResult = m_locationCatalog.load(locationBuffer.str());
+    if (!locationResult.succeeded())
+    {
+        std::cerr << "Location definitions failed at " << locationResult.errorPath
+                  << ": " << locationResult.message << '\n';
+        return false;
+    }
 
     std::ifstream statusInput(
         PROVINCE_CHARACTER_STATUS_DEFINITION_FILE, std::ios::binary);
@@ -1404,8 +1428,12 @@ void GameApplication::scrollDescriptionBy(int deltaPixels)
     const auto panel = descriptionPanelBounds();
     const int textWidth = std::max(0, panel.width - 20);
     const int textHeight = std::max(0, panel.height - 44);
-    const auto& text = m_descriptionText.empty()
-        ? m_choiceStatusMessage : m_descriptionText;
+    const auto* location = m_locationCatalog.find(m_gameState.world.currentLocationId);
+    const std::string& locationDescription = location
+        ? location->description : m_choiceStatusMessage;
+    const auto& text = !m_descriptionText.empty()
+        ? m_descriptionText
+        : (!locationDescription.empty() ? locationDescription : m_choiceStatusMessage);
     const auto measured = m_textRenderer.measureWrapped(text, textWidth);
     m_descriptionScrollOffset = VerticalScrollRange::scroll(
         m_descriptionScrollOffset, deltaPixels, measured.height, textHeight);
@@ -1645,6 +1673,9 @@ void GameApplication::render()
     gameHudData.dayNumber = m_gameState.time.dayNumber;
     gameHudData.minuteOfDay = m_gameState.time.minuteOfDay;
     gameHudData.location = m_gameState.world.currentLocationId;
+    const auto* currentLocation = m_locationCatalog.find(m_gameState.world.currentLocationId);
+    if (currentLocation)
+        gameHudData.location = currentLocation->displayName;
     GameHud::render(layout.gameHud, gameHudData, drawText);
 
     StatsHudViewData statsHudData;
@@ -1833,8 +1864,12 @@ void GameApplication::render()
 
     if (layout.descriptionPanel.width > 0 && layout.descriptionPanel.height > 0)
     {
-        const auto& panelText = m_descriptionText.empty()
-            ? m_choiceStatusMessage : m_descriptionText;
+        const auto* location = m_locationCatalog.find(m_gameState.world.currentLocationId);
+        const std::string& locationDescription = location
+            ? location->description : m_choiceStatusMessage;
+        const auto& panelText = !m_descriptionText.empty()
+            ? m_descriptionText
+            : (!locationDescription.empty() ? locationDescription : m_choiceStatusMessage);
         if (m_descriptionScrollContent != panelText)
         {
             m_descriptionScrollContent = panelText;
