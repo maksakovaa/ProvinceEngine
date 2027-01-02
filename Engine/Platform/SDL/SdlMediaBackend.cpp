@@ -2,6 +2,7 @@
 
 #include <SDL3_image/SDL_image.h>
 
+#include <algorithm>
 #include <limits>
 #include <utility>
 
@@ -38,9 +39,9 @@ MediaBackendHandle SdlMediaBackend::request(const MediaDefinition& definition)
 {
     m_lastError.clear();
 
-    if (definition.type != MediaType::Image)
+    if (definition.type == MediaType::Video)
     {
-        m_lastError = "SDL media backend currently supports images only";
+        m_lastError = "Video playback requires a dedicated video decoder";
         return 0;
     }
 
@@ -64,50 +65,175 @@ MediaBackendHandle SdlMediaBackend::request(const MediaDefinition& definition)
 
     const auto fullPath = m_assetRoot / relativePath;
     const auto utf8Path = fullPath.u8string();
-    SDL_Texture* loaded = IMG_LoadTexture(
-        m_renderer, reinterpret_cast<const char*>(utf8Path.c_str()));
-    if (!loaded)
+    const char* path = reinterpret_cast<const char*>(utf8Path.c_str());
+
+    if (definition.type == MediaType::Image)
+    {
+        SDL_Texture* loaded = IMG_LoadTexture(m_renderer, path);
+        if (!loaded)
+        {
+            m_lastError = SDL_GetError();
+            if (m_lastError.empty())
+                m_lastError = "Unable to load image";
+            return 0;
+        }
+
+        if (m_nextHandle == 0
+            || m_nextHandle == std::numeric_limits<MediaBackendHandle>::max())
+        {
+            SDL_DestroyTexture(loaded);
+            m_lastError = "SDL media handle space is exhausted";
+            return 0;
+        }
+
+        const MediaBackendHandle handle = m_nextHandle++;
+        m_textures.emplace(handle, loaded);
+        return handle;
+    }
+
+    if (definition.type != MediaType::Animation)
+    {
+        m_lastError = "Unsupported media type";
+        return 0;
+    }
+
+    IMG_Animation* decoded = IMG_LoadAnimation(path);
+    if (!decoded)
     {
         m_lastError = SDL_GetError();
         if (m_lastError.empty())
-            m_lastError = "Unable to load image";
+            m_lastError = "Unable to decode animated image";
+        return 0;
+    }
+
+    if (decoded->count <= 0 || !decoded->frames || !decoded->delays)
+    {
+        IMG_FreeAnimation(decoded);
+        m_lastError = "Animated image contains no usable frames";
+        return 0;
+    }
+
+    AnimationResource resource;
+    resource.frames.reserve(static_cast<std::size_t>(decoded->count));
+    resource.frameDurationsMs.reserve(static_cast<std::size_t>(decoded->count));
+
+    for (int index = 0; index < decoded->count; ++index)
+    {
+        SDL_Surface* frame = decoded->frames[index];
+        if (!frame)
+        {
+            m_lastError = "Animated image contains an empty frame";
+            break;
+        }
+
+        SDL_Texture* texture = SDL_CreateTextureFromSurface(m_renderer, frame);
+        if (!texture)
+        {
+            m_lastError = SDL_GetError();
+            if (m_lastError.empty())
+                m_lastError = "Unable to create animation frame texture";
+            break;
+        }
+
+        const auto delay = static_cast<std::uint64_t>(
+            std::max(1, decoded->delays[index]));
+        resource.frames.push_back(texture);
+        resource.frameDurationsMs.push_back(delay);
+        resource.totalDurationMs += delay;
+    }
+
+    IMG_FreeAnimation(decoded);
+
+    if (resource.frames.size() != static_cast<std::size_t>(decoded ? decoded->count : 0)
+        || resource.totalDurationMs == 0)
+    {
+        for (auto* frame : resource.frames)
+            SDL_DestroyTexture(frame);
+        if (m_lastError.empty())
+            m_lastError = "Animated image could not be fully decoded";
         return 0;
     }
 
     if (m_nextHandle == 0
         || m_nextHandle == std::numeric_limits<MediaBackendHandle>::max())
     {
-        SDL_DestroyTexture(loaded);
+        for (auto* frame : resource.frames)
+            SDL_DestroyTexture(frame);
         m_lastError = "SDL media handle space is exhausted";
         return 0;
     }
 
+    resource.startedAtMs = SDL_GetTicks();
     const MediaBackendHandle handle = m_nextHandle++;
-    m_textures.emplace(handle, loaded);
+    m_animations.emplace(handle, std::move(resource));
     return handle;
 }
 
 MediaLoadState SdlMediaBackend::state(MediaBackendHandle handle) const noexcept
 {
-    return m_textures.contains(handle)
+    return m_textures.contains(handle) || m_animations.contains(handle)
         ? MediaLoadState::Ready
         : MediaLoadState::Unknown;
 }
 
 void SdlMediaBackend::release(MediaBackendHandle handle) noexcept
 {
-    const auto found = m_textures.find(handle);
-    if (found == m_textures.end())
+    const auto image = m_textures.find(handle);
+    if (image != m_textures.end())
+    {
+        SDL_DestroyTexture(image->second);
+        m_textures.erase(image);
+        return;
+    }
+
+    const auto animation = m_animations.find(handle);
+    if (animation == m_animations.end())
         return;
 
-    SDL_DestroyTexture(found->second);
-    m_textures.erase(found);
+    for (auto* frame : animation->second.frames)
+        SDL_DestroyTexture(frame);
+    m_animations.erase(animation);
 }
 
 SDL_Texture* SdlMediaBackend::texture(MediaBackendHandle handle) const noexcept
 {
-    const auto found = m_textures.find(handle);
-    return found == m_textures.end() ? nullptr : found->second;
+    const auto image = m_textures.find(handle);
+    if (image != m_textures.end())
+        return image->second;
+
+    const auto animation = m_animations.find(handle);
+    if (animation == m_animations.end())
+        return nullptr;
+
+    const auto now = SDL_GetTicks();
+    const auto elapsed = now >= animation->second.startedAtMs
+        ? now - animation->second.startedAtMs : 0;
+    return texture(handle, elapsed);
+}
+
+SDL_Texture* SdlMediaBackend::texture(
+    MediaBackendHandle handle,
+    std::uint64_t elapsedMilliseconds) const noexcept
+{
+    const auto image = m_textures.find(handle);
+    if (image != m_textures.end())
+        return image->second;
+
+    const auto found = m_animations.find(handle);
+    if (found == m_animations.end() || found->second.frames.empty()
+        || found->second.totalDurationMs == 0)
+        return nullptr;
+
+    const auto& animation = found->second;
+    auto position = elapsedMilliseconds % animation.totalDurationMs;
+    for (std::size_t index = 0; index < animation.frames.size(); ++index)
+    {
+        if (position < animation.frameDurationsMs[index])
+            return animation.frames[index];
+        position -= animation.frameDurationsMs[index];
+    }
+
+    return animation.frames.back();
 }
 
 const std::string& SdlMediaBackend::lastError() const noexcept
@@ -117,7 +243,13 @@ const std::string& SdlMediaBackend::lastError() const noexcept
 
 std::size_t SdlMediaBackend::activeTextureCount() const noexcept
 {
-    return m_textures.size();
+    std::size_t count = m_textures.size();
+    for (const auto& [handle, animation] : m_animations)
+    {
+        (void)handle;
+        count += animation.frames.size();
+    }
+    return count;
 }
 
 void SdlMediaBackend::clear() noexcept
@@ -128,6 +260,14 @@ void SdlMediaBackend::clear() noexcept
         SDL_DestroyTexture(loaded);
     }
     m_textures.clear();
+
+    for (const auto& [handle, animation] : m_animations)
+    {
+        (void)handle;
+        for (auto* frame : animation.frames)
+            SDL_DestroyTexture(frame);
+    }
+    m_animations.clear();
 }
 
 bool SdlMediaBackend::isSafeRelativePath(
