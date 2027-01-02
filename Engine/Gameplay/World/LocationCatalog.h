@@ -1,47 +1,49 @@
 #pragma once
 
+#include "LocationRegistry.h"
+
 #include <cstddef>
 #include <string>
 #include <string_view>
 #include <unordered_map>
-#include <vector>
 
-struct LocationDefinition
+struct LocationText
 {
     std::string id;
     std::string displayName;
     std::string description;
 };
 
-enum class LocationCatalogLoadStatus
+enum class LocationTextCatalogLoadStatus
 {
     Loaded,
     InvalidJson,
     InvalidDocument
 };
 
-struct LocationCatalogLoadResult
+struct LocationTextCatalogLoadResult
 {
-    LocationCatalogLoadStatus status = LocationCatalogLoadStatus::InvalidDocument;
+    LocationTextCatalogLoadStatus status = LocationTextCatalogLoadStatus::InvalidDocument;
     std::size_t loadedCount = 0;
     std::string errorPath;
     std::string message;
 
     bool succeeded() const noexcept
     {
-        return status == LocationCatalogLoadStatus::Loaded;
+        return status == LocationTextCatalogLoadStatus::Loaded;
     }
 };
 
-class LocationCatalog final
+class LocationTextCatalog final
 {
 public:
-    LocationCatalogLoadResult load(std::string_view document);
+    LocationTextCatalogLoadResult load(
+        std::string_view document, const LocationRegistry& registry);
 
-    const LocationDefinition* find(std::string_view id) const;
+    const LocationText* find(std::string_view id) const;
     std::size_t size() const noexcept { return m_locations.size(); }
     void clear() noexcept { m_locations.clear(); }
 
 private:
-    std::unordered_map<std::string, LocationDefinition> m_locations;
+    std::unordered_map<std::string, LocationText> m_locations;
 };
