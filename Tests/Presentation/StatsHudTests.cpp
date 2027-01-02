@@ -23,15 +23,16 @@ struct DrawnText
     ScreenRect bounds;
     std::string text;
     SDL_Color color;
+    PresentationTextStyle style = PresentationTextStyle::Regular;
 };
 
 void testGameHudUsesTextDrawerAndPreservesUtf8()
 {
     std::vector<DrawnText> drawn;
     const PresentationTextDrawer drawer =
-        [&drawn](const ScreenRect& bounds, std::string_view text, SDL_Color color)
+        [&drawn](const ScreenRect& bounds, std::string_view text, SDL_Color color, PresentationTextStyle style)
         {
-            drawn.push_back({bounds, std::string(text), color});
+            drawn.push_back({bounds, std::string(text), color, style});
         };
 
     GameHudViewData data;
@@ -43,6 +44,8 @@ void testGameHudUsesTextDrawerAndPreservesUtf8()
 
     require(drawn.size() == 2, "GameHud draws day/time and location through the text callback");
     require(drawn[0].text == "Day 12  09:05", "GameHud formats day and time");
+    require(drawn[0].style == PresentationTextStyle::Medium,
+            "GameHud uses the medium font for its primary line");
     require(drawn[1].text == "Location: Квартира",
             "GameHud preserves UTF-8 location text");
     require(drawn[0].bounds.x == 10 && drawn[1].bounds.y == 32,
@@ -68,6 +71,10 @@ void testStatsHudUsesTextDrawerAndPreservesUtf8()
     require(drawn.size() == 3, "StatsHud draws heading, section and metric");
     require(drawn[0].text == "Александра",
             "StatsHud preserves UTF-8 character names");
+    require(drawn[0].style == PresentationTextStyle::Bold,
+            "StatsHud uses the bold font for the character heading");
+    require(drawn[1].style == PresentationTextStyle::Medium,
+            "StatsHud uses the medium font for section headings");
     require(drawn[1].text == "Потребности"
                 && drawn[2].text == "Сытость: 75",
             "StatsHud preserves UTF-8 labels and metric text");
