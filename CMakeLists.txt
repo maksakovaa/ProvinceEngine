@@ -139,6 +139,11 @@ if(BUILD_TESTING)
             ZLIB::ZLIB
     )
 
+    target_compile_definitions(ProvinceEngineSdlTextureCatalogTests
+        PRIVATE
+            PROVINCE_CHARACTER_STATUS_ICON_DIRECTORY="${CMAKE_CURRENT_SOURCE_DIR}/Game/Content/Images/CharacterStatuses"
+    )
+
     add_test(
         NAME ProvinceEngineSdlTextureCatalogTests
         COMMAND ProvinceEngineSdlTextureCatalogTests
