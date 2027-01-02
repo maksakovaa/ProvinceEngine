@@ -176,6 +176,11 @@ GameApplication::~GameApplication()
     shutdown();
 }
 
+const EventText* GameApplication::eventText(std::string_view eventId) const
+{
+    return m_eventTextCatalog.find(eventId);
+}
+
 EventExecutionStatus GameApplication::executeEvent(std::string_view eventId)
 {
     return m_eventManager.execute(eventId, m_gameContext);
