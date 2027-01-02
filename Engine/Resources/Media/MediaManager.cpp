@@ -107,3 +107,17 @@ std::size_t MediaManager::referenceCount(MediaHandle handle) const noexcept
     const auto entryIt = m_byId.find(handleIt->second);
     return entryIt == m_byId.end() ? 0 : entryIt->second.references;
 }
+
+MediaBackendHandle MediaManager::backendHandle(MediaHandle handle) const noexcept
+{
+    if (!handle)
+        return 0;
+
+    std::lock_guard lock(m_mutex);
+    const auto handleIt = m_idByHandle.find(handle.value());
+    if (handleIt == m_idByHandle.end())
+        return 0;
+
+    const auto entryIt = m_byId.find(handleIt->second);
+    return entryIt == m_byId.end() ? 0 : entryIt->second.backendHandle;
+}
