@@ -30,6 +30,14 @@ public:
         SDL_Color color = {245, 247, 250, 255},
         PresentationTextStyle style = PresentationTextStyle::Regular) const;
 
+    void drawWrappedClipped(
+        SDL_Renderer* renderer,
+        std::string_view text,
+        const SDL_FRect& bounds,
+        const SDL_FRect& clipBounds,
+        SDL_Color color = {245, 247, 250, 255},
+        PresentationTextStyle style = PresentationTextStyle::Regular) const;
+
     PresentationTextSize measureWrapped(
         std::string_view text,
         int maxWidth,
