@@ -104,6 +104,7 @@ add_executable(ProvinceEngine
 
     Engine/Platform/SDL/SdlApplication.cpp
     Engine/Platform/SDL/SdlTextureCatalog.cpp
+    Engine/Platform/SDL/SdlMediaBackend.cpp
     Engine/Platform/SDL/SdlTextRenderer.cpp
 )
 
@@ -223,6 +224,32 @@ if(BUILD_TESTING)
     add_executable(ProvinceEngineSdlTextureCatalogTests
         Tests/Platform/SdlTextureCatalogTests.cpp
         Engine/Platform/SDL/SdlTextureCatalog.cpp
+    )
+
+    add_executable(ProvinceEngineSdlMediaBackendTests
+        Tests/Platform/SdlMediaBackendTests.cpp
+        Engine/Platform/SDL/SdlMediaBackend.cpp
+    )
+
+    target_include_directories(ProvinceEngineSdlMediaBackendTests
+        PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}
+    )
+
+    target_link_libraries(ProvinceEngineSdlMediaBackendTests
+        PRIVATE
+            SDL3::SDL3
+            SDL3_image::SDL3_image
+    )
+
+    target_compile_definitions(ProvinceEngineSdlMediaBackendTests
+        PRIVATE
+            PROVINCE_MEDIA_TEST_IMAGE_DIRECTORY="${CMAKE_CURRENT_SOURCE_DIR}/Game/Content/Images/CharacterStatuses"
+    )
+
+    add_test(
+        NAME ProvinceEngineSdlMediaBackendTests
+        COMMAND ProvinceEngineSdlMediaBackendTests
     )
 
     target_include_directories(ProvinceEngineSdlTextureCatalogTests
