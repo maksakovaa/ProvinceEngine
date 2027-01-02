@@ -4,7 +4,6 @@
 #include "../Engine/Presentation/Hud/GameHud.h"
 #include "../Engine/Presentation/Hud/StatsHud.h"
 #include "../Engine/Presentation/Hud/StatsHudConfig.h"
-#include "../Engine/Presentation/Overlay/CharacterEffectsOverlay.h"
 #include "../Engine/Presentation/Overlay/CharacterStatusOverlay.h"
 #include "../Engine/Gameplay/Characters/CharacterStatusCoordinator.h"
 
@@ -1590,31 +1589,6 @@ void GameApplication::render()
             static_cast<float>(layout.descriptionPanel.y + 34),
             status.c_str());
     }
-
-    std::vector<CharacterEffectOverlayItem> effectItems;
-    if (!m_gameState.activeCharacterId.empty())
-    {
-        if (const auto* character = m_gameContext.characters().find(
-                m_gameState.activeCharacterId))
-        {
-            static const CharacterEffectsOverlayConfig effectConfig;
-            effectItems = CharacterEffectsOverlay::buildItems(
-                character->activeEffects, effectConfig);
-        }
-    }
-
-    const auto hoveredEffect = CharacterEffectsOverlay::hitTest(
-        layout.viewport,
-        effectItems,
-        m_mouseX,
-        m_mouseY,
-        m_characterEffectsOverlayVisible);
-    CharacterEffectsOverlay::render(
-        renderer,
-        layout.viewport,
-        effectItems,
-        m_characterEffectsOverlayVisible,
-        hoveredEffect);
 
     const auto statusItems = CharacterStatusOverlay::buildItems(
         activeCharacterStatuses());
