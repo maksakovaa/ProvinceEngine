@@ -94,6 +94,7 @@ add_executable(ProvinceEngine
     Engine/Gameplay/Characters/ProvinceRestSystem.cpp
     Engine/Gameplay/Time/GameTimeCoordinator.cpp
     Engine/Gameplay/World/WorldService.cpp
+    Engine/Gameplay/World/LocationCatalog.cpp
     Engine/Gameplay/Time/TimeSystem.cpp
     Game/main.cpp
     Game/GameApplication.cpp
@@ -135,6 +136,7 @@ target_compile_definitions(ProvinceEngine
     PRIVATE
         PROVINCE_GAME_VERSION="${PROJECT_VERSION}"
         PROVINCE_SCENARIO_DEFINITION_FILE="${CMAKE_CURRENT_SOURCE_DIR}/Game/Content/Scenarios/scenarios.json"
+        PROVINCE_LOCATION_DEFINITION_FILE="${CMAKE_CURRENT_SOURCE_DIR}/Game/Content/World/locations.json"
         PROVINCE_CHARACTER_STATUS_DEFINITION_FILE="${CMAKE_CURRENT_SOURCE_DIR}/Game/Content/Characters/character_statuses.json"
         PROVINCE_CHARACTER_STATUS_ICON_DIRECTORY="${CMAKE_CURRENT_SOURCE_DIR}/Game/Content/Images/CharacterStatuses"
         PROVINCE_UI_FONT_FILE="${PROVINCE_UI_FONT_FILE}"
@@ -154,6 +156,26 @@ target_link_libraries(ProvinceEngine
 )
 
 if(BUILD_TESTING)
+    add_executable(ProvinceEngineLocationCatalogTests
+        Tests/Gameplay/World/LocationCatalogTests.cpp
+        Engine/Gameplay/World/LocationCatalog.cpp
+    )
+
+    target_include_directories(ProvinceEngineLocationCatalogTests
+        PRIVATE
+            \${CMAKE_CURRENT_SOURCE_DIR}
+    )
+
+    target_link_libraries(ProvinceEngineLocationCatalogTests
+        PRIVATE
+            nlohmann_json::nlohmann_json
+    )
+
+    add_test(
+        NAME ProvinceEngineLocationCatalogTests
+        COMMAND ProvinceEngineLocationCatalogTests
+    )
+
     add_executable(ProvinceEngineSdlTextureCatalogTests
         Tests/Platform/SdlTextureCatalogTests.cpp
         Engine/Platform/SDL/SdlTextureCatalog.cpp
@@ -1194,6 +1216,7 @@ if(BUILD_TESTING)
         Engine/Gameplay/Time/GameTimeCoordinator.cpp
         Engine/Gameplay/Time/TimeSystem.cpp
         Engine/Gameplay/World/WorldService.cpp
+        Engine/Gameplay/World/LocationCatalog.cpp
         Engine/Persistence/GameState/GameStateIntegrityValidator.cpp
         Engine/Persistence/SaveManager.cpp
     Engine/Persistence/SaveDocumentMigrationRegistry.cpp
@@ -1219,6 +1242,7 @@ if(BUILD_TESTING)
     target_compile_definitions(ProvinceEngineGameApplicationPersistenceTests
         PRIVATE
             PROVINCE_GAME_VERSION="${PROJECT_VERSION}"
+            PROVINCE_LOCATION_DEFINITION_FILE="${CMAKE_CURRENT_SOURCE_DIR}/Game/Content/World/locations.json"
             PROVINCE_CHARACTER_STATUS_DEFINITION_FILE="${CMAKE_CURRENT_SOURCE_DIR}/Game/Content/Characters/character_statuses.json"
             PROVINCE_CHARACTER_STATUS_ICON_DIRECTORY="${CMAKE_CURRENT_SOURCE_DIR}/Game/Content/Images/CharacterStatuses"
             PROVINCE_UI_FONT_FILE="${PROVINCE_UI_FONT_FILE}"
