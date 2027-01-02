@@ -167,6 +167,7 @@ GameApplication::GameApplication(std::filesystem::path saveDirectory)
     , m_saveSlots(m_saveSystem, m_saveDirectory, PROVINCE_GAME_VERSION)
 {
     m_gameContext.setMediaLoader(&m_mediaManager);
+    m_worldService.setLocationRuntime(&m_locationRegistry, &m_gameContext);
 }
 
 bool GameApplication::configurePersistence()
@@ -240,7 +241,7 @@ bool GameApplication::initialize()
                   << PROVINCE_LOCATION_DEFINITION_FILE << '\n';
         return false;
     }
-    const auto locationResult = m_locationCatalog.load(locationBuffer.str());
+    const auto locationResult = m_locationTextCatalog.load(locationBuffer.str(), m_locationRegistry);
     if (!locationResult.succeeded())
     {
         std::cerr << "Location definitions failed at " << locationResult.errorPath
@@ -248,7 +249,7 @@ bool GameApplication::initialize()
         return false;
     }
 
-    m_worldService.setLocationCatalog(&m_locationCatalog);
+    m_worldService.setLocationRuntime(&m_locationRegistry, &m_gameContext);
 
     std::ifstream mediaInput(PROVINCE_MEDIA_DEFINITION_FILE, std::ios::binary);
     if (!mediaInput)
@@ -1459,7 +1460,7 @@ void GameApplication::scrollDescriptionBy(int deltaPixels)
     const auto panel = descriptionPanelBounds();
     const int textWidth = std::max(0, panel.width - 20);
     const int textHeight = std::max(0, panel.height - 44);
-    const auto* location = m_locationCatalog.find(m_gameState.world.currentLocationId);
+    const auto* location = m_locationTextCatalog.find(m_gameState.world.currentLocationId);
     const std::string& locationDescription = location
         ? location->description : m_choiceStatusMessage;
     const auto& text = !m_descriptionText.empty()
@@ -1677,9 +1678,11 @@ void GameApplication::render()
 
     fillPanel(layout.viewport, 27, 34, 45);
 
-    if (m_viewportMedia && m_mediaManager.state(m_viewportMedia) == MediaLoadState::Ready)
+    const auto locationMedia = m_worldService.currentLocationMedia();
+    const auto viewportMedia = locationMedia ? locationMedia : m_viewportMedia;
+    if (viewportMedia && m_mediaManager.state(viewportMedia) == MediaLoadState::Ready)
     {
-        const auto backendHandle = m_mediaManager.backendHandle(m_viewportMedia);
+        const auto backendHandle = m_mediaManager.backendHandle(viewportMedia);
         if (auto* texture = m_mediaBackend.texture(backendHandle))
         {
             float textureWidth = 0.0F;
