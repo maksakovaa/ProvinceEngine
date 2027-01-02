@@ -96,7 +96,7 @@ add_executable(ProvinceEngine
     Engine/Gameplay/World/WorldService.cpp
     Engine/Gameplay/World/Location.cpp
     Engine/Gameplay/World/LocationRegistry.cpp
-    Engine/Gameplay/World/LocationCatalog.cpp
+    Engine/Gameplay/World/LocationTextCatalog.cpp
     Engine/Resources/Media/MediaCatalog.cpp
     Engine/Resources/Media/MediaManager.cpp
     Engine/Gameplay/Time/TimeSystem.cpp
