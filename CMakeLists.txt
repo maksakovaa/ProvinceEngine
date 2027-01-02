@@ -13,6 +13,7 @@ find_package(SDL3 CONFIG REQUIRED)
 find_package(SDL3_image CONFIG REQUIRED)
 find_package(SDL3_ttf CONFIG REQUIRED)
 find_package(PkgConfig REQUIRED)
+find_package(Threads REQUIRED)
 pkg_check_modules(FFMPEG REQUIRED IMPORTED_TARGET libavformat libavcodec libavutil libswscale)
 
 include(FetchContent)
@@ -163,6 +164,7 @@ target_link_libraries(ProvinceEngine
         SDL3_image::SDL3_image
         SDL3_ttf::SDL3_ttf
         PkgConfig::FFMPEG
+        Threads::Threads
         nlohmann_json::nlohmann_json
 )
 
@@ -252,6 +254,7 @@ if(BUILD_TESTING)
             SDL3::SDL3
             SDL3_image::SDL3_image
             PkgConfig::FFMPEG
+            Threads::Threads
     )
 
     target_compile_definitions(ProvinceEngineSdlMediaBackendTests
@@ -1345,6 +1348,7 @@ if(BUILD_TESTING)
             SDL3_image::SDL3_image
             SDL3_ttf::SDL3_ttf
             PkgConfig::FFMPEG
+            Threads::Threads
             nlohmann_json::nlohmann_json
     )
 
