@@ -13,7 +13,7 @@ public:
     explicit WorldService(WorldState& state) noexcept;
 
     void setLocationRuntime(
-        LocationRegistry* registry, GameContext* context) noexcept;
+        LocationRegistry* registry, GameContext* context);
 
     std::string_view currentLocationId() const noexcept override;
     bool setCurrentLocationId(std::string_view locationId) override;
