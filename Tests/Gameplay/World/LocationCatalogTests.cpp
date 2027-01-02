@@ -1,4 +1,6 @@
 #include "Engine/Gameplay/World/LocationCatalog.h"
+#include "Engine/Gameplay/World/WorldService.h"
+#include "Engine/Core/GameState/GameState.h"
 
 #include <cstdlib>
 #include <iostream>
@@ -14,6 +16,32 @@ void require(bool condition, const char* message)
         std::exit(EXIT_FAILURE);
     }
 }
+}
+
+
+void testWorldServiceValidatesCatalogLocations()
+{
+    WorldState state;
+    WorldService world(state);
+    require(world.setCurrentLocationId("before-catalog"),
+            "world service allows setup before runtime catalog is attached");
+
+    LocationCatalog catalog;
+    const auto loaded = catalog.load(R"({"schemaVersion":1,"locations":[
+        {"id":"town","displayName":"Town"},
+        {"id":"home","displayName":"Home"}
+    ]})");
+    require(loaded.succeeded(), "catalog loads for world service validation");
+
+    world.setLocationCatalog(&catalog);
+    require(world.setCurrentLocationId("town"),
+            "world service accepts a catalog location");
+    require(!world.setCurrentLocationId("unknown"),
+            "world service rejects an unknown location");
+    require(world.currentLocationId() == "town",
+            "rejected location change preserves current location");
+    require(!world.setCurrentLocationId(""),
+            "world service rejects an empty location ID");
 }
 
 int main()
@@ -61,6 +89,7 @@ int main()
     require(result.succeeded() && catalog.size() == 0,
             "empty catalog is valid and replaces previous data");
 
+    testWorldServiceValidatesCatalogLocations();
     std::cout << "All location catalog tests passed\n";
     return EXIT_SUCCESS;
 }
