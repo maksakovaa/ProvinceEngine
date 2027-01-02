@@ -758,6 +758,18 @@ PlayerActionResult GameApplication::dispatchPlayerAction(
                     m_pendingScenarioContinues.push_back(value.instanceId);
                 return {PlayerActionStatus::Accepted};
             }
+            else if constexpr (std::is_same_v<T, ExecuteGameServiceAction>)
+            {
+                if (value.serviceId.empty())
+                    return {PlayerActionStatus::InvalidAction};
+
+                const auto status = m_gameServiceManager.execute(
+                    value.serviceId, m_gameContext);
+                if (status == GameServiceExecutionStatus::NotFound)
+                    return {PlayerActionStatus::GameServiceNotFound};
+
+                return {PlayerActionStatus::Accepted};
+            }
             else
             {
                 return {PlayerActionStatus::InvalidAction};
