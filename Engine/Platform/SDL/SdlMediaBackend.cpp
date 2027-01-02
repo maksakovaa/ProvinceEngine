@@ -113,11 +113,12 @@ MediaBackendHandle SdlMediaBackend::request(const MediaDefinition& definition)
         return 0;
     }
 
+    const int frameCount = decoded->count;
     AnimationResource resource;
-    resource.frames.reserve(static_cast<std::size_t>(decoded->count));
-    resource.frameDurationsMs.reserve(static_cast<std::size_t>(decoded->count));
+    resource.frames.reserve(static_cast<std::size_t>(frameCount));
+    resource.frameDurationsMs.reserve(static_cast<std::size_t>(frameCount));
 
-    for (int index = 0; index < decoded->count; ++index)
+    for (int index = 0; index < frameCount; ++index)
     {
         SDL_Surface* frame = decoded->frames[index];
         if (!frame)
@@ -144,7 +145,7 @@ MediaBackendHandle SdlMediaBackend::request(const MediaDefinition& definition)
 
     IMG_FreeAnimation(decoded);
 
-    if (resource.frames.size() != static_cast<std::size_t>(decoded ? decoded->count : 0)
+    if (resource.frames.size() != static_cast<std::size_t>(frameCount)
         || resource.totalDurationMs == 0)
     {
         for (auto* frame : resource.frames)
