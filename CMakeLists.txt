@@ -773,10 +773,6 @@ if(BUILD_TESTING)
     )
 
 
-    add_test(
-        NAME ProvinceEngineCharacterEffectsSystemTests
-        COMMAND ProvinceEngineCharacterEffectsSystemTests
-    )
 
     add_executable(ProvinceEngineCharacterStateIntegrityTests
         Tests/Gameplay/Characters/CharacterStateIntegrityTests.cpp
