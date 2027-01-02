@@ -104,13 +104,19 @@ add_executable(ProvinceEngine
     Engine/Platform/SDL/SdlTextRenderer.cpp
 )
 
+if(WIN32)
+    set(PROVINCE_UI_FONT_FILE "C:/Windows/Fonts/arial.ttf")
+else()
+    set(PROVINCE_UI_FONT_FILE "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf")
+endif()
+
 target_compile_definitions(ProvinceEngine
     PRIVATE
         PROVINCE_GAME_VERSION="${PROJECT_VERSION}"
         PROVINCE_SCENARIO_DEFINITION_FILE="${CMAKE_CURRENT_SOURCE_DIR}/Game/Content/Scenarios/scenarios.json"
         PROVINCE_CHARACTER_STATUS_DEFINITION_FILE="${CMAKE_CURRENT_SOURCE_DIR}/Game/Content/Characters/character_statuses.json"
         PROVINCE_CHARACTER_STATUS_ICON_DIRECTORY="${CMAKE_CURRENT_SOURCE_DIR}/Game/Content/Images/CharacterStatuses"
-        PROVINCE_UI_FONT_FILE="${CMAKE_CURRENT_SOURCE_DIR}/Game/Content/Fonts/DejaVuSans.ttf"
+        PROVINCE_UI_FONT_FILE="${PROVINCE_UI_FONT_FILE}"
 )
 
 target_include_directories(ProvinceEngine
