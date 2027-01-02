@@ -2018,6 +2018,7 @@ void GameApplication::shutdown()
     if (m_viewportMedia && m_gameContext.media())
         m_gameContext.media()->release(m_viewportMedia);
     m_viewportMedia = {};
+    m_worldService.shutdown();
     m_mediaBackend.clear();
     m_textRenderer.shutdown();
     m_textureCatalog.clear();
