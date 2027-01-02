@@ -169,6 +169,10 @@ public:
         return m_characterStatusOverlayVisible;
     }
 
+    // Sets the text shown in the bottom-left DescriptionPanel.
+    // Replacing its content resets the panel's independent scroll position.
+    void setDescriptionText(std::string text);
+
     // Scenario definitions and fragment factories are registered during game setup.
     ChoiceRegistry& choiceRegistry() noexcept { return m_choiceRegistry; }
     const ChoiceRegistry& choiceRegistry() const noexcept { return m_choiceRegistry; }
@@ -344,7 +348,9 @@ private:
     void resetScenarioDispatchStateAfterLoad();
     void handleChoiceKey(SDL_Keycode key);
     ScreenRect viewportBounds() const;
+    ScreenRect descriptionPanelBounds() const;
     void scrollDialogueBy(int deltaPixels);
+    void scrollDescriptionBy(int deltaPixels);
     void synchronizeChoiceSelection(const ScenarioChoicePresentation& presentation);
 
     SdlApplication m_platform;
@@ -406,6 +412,9 @@ private:
     int m_dialogueScrollOffset = 0;
     std::string m_dialogueScrollInstanceId;
     std::size_t m_dialogueScrollLineIndex = 0;
+    std::string m_descriptionText;
+    std::string m_descriptionScrollContent;
+    int m_descriptionScrollOffset = 0;
 
     SaveManager m_saveManager;
     SaveDocumentCodec m_saveCodec;
