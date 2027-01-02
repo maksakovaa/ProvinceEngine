@@ -1437,26 +1437,37 @@ void GameApplication::render()
     fillPanel(layout.buttonsPanel, 43, 55, 72);
     fillPanel(layout.actionsPanel, 31, 41, 56);
 
-    const auto drawLabel = [renderer](
+    const PresentationTextDrawer drawText =
+        [this, renderer](const ScreenRect& bounds, std::string_view text, SDL_Color color)
+        {
+            if (bounds.width <= 0 || bounds.height <= 0 || text.empty())
+                return;
+            const SDL_FRect textBounds{
+                static_cast<float>(bounds.x),
+                static_cast<float>(bounds.y),
+                static_cast<float>(bounds.width),
+                static_cast<float>(bounds.height)
+            };
+            m_textRenderer.drawWrapped(renderer, text, textBounds, color);
+        };
+
+    const auto drawLabel = [&drawText](
         const ScreenRect& rect,
-        const char* label)
+        std::string_view label)
     {
         if (rect.width < 8 || rect.height < 8)
             return;
-
-        SDL_SetRenderDrawColor(renderer, 225, 230, 238, 255);
-        SDL_RenderDebugText(
-            renderer,
-            static_cast<float>(rect.x + 10),
-            static_cast<float>(rect.y + 10),
-            label);
+        drawText(
+            {rect.x + 10, rect.y + 8, rect.width - 20, 22},
+            label,
+            {225, 230, 238, 255});
     };
 
     GameHudViewData gameHudData;
     gameHudData.dayNumber = m_gameState.time.dayNumber;
     gameHudData.minuteOfDay = m_gameState.time.minuteOfDay;
-    gameHudData.location = toDebugAscii(m_gameState.world.currentLocationId);
-    GameHud::render(renderer, layout.gameHud, gameHudData);
+    gameHudData.location = m_gameState.world.currentLocationId;
+    GameHud::render(layout.gameHud, gameHudData, drawText);
 
     StatsHudViewData statsHudData;
     static const StatsHudConfig statsHudConfig;
@@ -1466,7 +1477,7 @@ void GameApplication::render()
     {
         if (const auto* character = m_gameContext.characters().find(m_gameState.activeCharacterId))
         {
-            statsHudData.characterName = toDebugAscii(character->identity.displayName);
+            statsHudData.characterName = character->identity.displayName;
 
             statsHudData.primaryMetrics = {
                 statsHudConfig.primaryMetric("food", character->needs.food),
@@ -1492,18 +1503,18 @@ void GameApplication::render()
                     statsHudConfig.additionalMetric(id, value));
         }
     }
-    StatsHud::render(renderer, layout.statsHud, statsHudData);
+    StatsHud::render(layout.statsHud, statsHudData, drawText);
     drawLabel(layout.buttonsPanel, "ButtonsPanel");
     drawLabel(layout.actionsPanel, "ActionsPanel");
-    drawLabel(layout.descriptionPanel, "DescriptionPanel");
+    if (layout.descriptionPanel.width > 0 && layout.descriptionPanel.height > 0)
+        drawLabel(layout.descriptionPanel, "DescriptionPanel");
 
     const auto presentation = currentScenarioChoice();
-    SDL_SetRenderDrawColor(renderer, 225, 230, 238, 255);
-    SDL_RenderDebugText(
-        renderer,
-        static_cast<float>(layout.viewport.x + 14),
-        static_cast<float>(layout.viewport.y + 14),
-        "PROVINCE ENGINE");
+    drawText(
+        {layout.viewport.x + 14, layout.viewport.y + 12,
+         std::max(0, layout.viewport.width - 28), 26},
+        "PROVINCE ENGINE",
+        {225, 230, 238, 255});
 
     if (!presentation)
     {
@@ -1511,111 +1522,108 @@ void GameApplication::render()
         {
             const auto heading = dialogue->kind == ScenarioTextKind::Narration
                 ? std::string("Narration")
-                : toDebugAscii(dialogue->speaker);
-            const auto line = toDebugAscii(dialogue->text);
+                : dialogue->speaker;
             const auto progress = std::to_string(dialogue->lineIndex + 1)
                 + "/" + std::to_string(dialogue->lineCount);
 
-            SDL_RenderDebugText(
-                renderer,
-                static_cast<float>(layout.viewport.x + 14),
-                static_cast<float>(layout.viewport.y + 48),
-                heading.c_str());
-            SDL_RenderDebugText(
-                renderer,
-                static_cast<float>(layout.viewport.x + 14),
-                static_cast<float>(layout.viewport.y + 72),
-                line.c_str());
-            SDL_RenderDebugText(
-                renderer,
-                static_cast<float>(layout.viewport.x + 14),
-                static_cast<float>(layout.viewport.y + 96),
-                progress.c_str());
-            SDL_RenderDebugText(
-                renderer,
-                static_cast<float>(layout.viewport.x + 14),
-                static_cast<float>(layout.viewport.y + 120),
-                "Press ENTER to continue.");
+            drawText(
+                {layout.viewport.x + 14, layout.viewport.y + 46,
+                 std::max(0, layout.viewport.width - 28), 26},
+                heading,
+                {225, 230, 238, 255});
+            drawText(
+                {layout.viewport.x + 14, layout.viewport.y + 74,
+                 std::max(0, layout.viewport.width - 28),
+                 std::max(0, layout.viewport.height - 132)},
+                dialogue->text,
+                {225, 230, 238, 255});
+            drawText(
+                {layout.viewport.x + 14, layout.viewport.bottom() - 54,
+                 std::max(0, layout.viewport.width - 28), 22},
+                progress + "    Press ENTER to continue.",
+                {185, 195, 208, 255});
         }
         else
         {
-            SDL_RenderDebugText(
-                renderer,
-                static_cast<float>(layout.viewport.x + 14),
-                static_cast<float>(layout.viewport.y + 48),
-                "Waiting for scenario...");
+            drawText(
+                {layout.viewport.x + 14, layout.viewport.y + 48,
+                 std::max(0, layout.viewport.width - 28), 26},
+                "Waiting for scenario...",
+                {225, 230, 238, 255});
         }
     }
     else
     {
         synchronizeChoiceSelection(*presentation);
-        const auto heading = "Choice: " + toDebugAscii(presentation->choiceSetId);
-        SDL_RenderDebugText(
-            renderer,
-            static_cast<float>(layout.viewport.x + 14),
-            static_cast<float>(layout.viewport.y + 48),
-            heading.c_str());
+        const auto heading = "Choice: " + presentation->choiceSetId;
+        drawText(
+            {layout.viewport.x + 14, layout.viewport.y + 46,
+             std::max(0, layout.viewport.width - 28), 26},
+            heading,
+            {225, 230, 238, 255});
 
         if (!presentation->prompt.empty())
         {
-            const auto prompt = toDebugAscii(presentation->prompt);
-            SDL_RenderDebugText(
-                renderer,
-                static_cast<float>(layout.viewport.x + 14),
-                static_cast<float>(layout.viewport.y + 72),
-                prompt.c_str());
+            drawText(
+                {layout.viewport.x + 14, layout.viewport.y + 74,
+                 std::max(0, layout.viewport.width - 28), 54},
+                presentation->prompt,
+                {225, 230, 238, 255});
         }
 
         if (presentation->options.empty())
         {
-            SDL_RenderDebugText(
-                renderer,
-                static_cast<float>(layout.viewport.x + 14),
-                static_cast<float>(layout.viewport.y + 96),
-                "No options are currently available.");
+            drawText(
+                {layout.viewport.x + 14, layout.viewport.y + 132,
+                 std::max(0, layout.viewport.width - 28), 26},
+                "No options are currently available.",
+                {225, 230, 238, 255});
         }
         else
         {
-            float y = static_cast<float>(layout.viewport.y + 112);
+            int y = layout.viewport.y + 132;
             for (std::size_t i = 0; i < presentation->options.size(); ++i)
             {
-                if (y + 16.0f > static_cast<float>(layout.viewport.bottom()))
+                if (y + 28 > layout.viewport.bottom())
                     break;
 
                 if (i == m_selectedChoiceIndex)
                 {
                     const SDL_FRect highlight{
                         static_cast<float>(layout.viewport.x + 8),
-                        y - 3.0f,
+                        static_cast<float>(y - 2),
                         static_cast<float>(std::max(0, layout.viewport.width - 16)),
-                        18.0f
+                        26.0f
                     };
                     SDL_SetRenderDrawColor(renderer, 48, 66, 92, 255);
                     SDL_RenderFillRect(renderer, &highlight);
-                    SDL_SetRenderDrawColor(renderer, 255, 255, 255, 255);
-                }
-                else
-                {
-                    SDL_SetRenderDrawColor(renderer, 185, 195, 208, 255);
                 }
 
                 const auto line = std::to_string(i + 1) + ". "
-                    + toDebugAscii(presentation->options[i].text);
-                SDL_RenderDebugText(renderer, layout.viewport.x + 14.0f, y, line.c_str());
-                y += 28.0f;
+                    + presentation->options[i].text;
+                drawText(
+                    {layout.viewport.x + 14, y,
+                     std::max(0, layout.viewport.width - 28), 24},
+                    line,
+                    i == m_selectedChoiceIndex
+                        ? SDL_Color{255, 255, 255, 255}
+                        : SDL_Color{185, 195, 208, 255});
+                y += 30;
             }
         }
     }
 
-    if (!m_choiceStatusMessage.empty())
+    if (!m_choiceStatusMessage.empty()
+        && layout.descriptionPanel.width > 0
+        && layout.descriptionPanel.height > 0)
     {
-        SDL_SetRenderDrawColor(renderer, 180, 205, 230, 255);
-        const auto status = toDebugAscii(m_choiceStatusMessage);
-        SDL_RenderDebugText(
-            renderer,
-            static_cast<float>(layout.descriptionPanel.x + 10),
-            static_cast<float>(layout.descriptionPanel.y + 34),
-            status.c_str());
+        drawText(
+            {layout.descriptionPanel.x + 10,
+             layout.descriptionPanel.y + 32,
+             std::max(0, layout.descriptionPanel.width - 20),
+             std::max(0, layout.descriptionPanel.height - 36)},
+            m_choiceStatusMessage,
+            {180, 205, 230, 255});
     }
 
     const auto statusItems = CharacterStatusOverlay::buildItems(
