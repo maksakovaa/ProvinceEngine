@@ -8,7 +8,6 @@
 #include <string_view>
 #include <unordered_map>
 #include <unordered_set>
-#include <vector>
 
 class SdlTextureCatalog
 {
@@ -35,5 +34,4 @@ private:
     std::unordered_map<std::string, SDL_Texture*> m_textures;
     std::unordered_set<std::string> m_missing;
     SDL_Surface* m_atlasSurface = nullptr;
-    std::vector<unsigned char> m_atlasPixels;
 };
