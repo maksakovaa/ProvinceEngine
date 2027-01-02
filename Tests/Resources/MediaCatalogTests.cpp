@@ -10,7 +10,7 @@ void require(bool condition, const char* message)
 {
     if (!condition)
     {
-        std::cerr << "FAILED: " << message << '\\n';
+        std::cerr << "FAILED: " << message << '\n';
         std::exit(EXIT_FAILURE);
     }
 }
@@ -76,6 +76,6 @@ int main()
     require(result.succeeded() && catalog.size() == 0,
             "empty catalog replaces previous contents");
 
-    std::cout << "All media catalog tests passed\\n";
+    std::cout << "All media catalog tests passed\n";
     return EXIT_SUCCESS;
 }
