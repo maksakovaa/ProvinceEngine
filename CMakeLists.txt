@@ -84,6 +84,7 @@ add_executable(ProvinceEngine
     Engine/Persistence/ScenarioSaveSerializer.cpp
     Engine/Gameplay/Characters/CharacterNeedsSystem.cpp
     Engine/Gameplay/Characters/CharacterStatusProvider.cpp
+    Engine/Gameplay/Characters/CharacterStatusContentLoader.cpp
     Engine/Gameplay/Characters/CharacterClothingStatusProvider.cpp
     Engine/Gameplay/Characters/CharacterStatusCoordinator.cpp
     Engine/Gameplay/Characters/NeedsTimeProcessor.cpp
@@ -103,6 +104,7 @@ target_compile_definitions(ProvinceEngine
     PRIVATE
         PROVINCE_GAME_VERSION="${PROJECT_VERSION}"
         PROVINCE_SCENARIO_DEFINITION_FILE="${CMAKE_CURRENT_SOURCE_DIR}/Game/Content/Scenarios/scenarios.json"
+        PROVINCE_CHARACTER_STATUS_DEFINITION_FILE="${CMAKE_CURRENT_SOURCE_DIR}/Game/Content/Characters/character_statuses.json"
 )
 
 target_include_directories(ProvinceEngine
@@ -177,6 +179,26 @@ if(BUILD_TESTING)
     add_test(
         NAME ProvinceEngineCharacterStatusProviderTests
         COMMAND ProvinceEngineCharacterStatusProviderTests
+    )
+
+    add_executable(ProvinceEngineCharacterStatusContentLoaderTests
+        Tests/Gameplay/Characters/CharacterStatusContentLoaderTests.cpp
+        Engine/Gameplay/Characters/CharacterStatusContentLoader.cpp
+    )
+
+    target_include_directories(ProvinceEngineCharacterStatusContentLoaderTests
+        PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}
+    )
+
+    target_link_libraries(ProvinceEngineCharacterStatusContentLoaderTests
+        PRIVATE
+            nlohmann_json::nlohmann_json
+    )
+
+    add_test(
+        NAME ProvinceEngineCharacterStatusContentLoaderTests
+        COMMAND ProvinceEngineCharacterStatusContentLoaderTests
     )
 
     add_executable(ProvinceEngineCharacterClothingStatusProviderTests
@@ -1135,6 +1157,7 @@ if(BUILD_TESTING)
     target_compile_definitions(ProvinceEngineGameApplicationPersistenceTests
         PRIVATE
             PROVINCE_GAME_VERSION="${PROJECT_VERSION}"
+            PROVINCE_CHARACTER_STATUS_DEFINITION_FILE="${CMAKE_CURRENT_SOURCE_DIR}/Game/Content/Characters/character_statuses.json"
     )
 
     target_link_libraries(ProvinceEngineGameApplicationPersistenceTests
