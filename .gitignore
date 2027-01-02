@@ -1,2 +1,6 @@
 /CMakePresets.json
 /out
+/build
+build.bat
+build.sh
+race-output.txt
