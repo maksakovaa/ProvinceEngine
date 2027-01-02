@@ -24,7 +24,18 @@ void testBuildsAtlasPath()
             "icon ID resolves to the shared PNG atlas path");
 }
 
-void testResolvesAtlasTiles()\n{\n    const auto swimsuit = SdlTextureCatalog::sourceBounds("dress_swimsuit");\n    require(swimsuit.has_value(), "known status icon has an atlas tile");\n    require(swimsuit->x == 32 && swimsuit->y == 64\n                && swimsuit->w == 32 && swimsuit->h == 32,\n            "swimsuit icon maps to its expected atlas cell");\n    require(!SdlTextureCatalog::sourceBounds("missing_icon"),\n            "unknown status icon has no atlas tile");\n}\n\nvoid testRejectsPathTraversalAndUnsupportedCharacters()
+void testResolvesAtlasTiles()
+{
+    const auto swimsuit = SdlTextureCatalog::sourceBounds("dress_swimsuit");
+    require(swimsuit.has_value(), "known status icon has an atlas tile");
+    require(swimsuit->x == 32 && swimsuit->y == 64
+                && swimsuit->w == 32 && swimsuit->h == 32,
+            "swimsuit icon maps to its expected atlas cell");
+    require(!SdlTextureCatalog::sourceBounds("missing_icon"),
+            "unknown status icon has no atlas tile");
+}
+
+void testRejectsPathTraversalAndUnsupportedCharacters()
 {
     require(!SdlTextureCatalog::assetPath("icons", "../secret"),
             "path traversal is rejected");
@@ -57,14 +68,15 @@ void testLoadsAndCachesAtlasTextures()
 
 void testRequiresRoot()
 {
-    require(!SdlTextureCatalog::assetPath({}, "valid_icon"),
+    require(!SdlTextureCatalog::assetPath({}, "dress_swimsuit"),
             "empty asset root is rejected");
 }
 }
 
 int main()
 {
-    testBuildsSafeBmpPaths();\n    testResolvesAtlasTiles();
+    testBuildsAtlasPath();
+    testResolvesAtlasTiles();
     testLoadsAndCachesAtlasTextures();
     testRejectsPathTraversalAndUnsupportedCharacters();
     testRequiresRoot();
