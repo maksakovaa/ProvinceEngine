@@ -1220,20 +1220,55 @@ void GameApplication::processEvents()
             m_mouseX = static_cast<int>(event.motion.x);
             m_mouseY = static_cast<int>(event.motion.y);
         }
+        else if (event.type == SDL_EVENT_MOUSE_WHEEL)
+        {
+            const auto viewport = viewportBounds();
+            if (m_mouseX >= viewport.x && m_mouseX < viewport.right()
+                && m_mouseY >= viewport.y && m_mouseY < viewport.bottom())
+            {
+                const float direction = event.wheel.direction == SDL_MOUSEWHEEL_FLIPPED
+                    ? -1.0f : 1.0f;
+                scrollDialogueBy(static_cast<int>(-event.wheel.y * direction * 40.0f));
+            }
+        }
         else if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat)
         {
             if (const auto dialogue = currentScenarioText())
             {
-                if (event.key.key == SDLK_RETURN || event.key.key == SDLK_KP_ENTER)
+                if (event.key.key == SDLK_PAGEUP)
+                {
+                    scrollDialogueBy(-120);
+                }
+                else if (event.key.key == SDLK_PAGEDOWN)
+                {
+                    scrollDialogueBy(120);
+                }
+                else if (event.key.key == SDLK_HOME)
+                {
+                    m_dialogueScrollOffset = 0;
+                }
+                else if (event.key.key == SDLK_END)
+                {
+                    const auto viewport = viewportBounds();
+                    const auto measured = m_textRenderer.measureWrapped(
+                        dialogue->text, std::max(0, viewport.width - 28));
+                    m_dialogueScrollOffset = std::max(
+                        0, measured.height - std::max(0, viewport.height - 132));
+                }
+                else if (event.key.key == SDLK_RETURN || event.key.key == SDLK_KP_ENTER)
                 {
                     const auto result = dispatchPlayerAction(
                         ContinueScenarioAction{dialogue->instanceId});
                     if (result.accepted())
+                    {
                         m_choiceStatusMessage = "Continue submitted";
+                        m_dialogueScrollOffset = 0;
+                    }
                 }
             }
             else
             {
+                m_dialogueScrollOffset = 0;
                 handleChoiceKey(event.key.key);
             }
         }
@@ -1264,6 +1299,44 @@ void GameApplication::synchronizeChoiceSelection(
             || m_choiceInputPendingSetId != presentation.choiceSetId
             || m_choiceInputPendingResumePointId != presentation.resumePointId))
         m_choiceInputPending = false;
+}
+
+ScreenRect GameApplication::viewportBounds() const
+{
+    auto* window = m_platform.window();
+    if (!window)
+        return {};
+
+    int width = 0;
+    int height = 0;
+    SDL_GetWindowSize(window, &width, &height);
+
+    GameScreenLayoutMetrics metrics;
+    metrics.windowWidth = width;
+    metrics.windowHeight = height;
+    metrics.sidebarWidth = 200;
+    metrics.gameHudHeight = 72;
+    metrics.statsHudHeight = 220;
+    metrics.buttonsPanelHeight = 112;
+    metrics.descriptionPanelHeight = 160;
+    metrics.descriptionVisible = true;
+    return GameScreenLayout::calculate(metrics).viewport;
+}
+
+void GameApplication::scrollDialogueBy(int deltaPixels)
+{
+    const auto dialogue = currentScenarioText();
+    if (!dialogue || deltaPixels == 0)
+        return;
+
+    const auto viewport = viewportBounds();
+    const int textWidth = std::max(0, viewport.width - 28);
+    const int textHeight = std::max(0, viewport.height - 132);
+    const auto measured = m_textRenderer.measureWrapped(
+        dialogue->text, textWidth);
+    const int maximumOffset = std::max(0, measured.height - textHeight);
+    m_dialogueScrollOffset = std::clamp(
+        m_dialogueScrollOffset + deltaPixels, 0, maximumOffset);
 }
 
 void GameApplication::handleChoiceKey(SDL_Keycode key)
@@ -1322,6 +1395,21 @@ void GameApplication::update(double deltaTime)
     // Time waits are resolved against GameState after gameplay advances time.
     (void)deltaTime;
     processScenarios();
+
+    const auto dialogue = currentScenarioText();
+    if (!dialogue)
+    {
+        m_dialogueScrollOffset = 0;
+        m_dialogueScrollInstanceId.clear();
+        m_dialogueScrollLineIndex = 0;
+    }
+    else if (m_dialogueScrollInstanceId != dialogue->instanceId
+        || m_dialogueScrollLineIndex != dialogue->lineIndex)
+    {
+        m_dialogueScrollInstanceId = dialogue->instanceId;
+        m_dialogueScrollLineIndex = dialogue->lineIndex;
+        m_dialogueScrollOffset = 0;
+    }
 
     const auto presentation = currentScenarioChoice();
     if (!presentation)
@@ -1541,10 +1629,20 @@ void GameApplication::render()
                 heading,
                 {225, 230, 238, 255},
                 PresentationTextStyle::Bold);
+            const int dialogueTextHeight =
+                std::max(0, layout.viewport.height - 132);
+            const auto measuredDialogue = measureText.measureWrapped(
+                dialogue->text,
+                std::max(0, layout.viewport.width - 28));
+            const int maximumScroll = std::max(
+                0, measuredDialogue.height - dialogueTextHeight);
+            m_dialogueScrollOffset = std::clamp(
+                m_dialogueScrollOffset, 0, maximumScroll);
             drawText(
-                {layout.viewport.x + 14, layout.viewport.y + 74,
+                {layout.viewport.x + 14,
+                 layout.viewport.y + 74 - m_dialogueScrollOffset,
                  std::max(0, layout.viewport.width - 28),
-                 std::max(0, layout.viewport.height - 132)},
+                 std::max(dialogueTextHeight, measuredDialogue.height)},
                 dialogue->text,
                 {225, 230, 238, 255});
             drawText(
