@@ -37,9 +37,11 @@ int main()
     require(!registry.add(std::make_unique<TestService>("")), "empty service ID is rejected");
     require(registry.add(std::make_unique<TestService>("inventory")),
             "valid service is registered");
+    require(registry.add(std::make_unique<TestService>("journal")),
+            "second service is registered");
     require(!registry.add(std::make_unique<TestService>("inventory")),
             "duplicate service ID is rejected");
-    require(registry.size() == 1, "registry contains one service");
+    require(registry.size() == 2, "registry contains two services");
     require(registry.contains("inventory"), "registered service is found");
     require(!registry.contains("unknown"), "unknown service is not found");
     require(registry.find("inventory") != nullptr, "find returns registered service");
@@ -48,8 +50,8 @@ int main()
     require(constRegistry.find("inventory") != nullptr,
             "const find returns registered service");
     const auto ids = constRegistry.ids();
-    require(ids.size() == 1 && ids.front() == "inventory",
-            "registry exposes registered IDs");
+    require(ids.size() == 2 && ids[0] == "inventory" && ids[1] == "journal",
+            "registry exposes IDs in stable sorted order");
 
     std::cout << "All GameServiceRegistry tests passed\n";
     return EXIT_SUCCESS;
