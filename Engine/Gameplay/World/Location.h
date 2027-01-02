@@ -6,6 +6,8 @@
 #include <string_view>
 #include <vector>
 
+enum class LocationMediaLayout { Grid, Horizontal, Vertical };
+
 class GameContext;
 
 class Location
@@ -16,6 +18,7 @@ public:
     virtual std::string_view id() const noexcept = 0;
     virtual bool onEnter(GameContext& context);
     virtual void onExit(GameContext& context);
+    virtual LocationMediaLayout mediaLayout() const noexcept { return LocationMediaLayout::Grid; }
 
     // All media resources requested during onEnter are presented in the Viewport.
     // They may be images, videos, or animations.
