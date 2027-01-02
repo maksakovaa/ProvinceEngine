@@ -45,7 +45,7 @@ public:
         const int width = std::min(
             std::max(0, viewport.width),
             std::min(280, std::max(120, static_cast<int>(textLength) * 8 + 16)));
-        const int height = std::min(28, std::max(0, viewport.height));
+        const int height = std::min(76, std::max(0, viewport.height));
         const int rightX = icon.right() + 8;
         const int leftX = icon.x - 8 - width;
         const int x = rightX + width <= viewport.right()
@@ -84,7 +84,8 @@ public:
         const std::vector<CharacterStatus>& items,
         bool visible,
         std::optional<std::size_t> hoveredIndex = std::nullopt,
-        const std::function<SDL_Texture*(std::string_view)>& resolveTexture = {})
+        const std::function<SDL_Texture*(std::string_view)>& resolveTexture = {},
+        const std::function<void(const ScreenRect&, std::string_view)>& drawTooltipText = {})
     {
         if (!renderer || !visible)
             return;
@@ -155,10 +156,20 @@ public:
             };
             SDL_SetRenderDrawColor(renderer, 20, 25, 34, 245);
             SDL_RenderFillRect(renderer, &tooltipRect);
-            SDL_SetRenderDrawColor(renderer, 245, 247, 250, 255);
-            SDL_RenderDebugText(
-                renderer, tooltipRect.x + 8.0f, tooltipRect.y + 9.0f,
-                item.tooltip.c_str());
+            const ScreenRect textBounds{
+                bounds.x + 8, bounds.y + 6,
+                std::max(0, bounds.width - 16),
+                std::max(0, bounds.height - 12)
+            };
+            if (drawTooltipText)
+                drawTooltipText(textBounds, item.tooltip);
+            else
+            {
+                SDL_SetRenderDrawColor(renderer, 245, 247, 250, 255);
+                SDL_RenderDebugText(
+                    renderer, tooltipRect.x + 8.0f, tooltipRect.y + 9.0f,
+                    item.tooltip.c_str());
+            }
         }
     }
 };
