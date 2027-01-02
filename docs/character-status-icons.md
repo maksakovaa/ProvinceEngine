@@ -14,7 +14,7 @@ clothing, casual, evening, jeans, office, sundress, school, skirt, sportswear,
 swimwear, and waitress outfits. Statuses without a suitable migrated icon keep
 the diagnostic fallback glyph until an appropriate asset is supplied.
 
-PNG decoding is isolated in the SDL platform adapter. Gameplay and the JSON
-content loader only exchange logical icon IDs and do not depend on SDL.
-Textures and the retained atlas surface are destroyed before the SDL renderer
-is shut down.
+PNG decoding is provided by SDL_image in the SDL platform adapter. Gameplay
+and the JSON content loader only exchange logical icon IDs and do not depend on
+SDL. The converted atlas surface and renderer-owned textures are released before
+the SDL renderer is shut down.
