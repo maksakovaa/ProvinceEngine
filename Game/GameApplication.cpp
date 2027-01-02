@@ -182,6 +182,11 @@ const EventText* GameApplication::eventText(std::string_view eventId) const
     return m_eventTextCatalog.find(eventId);
 }
 
+const GameServiceText* GameApplication::gameServiceText(std::string_view serviceId) const
+{
+    return m_gameServiceTextCatalog.find(serviceId);
+}
+
 EventExecutionStatus GameApplication::executeEvent(std::string_view eventId)
 {
     return m_eventManager.execute(eventId, m_gameContext);
@@ -292,6 +297,30 @@ bool GameApplication::initialize()
     {
         std::cerr << "Event definitions failed at " << eventResult.errorPath
                   << ": " << eventResult.message << '\n';
+        return false;
+    }
+
+    std::ifstream serviceInput(PROVINCE_GAME_SERVICE_DEFINITION_FILE, std::ios::binary);
+    if (!serviceInput)
+    {
+        std::cerr << "Cannot open game service definitions: "
+                  << PROVINCE_GAME_SERVICE_DEFINITION_FILE << '\n';
+        return false;
+    }
+    std::ostringstream serviceBuffer;
+    serviceBuffer << serviceInput.rdbuf();
+    if (!serviceInput.good() && !serviceInput.eof())
+    {
+        std::cerr << "Cannot read game service definitions: "
+                  << PROVINCE_GAME_SERVICE_DEFINITION_FILE << '\n';
+        return false;
+    }
+    const auto serviceResult = m_gameServiceTextCatalog.load(
+        serviceBuffer.str(), m_gameServiceRegistry);
+    if (!serviceResult.succeeded())
+    {
+        std::cerr << "Game service definitions failed at " << serviceResult.errorPath
+                  << ": " << serviceResult.message << '\n';
         return false;
     }
 
