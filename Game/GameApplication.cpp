@@ -169,6 +169,11 @@ GameApplication::GameApplication(std::filesystem::path saveDirectory)
     m_gameContext.setMediaLoader(&m_mediaManager);
 }
 
+GameApplication::~GameApplication()
+{
+    shutdown();
+}
+
 bool GameApplication::configurePersistence()
 {
     if (m_persistenceReady)
@@ -2012,13 +2017,24 @@ void GameApplication::render()
 
 void GameApplication::shutdown()
 {
+    if (m_shutdown)
+        return;
+
     m_gameLoop.stop();
-    if (m_viewportMedia && m_gameContext.media())
-        m_gameContext.media()->release(m_viewportMedia);
-    m_viewportMedia = {};
+
+    // Locations release their own references before the shared manager is cleared.
     m_worldService.shutdown();
+
+    if (m_viewportMedia)
+        m_mediaManager.release(m_viewportMedia);
+    m_viewportMedia = {};
+
+    // Also releases resources acquired by clients that did not release explicitly.
+    m_mediaManager.clear();
     m_mediaBackend.clear();
+
     m_textRenderer.shutdown();
     m_textureCatalog.clear();
     m_platform.shutdown();
+    m_shutdown = true;
 }
