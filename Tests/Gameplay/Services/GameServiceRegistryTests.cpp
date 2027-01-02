@@ -50,7 +50,7 @@ int main()
     require(constRegistry.find("inventory") != nullptr,
             "const find returns registered service");
     const auto ids = constRegistry.ids();
-    require(ids.size() == 2 && ids[0] == "journal" && ids[1] == "inventory",
+    require(ids.size() == 2 && ids[0] == "inventory" && ids[1] == "journal",
             "registry exposes IDs in stable sorted order");
 
     std::cout << "All GameServiceRegistry tests passed\n";
