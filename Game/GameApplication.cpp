@@ -3,6 +3,7 @@
 #include "../Engine/Presentation/Layout/GameScreenLayout.h"
 #include "../Engine/Presentation/Hud/GameHud.h"
 #include "../Engine/Presentation/Hud/StatsHud.h"
+#include "../Engine/Presentation/Hud/TextMeasureCallback.h"
 #include "../Engine/Presentation/Hud/StatsHudConfig.h"
 #include "../Engine/Presentation/Overlay/CharacterStatusOverlay.h"
 #include "../Engine/Gameplay/Characters/CharacterStatusCoordinator.h"
@@ -1451,6 +1452,12 @@ void GameApplication::render()
             m_textRenderer.drawWrapped(renderer, text, textBounds, color, style);
         };
 
+    const PresentationTextMeasurer measureText =
+        [this](std::string_view text, int maxWidth, PresentationTextStyle style)
+        {
+            return m_textRenderer.measureWrapped(text, maxWidth, style);
+        };
+
     const auto drawLabel = [&drawText](
         const ScreenRect& rect,
         std::string_view label,
@@ -1567,57 +1574,71 @@ void GameApplication::render()
             {225, 230, 238, 255},
             PresentationTextStyle::Bold);
 
+        const int contentX = layout.viewport.x + 14;
+        const int contentWidth = std::max(0, layout.viewport.width - 28);
+        const int contentBottom = layout.viewport.bottom() - 10;
+        int optionY = layout.viewport.y + 80;
+
         if (!presentation->prompt.empty())
         {
+            const auto measured = measureText.measureWrapped(
+                presentation->prompt, contentWidth, PresentationTextStyle::Medium);
+            const int naturalHeight = std::max(28, measured.height + 8);
+            const int availableHeight = std::max(0, contentBottom - optionY);
+            const int promptHeight = std::min(naturalHeight, availableHeight);
             drawText(
-                {layout.viewport.x + 14, layout.viewport.y + 74,
-                 std::max(0, layout.viewport.width - 28), 54},
+                {contentX, optionY, contentWidth, promptHeight},
                 presentation->prompt,
                 {225, 230, 238, 255},
                 PresentationTextStyle::Medium);
+            optionY += promptHeight + 10;
         }
 
         if (presentation->options.empty())
         {
-            drawText(
-                {layout.viewport.x + 14, layout.viewport.y + 132,
-                 std::max(0, layout.viewport.width - 28), 26},
-                "No options are currently available.",
-                {225, 230, 238, 255});
+            if (optionY + 28 <= contentBottom)
+            {
+                drawText(
+                    {contentX, optionY, contentWidth, 28},
+                    "No options are currently available.",
+                    {225, 230, 238, 255});
+            }
         }
         else
         {
-            int y = layout.viewport.y + 132;
             for (std::size_t i = 0; i < presentation->options.size(); ++i)
             {
-                if (y + 28 > layout.viewport.bottom())
+                const auto style = i == m_selectedChoiceIndex
+                    ? PresentationTextStyle::Bold
+                    : PresentationTextStyle::Regular;
+                const auto line = std::to_string(i + 1) + ". "
+                    + presentation->options[i].text;
+                const auto measured = measureText.measureWrapped(
+                    line, contentWidth, style);
+                const int rowHeight = std::max(28, measured.height + 8);
+                if (optionY + rowHeight > contentBottom)
                     break;
 
                 if (i == m_selectedChoiceIndex)
                 {
                     const SDL_FRect highlight{
                         static_cast<float>(layout.viewport.x + 8),
-                        static_cast<float>(y - 2),
+                        static_cast<float>(optionY - 2),
                         static_cast<float>(std::max(0, layout.viewport.width - 16)),
-                        26.0f
+                        static_cast<float>(rowHeight)
                     };
                     SDL_SetRenderDrawColor(renderer, 48, 66, 92, 255);
                     SDL_RenderFillRect(renderer, &highlight);
                 }
 
-                const auto line = std::to_string(i + 1) + ". "
-                    + presentation->options[i].text;
                 drawText(
-                    {layout.viewport.x + 14, y,
-                     std::max(0, layout.viewport.width - 28), 24},
+                    {contentX, optionY, contentWidth, rowHeight},
                     line,
                     i == m_selectedChoiceIndex
                         ? SDL_Color{255, 255, 255, 255}
                         : SDL_Color{185, 195, 208, 255},
-                    i == m_selectedChoiceIndex
-                        ? PresentationTextStyle::Bold
-                        : PresentationTextStyle::Regular);
-                y += 30;
+                    style);
+                optionY += rowHeight + 4;
             }
         }
     }
