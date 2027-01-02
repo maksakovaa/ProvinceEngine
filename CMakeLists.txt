@@ -231,6 +231,25 @@ if(BUILD_TESTING)
         COMMAND ProvinceEngineCharacterEffectsOverlayTests
     )
 
+    add_executable(ProvinceEngineCharacterStatusOverlayTests
+        Tests/Presentation/CharacterStatusOverlayTests.cpp
+    )
+
+    target_include_directories(ProvinceEngineCharacterStatusOverlayTests
+        PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}
+    )
+
+    target_link_libraries(ProvinceEngineCharacterStatusOverlayTests
+        PRIVATE
+            SDL3::SDL3
+    )
+
+    add_test(
+        NAME ProvinceEngineCharacterStatusOverlayTests
+        COMMAND ProvinceEngineCharacterStatusOverlayTests
+    )
+
     add_executable(ProvinceEngineChoiceAvailabilityTests
         Tests/Gameplay/Actions/ChoiceAvailabilityTests.cpp
         Engine/Gameplay/Actions/ChoiceAvailabilityService.cpp
