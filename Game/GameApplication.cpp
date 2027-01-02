@@ -161,6 +161,7 @@ GameApplication::GameApplication(std::filesystem::path saveDirectory)
     , m_choiceConditionValues(m_gameContext)
     , m_choiceAvailabilityEvaluator(
           std::make_shared<ChoiceConditionEvaluator>(m_choiceConditionValues))
+    , m_eventManager(m_eventRegistry)
     , m_scenarioExecution(m_scenarioRegistry)
     , m_saveSystem(m_saveManager, m_saveCodec, m_saveStorage)
     , m_saveDirectory(std::move(saveDirectory))
@@ -172,6 +173,11 @@ GameApplication::GameApplication(std::filesystem::path saveDirectory)
 GameApplication::~GameApplication()
 {
     shutdown();
+}
+
+EventExecutionStatus GameApplication::executeEvent(std::string_view eventId)
+{
+    return m_eventManager.execute(eventId, m_gameContext);
 }
 
 bool GameApplication::configurePersistence()
