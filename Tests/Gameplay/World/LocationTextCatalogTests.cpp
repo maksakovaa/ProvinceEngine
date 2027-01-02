@@ -57,6 +57,7 @@ public:
         ++entries;
         if (m_id == "gallery")
             requested = requestMedia(context, "gallery.intro", MediaType::Video);
+            secondary = requestMedia(context, "gallery.detail", MediaType::Image);
         return true;
     }
     void onExit(GameContext&) override { ++exits; }
@@ -64,6 +65,7 @@ public:
     int entries = 0;
     int exits = 0;
     MediaHandle requested;
+    MediaHandle secondary;
 
 private:
     std::string m_id;
@@ -205,9 +207,13 @@ int main()
     require(world.setCurrentLocationId("gallery"),
             "registered location can be activated");
     require(galleryPtr->entries == 1, "location enter callback is invoked");
-    require(media.requests == 1 && media.lastId == "gallery.intro"
-                && media.lastType == MediaType::Video,
-            "location requests media by logical ID through GameContext");
+    require(media.requests == 2 && media.lastId == "gallery.detail"
+                && media.lastType == MediaType::Image,
+            "location requests multiple media resources by logical ID through GameContext");
+    require(world.currentLocationMedia().size() == 2
+                && world.currentLocationMedia()[0] == galleryPtr->requested
+                && world.currentLocationMedia()[1] == galleryPtr->secondary,
+            "all requested location media are exposed in request order");
     require(world.currentLocationMedia() == galleryPtr->requested,
             "requested video is exposed for viewport presentation");
     require(!world.setCurrentLocationId("unknown"),
@@ -219,7 +225,7 @@ int main()
             "location that rejects entry does not become active");
     require(brokenPtr->entries == 1 && brokenPtr->exits == 1,
             "failed entry is cleaned up through the exit path");
-    require(media.requests == 2 && media.releases == 1,
+    require(media.requests == 3 && media.releases == 1,
             "media acquired during failed entry is immediately released");
     require(world.currentLocationId() == "gallery"
                 && world.currentLocationMedia() == galleryPtr->requested,
@@ -227,7 +233,7 @@ int main()
 
     require(world.setCurrentLocationId("home"),
             "second registered location can be activated");
-    require(galleryPtr->exits == 1 && media.releases == 2,
+    require(galleryPtr->exits == 1 && media.releases == 3,
             "leaving a location releases its requested media");
     require(homePtr->entries == 1, "new location enter callback is invoked");
     require(!world.currentLocationMedia(),
