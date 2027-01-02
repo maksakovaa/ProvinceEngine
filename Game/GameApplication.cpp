@@ -17,6 +17,7 @@
 #include "../Engine/Persistence/ScenarioSaveSerializer.h"
 #include "../Engine/Gameplay/Scenarios/ScenarioDefinitionJsonLoader.h"
 #include "../Engine/Gameplay/World/LocationTextCatalog.h"
+#include "../Engine/Gameplay/Events/EventTextCatalog.h"
 #include "../Engine/Gameplay/Scenarios/ScenarioCoverageReportFileStorage.h"
 #include "../Engine/Gameplay/Scenarios/ScenarioGraphPathGenerator.h"
 #include "../Engine/Gameplay/Scenarios/ScenarioTestReadinessAnalyzer.h"
@@ -257,6 +258,29 @@ bool GameApplication::initialize()
     {
         std::cerr << "Location definitions failed at " << locationResult.errorPath
                   << ": " << locationResult.message << '\n';
+        return false;
+    }
+
+    std::ifstream eventInput(PROVINCE_EVENT_DEFINITION_FILE, std::ios::binary);
+    if (!eventInput)
+    {
+        std::cerr << "Cannot open event definitions: "
+                  << PROVINCE_EVENT_DEFINITION_FILE << '\n';
+        return false;
+    }
+    std::ostringstream eventBuffer;
+    eventBuffer << eventInput.rdbuf();
+    if (!eventInput.good() && !eventInput.eof())
+    {
+        std::cerr << "Cannot read event definitions: "
+                  << PROVINCE_EVENT_DEFINITION_FILE << '\n';
+        return false;
+    }
+    const auto eventResult = m_eventTextCatalog.load(eventBuffer.str(), m_eventRegistry);
+    if (!eventResult.succeeded())
+    {
+        std::cerr << "Event definitions failed at " << eventResult.errorPath
+                  << ": " << eventResult.message << '\n';
         return false;
     }
 
