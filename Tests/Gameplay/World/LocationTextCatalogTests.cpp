@@ -161,7 +161,7 @@ int main()
     ]})", registry);
     require(result.status == LocationTextCatalogLoadStatus::InvalidDocument,
             "duplicate text IDs are rejected");
-    result = catalog.load("{");
+    result = catalog.load("{", registry);
     require(result.status == LocationTextCatalogLoadStatus::InvalidJson,
             "invalid JSON is reported");
     result = catalog.load(R"({"schemaVersion":2,"locations":[]})", registry);
