@@ -17,7 +17,7 @@ public:
 
     std::string_view currentLocationId() const noexcept override;
     bool setCurrentLocationId(std::string_view locationId) override;
-    MediaHandle currentLocationMedia() const noexcept;
+    const std::vector<MediaHandle>& currentLocationMedia() const noexcept;
     void shutdown() noexcept;
 
 private:
