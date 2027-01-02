@@ -5,6 +5,8 @@
 
 #include "../../Core/GameState/GameState.h"
 
+#include <vector>
+
 class GameContext;
 
 class WorldService final : public IWorld
