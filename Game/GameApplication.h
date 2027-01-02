@@ -365,6 +365,7 @@ private:
     void scrollDialogueBy(int deltaPixels);
     void scrollDescriptionBy(int deltaPixels);
     void synchronizeChoiceSelection(const ScenarioChoicePresentation& presentation);
+    void synchronizeLocationDescription();
 
     SdlApplication m_platform;
     SdlTextureCatalog m_textureCatalog;
@@ -432,6 +433,7 @@ private:
     std::string m_dialogueScrollInstanceId;
     std::size_t m_dialogueScrollLineIndex = 0;
     std::string m_descriptionText;
+    std::string m_descriptionLocationId;
     std::string m_descriptionScrollContent;
     int m_descriptionScrollOffset = 0;
 
