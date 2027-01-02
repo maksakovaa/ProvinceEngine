@@ -87,40 +87,6 @@ bool readIntegerMap(
     return true;
 }
 
-bool readEffects(const SaveValue& value, std::vector<CharacterEffect>& output)
-{
-    if (!value.is_array())
-        return false;
-
-    std::vector<CharacterEffect> parsed;
-    parsed.reserve(value.size());
-    for (const auto& item : value)
-    {
-        if (!item.is_object()
-            || !item.contains("id")
-            || !item.at("id").is_string()
-            || !item.contains("remainingGameMinutes")
-            || !item.contains("stacks"))
-            return false;
-
-        CharacterEffect effect;
-        effect.id = item.at("id").get<std::string>();
-        if (!item.at("remainingGameMinutes").is_null())
-        {
-            int remaining = 0;
-            if (!readInt(item.at("remainingGameMinutes"), remaining))
-                return false;
-            effect.remainingGameMinutes = remaining;
-        }
-        if (!readInt(item.at("stacks"), effect.stacks))
-            return false;
-        parsed.push_back(std::move(effect));
-    }
-
-    output.swap(parsed);
-    return true;
-}
-
 
 const char* outfitTypeName(CharacterOutfitType type)
 {
@@ -241,11 +207,6 @@ bool readCharacter(
         && !readClothing(value.at("clothing"), character.clothing))
         return false;
 
-    // Older character payloads did not contain effects.
-    if (value.contains("effects")
-        && !readEffects(value.at("effects"), character.activeEffects))
-        return false;
-
     return true;
 }
 
@@ -314,17 +275,6 @@ bool CharactersSaveSerializer::serialize(
         for (const auto& [id, number] : character->attributes.values)
             attributes[id] = number;
 
-        SaveValue effects = SaveValue::array();
-        for (const auto& effect : character->activeEffects)
-        {
-            effects.push_back({
-                {"id", effect.id},
-                {"remainingGameMinutes", effect.remainingGameMinutes
-                    ? SaveValue(*effect.remainingGameMinutes) : SaveValue(nullptr)},
-                {"stacks", effect.stacks}
-            });
-        }
-
         serialized.push_back({
             {"id", character->identity.id},
             {"displayName", character->identity.displayName},
@@ -351,8 +301,7 @@ bool CharactersSaveSerializer::serialize(
             {"condition", {
                 {"health", character->condition.health},
                 {"mood", character->condition.mood}
-            }},
-            {"effects", std::move(effects)}
+            }}
         });
     }
 
