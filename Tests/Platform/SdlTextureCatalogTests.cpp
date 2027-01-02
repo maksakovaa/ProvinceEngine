@@ -20,8 +20,8 @@ void testBuildsSafeBmpPaths()
         "Game/Content/Images/CharacterStatuses", "dress_swimsuit");
     require(path.has_value(), "valid icon ID resolves");
     require(path->generic_string()
-                == "Game/Content/Images/CharacterStatuses/dress_swimsuit.bmp",
-            "icon ID resolves to a BMP asset path");
+                == "Game/Content/Images/CharacterStatuses/dress_swimsuit.png",
+            "icon ID resolves to a PNG asset path");
 }
 
 void testRejectsPathTraversalAndUnsupportedCharacters()
