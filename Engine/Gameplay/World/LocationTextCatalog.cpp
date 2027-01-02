@@ -1,4 +1,4 @@
-#include "LocationCatalog.h"
+#include "LocationTextCatalog.h"
 
 #include <nlohmann/json.hpp>
 
