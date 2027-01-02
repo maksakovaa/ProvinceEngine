@@ -8,6 +8,7 @@
 #include <filesystem>
 #include <string>
 #include <unordered_map>
+#include <vector>
 
 class SdlMediaBackend final : public IMediaBackend
 {
@@ -28,6 +29,7 @@ public:
     void release(MediaBackendHandle handle) noexcept override;
 
     SDL_Texture* texture(MediaBackendHandle handle) const noexcept;
+    SDL_Texture* texture(MediaBackendHandle handle, std::uint64_t elapsedMilliseconds) const noexcept;
     const std::string& lastError() const noexcept;
     std::size_t activeTextureCount() const noexcept;
     void clear() noexcept;
@@ -37,7 +39,16 @@ public:
 private:
     SDL_Renderer* m_renderer = nullptr;
     std::filesystem::path m_assetRoot;
+    struct AnimationResource
+    {
+        std::vector<SDL_Texture*> frames;
+        std::vector<std::uint64_t> frameDurationsMs;
+        std::uint64_t totalDurationMs = 0;
+        std::uint64_t startedAtMs = 0;
+    };
+
     std::unordered_map<MediaBackendHandle, SDL_Texture*> m_textures;
+    std::unordered_map<MediaBackendHandle, AnimationResource> m_animations;
     MediaBackendHandle m_nextHandle = 1;
     std::string m_lastError;
 };
