@@ -1,6 +1,7 @@
 #include "SdlTextRenderer.h"
 
 #include <algorithm>
+#include <array>
 #include <string>
 
 SdlTextRenderer::~SdlTextRenderer()
@@ -20,24 +21,42 @@ bool SdlTextRenderer::initialize(
         return false;
     m_ttfInitialized = true;
 
-    const auto utf8Path = fontPath.u8string();
-    m_font = TTF_OpenFont(
-        reinterpret_cast<const char*>(utf8Path.c_str()),
-        static_cast<float>(pointSize));
-    if (!m_font)
+    static constexpr std::array<const char*, 6> fileNames{
+        "Lorenzo Sans Regular.ttf",
+        "Lorenzo Sans Medium.ttf",
+        "Lorenzo Sans Bold.ttf",
+        "Lorenzo Sans Italic.ttf",
+        "Lorenzo Sans Medium Italic.ttf",
+        "Lorenzo Sans Bold Italic.ttf"
+    };
+
+    const auto directory = fontPath.parent_path();
+    for (std::size_t i = 0; i < fileNames.size(); ++i)
     {
-        shutdown();
-        return false;
+        const auto path = directory / fileNames[i];
+        const auto utf8Path = path.u8string();
+        m_fonts[i] = TTF_OpenFont(
+            reinterpret_cast<const char*>(utf8Path.c_str()),
+            static_cast<float>(pointSize));
+        if (!m_fonts[i])
+        {
+            shutdown();
+            return false;
+        }
     }
+
     return true;
 }
 
 void SdlTextRenderer::shutdown() noexcept
 {
-    if (m_font)
+    for (auto*& font : m_fonts)
     {
-        TTF_CloseFont(m_font);
-        m_font = nullptr;
+        if (font)
+        {
+            TTF_CloseFont(font);
+            font = nullptr;
+        }
     }
     if (m_ttfInitialized)
     {
@@ -48,23 +67,29 @@ void SdlTextRenderer::shutdown() noexcept
 
 bool SdlTextRenderer::isReady() const noexcept
 {
-    return m_font != nullptr;
+    return m_fonts[styleIndex(PresentationTextStyle::Regular)] != nullptr;
 }
 
 void SdlTextRenderer::drawWrapped(
     SDL_Renderer* renderer,
     std::string_view text,
     const SDL_FRect& bounds,
-    SDL_Color color) const
+    SDL_Color color,
+    PresentationTextStyle style) const
 {
-    if (!renderer || !m_font || text.empty()
+    const auto index = styleIndex(style);
+    const auto* font = index < m_fonts.size()
+        ? m_fonts[index]
+        : m_fonts[styleIndex(PresentationTextStyle::Regular)];
+
+    if (!renderer || !font || text.empty()
         || bounds.w <= 0.0f || bounds.h <= 0.0f)
         return;
 
     const auto contentWidth = static_cast<int>(std::max(1.0f, bounds.w));
     const std::string utf8(text);
     SDL_Surface* surface = TTF_RenderText_Blended_Wrapped(
-        m_font, utf8.c_str(), utf8.size(), color, static_cast<int>(contentWidth));
+        font, utf8.c_str(), utf8.size(), color, static_cast<int>(contentWidth));
     if (!surface)
         return;
 
