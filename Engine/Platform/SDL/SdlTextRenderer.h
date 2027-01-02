@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../../Presentation/Hud/PresentationTextStyle.h"
+#include "../../Presentation/Hud/TextMeasureCallback.h"
 
 #include <SDL3/SDL.h>
 #include <SDL3_ttf/SDL_ttf.h>
@@ -27,6 +28,11 @@ public:
         std::string_view text,
         const SDL_FRect& bounds,
         SDL_Color color = {245, 247, 250, 255},
+        PresentationTextStyle style = PresentationTextStyle::Regular) const;
+
+    PresentationTextSize measureWrapped(
+        std::string_view text,
+        int maxWidth,
         PresentationTextStyle style = PresentationTextStyle::Regular) const;
 
 private:
