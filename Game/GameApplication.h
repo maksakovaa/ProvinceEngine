@@ -7,7 +7,6 @@
 #include "../Engine/Gameplay/Characters/CharacterCoordinator.h"
 #include "../Engine/Gameplay/Characters/CharacterRelationshipsSystem.h"
 #include "../Engine/Gameplay/Characters/CharacterNeedsSystem.h"
-#include "../Engine/Gameplay/Characters/CharacterEffectsSystem.h"
 #include "../Engine/Gameplay/Characters/CharacterStatusCoordinator.h"
 #include "../Engine/Gameplay/Characters/NeedsTimeProcessor.h"
 #include "../Engine/Gameplay/Characters/ProvinceNeedsRules.h"
@@ -352,7 +351,6 @@ private:
     ProvinceNeedsRules m_provinceNeedsRules;
     NeedsTimeProcessor m_needsTimeProcessor;
     CharacterRepository m_characters;
-    CharacterEffectsSystem m_characterEffectsSystem;
     CharacterStatusProvider m_characterStatusProvider;
     CharacterClothingStatusProvider m_characterClothingStatusProvider;
     CharacterStatusCoordinator m_characterStatusCoordinator;
