@@ -203,7 +203,7 @@ bool SdlVideoDecoder::open(const std::filesystem::path& path)
     d.output = SDL_CreateTexture(
         d.renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STREAMING, width, height);
     d.scaler = sws_getContext(
-        width, height, d.codec->pix_fmt, width, height, AV_PIX_FMT_RGBA,
+        width, height, static_cast<AVPixelFormat>(d.frame->format), width, height, AV_PIX_FMT_RGBA,
         SWS_BILINEAR, nullptr, nullptr, nullptr);
     if (!d.output || !d.scaler || !d.uploadFrame())
     {
