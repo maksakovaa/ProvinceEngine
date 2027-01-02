@@ -99,6 +99,7 @@ add_executable(ProvinceEngine
     Engine/Gameplay/World/WorldService.cpp
     Engine/Gameplay/Events/EventRegistry.cpp
     Engine/Gameplay/Events/EventManager.cpp
+    Engine/Gameplay/Events/EventTextCatalog.cpp
     Engine/Gameplay/World/Location.cpp
     Engine/Gameplay/World/LocationRegistry.cpp
     Engine/Gameplay/World/LocationTextCatalog.cpp
@@ -264,6 +265,27 @@ if(BUILD_TESTING)
     add_test(
         NAME ProvinceEngineEventManagerTests
         COMMAND ProvinceEngineEventManagerTests
+    )
+
+    add_executable(ProvinceEngineEventTextCatalogTests
+        Tests/Gameplay/Events/EventTextCatalogTests.cpp
+        Engine/Gameplay/Events/EventTextCatalog.cpp
+        Engine/Gameplay/Events/EventRegistry.cpp
+    )
+
+    target_include_directories(ProvinceEngineEventTextCatalogTests
+        PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}
+    )
+
+    target_link_libraries(ProvinceEngineEventTextCatalogTests
+        PRIVATE
+            nlohmann_json::nlohmann_json
+    )
+
+    add_test(
+        NAME ProvinceEngineEventTextCatalogTests
+        COMMAND ProvinceEngineEventTextCatalogTests
     )
 
     add_executable(ProvinceEngineSdlTextureCatalogTests
