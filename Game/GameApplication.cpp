@@ -262,8 +262,16 @@ bool GameApplication::initialize()
 
     m_textureCatalog.setRenderer(m_platform.renderer());
     m_textureCatalog.setRoot(PROVINCE_CHARACTER_STATUS_ICON_DIRECTORY);
+#ifndef PROVINCE_UI_FONT_FILE
+#ifdef _WIN32
+#define PROVINCE_UI_FONT_FILE "C:/Windows/Fonts/arial.ttf"
+#else
+#define PROVINCE_UI_FONT_FILE "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
+#endif
+#endif
+
     if (!m_textRenderer.initialize(PROVINCE_UI_FONT_FILE, 16))
-        std::cerr << "SDL_ttf font initialization failed: " << SDL_GetError() << '\\n';
+        std::cerr << "SDL_ttf font initialization failed: " << SDL_GetError() << '\n';
 
     return true;
 }
