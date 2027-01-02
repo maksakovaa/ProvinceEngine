@@ -2,7 +2,8 @@
 
 #include <nlohmann/json.hpp>
 
-#include <set>
+#include <cstdint>
+#include <initializer_list>
 #include <utility>
 
 namespace
@@ -89,7 +90,7 @@ LocationCatalogLoadResult LocationCatalog::load(std::string_view document)
     return {LocationCatalogLoadStatus::Loaded, index, {}, {}};
 }
 
-const LocationDefinition* LocationCatalog::find(std::string_view id) const noexcept
+const LocationDefinition* LocationCatalog::find(std::string_view id) const
 {
     const auto it = m_locations.find(std::string(id));
     return it == m_locations.end() ? nullptr : &it->second;
