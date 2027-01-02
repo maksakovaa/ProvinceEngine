@@ -144,6 +144,13 @@ struct ScenarioChoicePresentation
     std::vector<ChoiceOption> options;
 };
 
+struct GameServicePresentation
+{
+    std::string id;
+    std::string displayName;
+    std::string description;
+};
+
 class GameApplication
 {
 public:
@@ -171,6 +178,7 @@ public:
     GameServiceExecutionStatus executeGameService(std::string_view serviceId);
     const EventText* eventText(std::string_view eventId) const;
     const GameServiceText* gameServiceText(std::string_view serviceId) const;
+    std::vector<GameServicePresentation> availableGameServices() const;
     EventExecutionStatus executeEvent(std::string_view eventId);
 
     // Selects the character whose current values are shown in StatsHud.
