@@ -329,6 +329,7 @@ bool GameApplication::initialize()
                   << m_gameState.world.currentLocationId << '\n';
         return false;
     }
+    synchronizeLocationDescription();
 
     m_textureCatalog.setRenderer(m_platform.renderer());
     m_textureCatalog.setRoot(PROVINCE_CHARACTER_STATUS_ICON_DIRECTORY);
@@ -1508,6 +1509,17 @@ void GameApplication::setDescriptionText(std::string text)
     m_descriptionScrollOffset = 0;
 }
 
+void GameApplication::synchronizeLocationDescription()
+{
+    const std::string locationId(m_worldService.currentLocationId());
+    if (m_descriptionLocationId == locationId)
+        return;
+
+    m_descriptionLocationId = locationId;
+    const auto* location = m_locationTextCatalog.find(locationId);
+    setDescriptionText(location ? location->description : std::string{});
+}
+
 void GameApplication::handleChoiceKey(SDL_Keycode key)
 {
     const auto presentation = currentScenarioChoice();
@@ -1565,6 +1577,7 @@ void GameApplication::update(double deltaTime)
     (void)deltaTime;
     m_mediaBackend.updateVideos();
     processScenarios();
+    synchronizeLocationDescription();
 
     const auto dialogue = currentScenarioText();
     if (!dialogue)
