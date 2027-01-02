@@ -45,6 +45,7 @@
 #include "../Engine/Platform/SDL/SdlTextureCatalog.h"
 #include "../Engine/Platform/SDL/SdlTextRenderer.h"
 #include "../Engine/Presentation/Overlay/CharacterStatusOverlay.h"
+#include "../Engine/Presentation/Layout/GameScreenLayout.h"
 
 #include <cstddef>
 #include <cstdint>
