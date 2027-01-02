@@ -5,6 +5,7 @@
 #include "../Engine/Presentation/Hud/StatsHud.h"
 #include "../Engine/Presentation/Hud/StatsHudConfig.h"
 #include "../Engine/Presentation/Overlay/CharacterEffectsOverlay.h"
+#include "../Engine/Presentation/Overlay/CharacterStatusOverlay.h"
 #include "../Engine/Gameplay/Characters/CharacterStatusCoordinator.h"
 
 #include "../Engine/Persistence/WorldSaveSerializer.h"
@@ -1614,6 +1615,21 @@ void GameApplication::render()
         effectItems,
         m_characterEffectsOverlayVisible,
         hoveredEffect);
+
+    const auto statusItems = CharacterStatusOverlay::buildItems(
+        activeCharacterStatuses());
+    const auto hoveredStatus = CharacterStatusOverlay::hitTest(
+        layout.viewport,
+        statusItems,
+        m_mouseX,
+        m_mouseY,
+        m_characterStatusOverlayVisible);
+    CharacterStatusOverlay::render(
+        renderer,
+        layout.viewport,
+        statusItems,
+        m_characterStatusOverlayVisible,
+        hoveredStatus);
 
     SDL_RenderPresent(renderer);
 }
