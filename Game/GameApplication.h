@@ -8,6 +8,7 @@
 #include "../Engine/Gameplay/Characters/CharacterRelationshipsSystem.h"
 #include "../Engine/Gameplay/Characters/CharacterNeedsSystem.h"
 #include "../Engine/Gameplay/Characters/CharacterEffectsSystem.h"
+#include "../Engine/Gameplay/Characters/CharacterStatusCoordinator.h"
 #include "../Engine/Gameplay/Characters/NeedsTimeProcessor.h"
 #include "../Engine/Gameplay/Characters/ProvinceNeedsRules.h"
 #include "../Engine/Gameplay/Characters/ProvinceRestSystem.h"
@@ -153,6 +154,9 @@ public:
     // Selects the character whose current values are shown in StatsHud.
     // An empty ID clears the selection; unknown IDs are rejected.
     bool setActiveCharacterId(std::string_view characterId);
+
+    // Returns derived statuses for the currently selected character.
+    CharacterStatusList activeCharacterStatuses() const;
 
     // Overlay visibility is presentation-only and does not change active effects.
     void setCharacterEffectsOverlayVisible(bool visible) noexcept
@@ -350,6 +354,9 @@ private:
     NeedsTimeProcessor m_needsTimeProcessor;
     CharacterRepository m_characters;
     CharacterEffectsSystem m_characterEffectsSystem;
+    CharacterStatusProvider m_characterStatusProvider;
+    CharacterClothingStatusProvider m_characterClothingStatusProvider;
+    CharacterStatusCoordinator m_characterStatusCoordinator;
     GameTimeCoordinator m_gameTime;
     ProvinceRestSystem m_characterRestSystem;
     CharacterRelationshipsRepository m_characterRelationships;
