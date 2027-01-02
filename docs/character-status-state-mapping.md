@@ -15,7 +15,6 @@ The current persistent character model contains:
   legacy Province variables.
 - `CharacterNeedsProgress`: hungry-time and no-sleep-time counters.
 - `CharacterRestState`: sleeping flag.
-- `CharacterEffect`: active effect IDs, optional remaining game minutes, stacks.
 - `GameState::time`: day number and minute of day.
 - `CharacterRelationshipsState`: per-NPC relationship metric maps.
 - `IGameTime`: read-only day/minute access and an operation to advance time
@@ -57,7 +56,7 @@ quest flags.
 | `info` | relationship metrics exist, but are not quest state | office assignments and quest-stage flags | quest/task system |
 | `vagina_issues` | none | disease-specific counters | health/condition |
 | `rose` | time exists, but no appointment state | date target, meeting hour, participant | calendar/relationship gameplay |
-| `hangover` | `CharacterEffect` could represent a timed effect only if the gameplay rules define it that way | alcohol/hangover source state and legacy display rules | substance/condition system |
+| `hangover` | no dedicated state yet | alcohol/hangover source state and legacy display rules | substance/condition system |
 | `closed_door` | time and NPC relationship records exist | sister quest flags and promise state | quest/task system |
 | `tryst_house` | time and NPC relationship records exist | date marker and bounded NPC quest stage | quest/task system |
 | `christmas` | time exists | age, school completion/block state, event calendar | calendar/education gameplay |
