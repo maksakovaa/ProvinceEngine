@@ -1187,6 +1187,7 @@ if(BUILD_TESTING)
         Engine/Persistence/ScenarioSaveSerializer.cpp
         Engine/Platform/SDL/SdlApplication.cpp
         Engine/Platform/SDL/SdlTextureCatalog.cpp
+        Engine/Platform/SDL/SdlTextRenderer.cpp
     )
 
     target_include_directories(ProvinceEngineGameApplicationPersistenceTests
@@ -1205,6 +1206,7 @@ if(BUILD_TESTING)
         PRIVATE
             SDL3::SDL3
             SDL3_image::SDL3_image
+            SDL3_ttf::SDL3_ttf
             nlohmann_json::nlohmann_json
     )
 
