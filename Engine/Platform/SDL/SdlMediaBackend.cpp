@@ -239,6 +239,9 @@ SDL_Texture* SdlMediaBackend::texture(
     if (image != m_textures.end())
         return image->second;
 
+    const auto video = m_videos.find(handle);
+    if (video != m_videos.end()) return video->second->texture();
+
     const auto found = m_animations.find(handle);
     if (found == m_animations.end() || found->second.frames.empty()
         || found->second.totalDurationMs == 0)
