@@ -1126,6 +1126,7 @@ if(BUILD_TESTING)
         Engine/Gameplay/Characters/CharacterRelationshipsSystem.cpp
         Engine/Gameplay/Characters/CharacterNeedsSystem.cpp
         Engine/Gameplay/Characters/CharacterStatusProvider.cpp
+        Engine/Gameplay/Characters/CharacterStatusContentLoader.cpp
         Engine/Gameplay/Characters/CharacterClothingStatusProvider.cpp
         Engine/Gameplay/Characters/CharacterStatusCoordinator.cpp
         Engine/Gameplay/Characters/CharacterStateIntegrityValidator.cpp
