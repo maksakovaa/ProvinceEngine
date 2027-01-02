@@ -36,6 +36,7 @@
 #include "../Engine/Gameplay/Time/TimeSystem.h"
 #include "../Engine/Gameplay/World/WorldService.h"
 #include "../Engine/Gameplay/World/LocationCatalog.h"
+#include "../Engine/Gameplay/World/LocationRegistry.h"
 #include "../Engine/Persistence/SaveManager.h"
 #include "../Engine/Persistence/SaveDocumentCodec.h"
 #include "../Engine/Persistence/SaveFileStorage.h"
@@ -156,6 +157,7 @@ public:
         ScenarioFactoryRegistrar registerFactories);
 
     GameContext& context() noexcept { return m_gameContext; }
+    LocationRegistry& locations() noexcept { return m_locationRegistry; }
 
     // Selects the character whose current values are shown in StatsHud.
     // An empty ID clears the selection; unknown IDs are rejected.
@@ -372,8 +374,9 @@ private:
     GameLoop m_gameLoop;
 
     GameState m_gameState;
+    LocationRegistry m_locationRegistry;
     WorldService m_worldService;
-    LocationCatalog m_locationCatalog;
+    LocationTextCatalog m_locationTextCatalog;
     TimeSystem m_timeSystem;
     ProvinceNeedsRules m_provinceNeedsRules;
     NeedsTimeProcessor m_needsTimeProcessor;
