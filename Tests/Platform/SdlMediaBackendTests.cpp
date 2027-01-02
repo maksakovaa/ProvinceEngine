@@ -131,13 +131,13 @@ void testRejectsUnsupportedAndInvalidResources()
 
     SdlMediaBackend backend(renderer, PROVINCE_MEDIA_TEST_IMAGE_DIRECTORY);
     require(backend.request(
-                {"video", MediaType::Video, "intro.mp4"}) == 0,
-            "video is rejected until a dedicated decoder is integrated");
+                {"video", MediaType::Video, "missing-video.mp4"}) == 0,
+            "missing video fails to open");
     require(backend.request(
                 {"unknown-animation", MediaType::Animation, "missing.gif"}) == 0,
             "missing animated image fails to load");
     require(!backend.lastError().empty(),
-            "unsupported media reports a diagnostic");
+            "video open failure reports a diagnostic");
 
     require(backend.request(
                 {"missing", MediaType::Image, "missing.png"}) == 0,
