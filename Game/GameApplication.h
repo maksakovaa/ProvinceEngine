@@ -157,6 +157,7 @@ public:
         ScenarioFactoryRegistrar registerFactories);
 
     GameContext& context() noexcept { return m_gameContext; }
+    // Register C++ Location instances before initialize().
     LocationRegistry& locations() noexcept { return m_locationRegistry; }
 
     // Selects the character whose current values are shown in StatsHud.
