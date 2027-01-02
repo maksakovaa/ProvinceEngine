@@ -772,10 +772,6 @@ if(BUILD_TESTING)
         COMMAND ProvinceEngineCharacterRelationshipsTests
     )
 
-    target_include_directories(ProvinceEngineCharacterEffectsSystemTests
-        PRIVATE
-            ${CMAKE_CURRENT_SOURCE_DIR}
-    )
 
     add_test(
         NAME ProvinceEngineCharacterEffectsSystemTests
