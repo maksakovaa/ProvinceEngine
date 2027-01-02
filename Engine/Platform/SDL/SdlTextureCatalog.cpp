@@ -231,20 +231,27 @@ void SdlTextureCatalog::setRoot(std::filesystem::path root)
     m_root = std::move(root);
 }
 
+std::optional<SDL_Rect> SdlTextureCatalog::sourceBounds(std::string_view id)
+{
+    static const std::unordered_map<std::string_view, int> tiles{
+        {"dress_dirty", 0}, {"dress_casual", 1}, {"dress_evening", 2},
+        {"dress_jeans", 3}, {"dress_office", 4}, {"dress_sundress", 5},
+        {"dress_school", 6}, {"dress_skirt", 7}, {"dress_sportswear", 8},
+        {"dress_swimsuit", 9}, {"dress_waitress", 10}, {"dress", 1}
+    };
+    const auto found = tiles.find(id);
+    if (found == tiles.end())
+        return std::nullopt;
+    return SDL_Rect{(found->second % 4) * 32, (found->second / 4) * 32, 32, 32};
+}
+
 std::optional<std::filesystem::path> SdlTextureCatalog::assetPath(
     const std::filesystem::path& root,
     std::string_view id)
 {
-    if (root.empty() || id.empty())
+    if (root.empty() || !sourceBounds(id))
         return std::nullopt;
-
-    for (const unsigned char character : id)
-    {
-        if (!(std::isalnum(character) || character == '_' || character == '-'))
-            return std::nullopt;
-    }
-
-    return root / (std::string(id) + ".png");
+    return root / "character_statuses.png";
 }
 
 SDL_Texture* SdlTextureCatalog::find(std::string_view id)
@@ -258,32 +265,50 @@ SDL_Texture* SdlTextureCatalog::find(std::string_view id)
     if (m_missing.contains(key))
         return nullptr;
 
+    const auto bounds = sourceBounds(id);
     const auto path = assetPath(m_root, id);
-    if (!path)
+    if (!bounds || !path)
     {
         m_missing.insert(key);
         return nullptr;
     }
 
-    int width = 0;
-    int height = 0;
-    std::vector<unsigned char> pixels;
-    if (!decodePng(*path, width, height, pixels))
+    if (!m_atlasSurface)
+    {
+        int width = 0;
+        int height = 0;
+        if (!decodePng(*path, width, height, m_atlasPixels)
+            || width != 128 || height != 96)
+        {
+            m_atlasPixels.clear();
+            m_missing.insert(key);
+            return nullptr;
+        }
+        m_atlasSurface = SDL_CreateSurfaceFrom(
+            width, height, SDL_PIXELFORMAT_RGBA32, m_atlasPixels.data(), width * 4);
+        if (!m_atlasSurface)
+        {
+            m_atlasPixels.clear();
+            m_missing.insert(key);
+            return nullptr;
+        }
+    }
+
+    SDL_Surface* iconSurface = SDL_CreateSurface(32, 32, SDL_PIXELFORMAT_RGBA32);
+    if (!iconSurface)
     {
         m_missing.insert(key);
         return nullptr;
     }
-
-    SDL_Surface* surface = SDL_CreateSurfaceFrom(
-        width, height, SDL_PIXELFORMAT_RGBA32, pixels.data(), width * 4);
-    if (!surface)
+    if (!SDL_BlitSurface(m_atlasSurface, &*bounds, iconSurface, nullptr))
     {
+        SDL_DestroySurface(iconSurface);
         m_missing.insert(key);
         return nullptr;
     }
 
-    SDL_Texture* texture = SDL_CreateTextureFromSurface(m_renderer, surface);
-    SDL_DestroySurface(surface);
+    SDL_Texture* texture = SDL_CreateTextureFromSurface(m_renderer, iconSurface);
+    SDL_DestroySurface(iconSurface);
     if (!texture)
     {
         m_missing.insert(key);
@@ -304,4 +329,10 @@ void SdlTextureCatalog::clear() noexcept
     }
     m_textures.clear();
     m_missing.clear();
+    if (m_atlasSurface)
+    {
+        SDL_DestroySurface(m_atlasSurface);
+        m_atlasSurface = nullptr;
+    }
+    m_atlasPixels.clear();
 }
