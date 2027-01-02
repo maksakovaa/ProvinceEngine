@@ -12,7 +12,7 @@ class WorldService final : public IWorld
 public:
     explicit WorldService(WorldState& state) noexcept;
 
-    void setLocationRuntime(
+    bool setLocationRuntime(
         LocationRegistry* registry, GameContext* context);
 
     std::string_view currentLocationId() const noexcept override;
