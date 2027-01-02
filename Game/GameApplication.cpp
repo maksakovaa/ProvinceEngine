@@ -1698,20 +1698,14 @@ void GameApplication::render()
                 && textureWidth > 0.0F && textureHeight > 0.0F
                 && layout.viewport.width > 0 && layout.viewport.height > 0)
             {
-                const float scale = std::min(
-                    static_cast<float>(layout.viewport.width) / textureWidth,
-                    static_cast<float>(layout.viewport.height) / textureHeight);
-                const float width = textureWidth * scale;
-                const float height = textureHeight * scale;
-                const SDL_FRect destination{
-                    static_cast<float>(layout.viewport.x)
-                        + (static_cast<float>(layout.viewport.width) - width) * 0.5F,
-                    static_cast<float>(layout.viewport.y)
-                        + (static_cast<float>(layout.viewport.height) - height) * 0.5F,
-                    width,
-                    height
-                };
-                SDL_RenderTexture(renderer, texture, nullptr, &destination);
+                const auto fitted = fitMediaToViewport(
+                    layout.viewport, textureWidth, textureHeight);
+                if (fitted.width > 0.0F && fitted.height > 0.0F)
+                {
+                    const SDL_FRect destination{
+                        fitted.x, fitted.y, fitted.width, fitted.height};
+                    SDL_RenderTexture(renderer, texture, nullptr, &destination);
+                }
             }
         }
     }
