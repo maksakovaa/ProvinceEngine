@@ -12,6 +12,8 @@
 #include "../Engine/Gameplay/Characters/ProvinceNeedsRules.h"
 #include "../Engine/Gameplay/Characters/ProvinceRestSystem.h"
 #include "../Engine/Gameplay/Context/GameContext.h"
+#include "../Engine/Gameplay/Events/EventManager.h"
+#include "../Engine/Gameplay/Events/EventRegistry.h"
 #include "../Engine/Gameplay/Actions/PlayerAction.h"
 #include "../Engine/Gameplay/Actions/ChoiceRegistry.h"
 #include "../Engine/Gameplay/Actions/ChoiceAvailabilityService.h"
@@ -160,6 +162,8 @@ public:
     GameContext& context() noexcept { return m_gameContext; }
     // Register C++ Location instances before initialize().
     LocationRegistry& locations() noexcept { return m_locationRegistry; }
+    EventRegistry& events() noexcept { return m_eventRegistry; }
+    EventExecutionStatus executeEvent(std::string_view eventId);
 
     // Selects the character whose current values are shown in StatsHud.
     // An empty ID clears the selection; unknown IDs are rejected.
@@ -397,6 +401,8 @@ private:
     GameContextChoiceConditionValueProvider m_choiceConditionValues;
     std::shared_ptr<const IChoiceAvailabilityEvaluator> m_choiceAvailabilityEvaluator;
 
+    EventRegistry m_eventRegistry;
+    EventManager m_eventManager;
     ChoiceRegistry m_choiceRegistry;
     ChoiceAvailabilityService m_choiceAvailabilityService;
     ScenarioRegistry m_scenarioRegistry;
