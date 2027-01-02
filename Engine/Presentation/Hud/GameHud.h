@@ -40,7 +40,8 @@ public:
         drawText(
             {bounds.x + 10, bounds.y + 8, bounds.width - 20, 22},
             dayText,
-            {225, 230, 238, 255});
+            {225, 230, 238, 255},
+            PresentationTextStyle::Medium);
         drawText(
             {bounds.x + 10, bounds.y + 32, bounds.width - 20,
              std::max(0, bounds.height - 36)},
