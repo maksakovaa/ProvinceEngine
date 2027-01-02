@@ -1,22 +1,27 @@
 #pragma once
 
 #include "IWorld.h"
+#include "LocationRegistry.h"
 
-class LocationCatalog;
 #include "../../Core/GameState/GameState.h"
+
+class GameContext;
 
 class WorldService final : public IWorld
 {
 public:
     explicit WorldService(WorldState& state) noexcept;
 
-    // When configured, only catalogued locations may become current.
-    void setLocationCatalog(const LocationCatalog* catalog) noexcept;
+    void setLocationRuntime(
+        LocationRegistry* registry, GameContext* context) noexcept;
 
     std::string_view currentLocationId() const noexcept override;
     bool setCurrentLocationId(std::string_view locationId) override;
+    MediaHandle currentLocationMedia() const noexcept;
 
 private:
     WorldState& m_state;
-    const LocationCatalog* m_locationCatalog = nullptr;
+    LocationRegistry* m_locationRegistry = nullptr;
+    GameContext* m_context = nullptr;
+    Location* m_currentLocation = nullptr;
 };
