@@ -1320,6 +1320,7 @@ if(BUILD_TESTING)
         Engine/Resources/Media/MediaCatalog.cpp
         Engine/Resources/Media/MediaManager.cpp
         Engine/Platform/SDL/SdlMediaBackend.cpp
+        Engine/Platform/SDL/SdlVideoDecoder.cpp
     )
 
     target_include_directories(ProvinceEngineGameApplicationPersistenceTests
@@ -1343,6 +1344,7 @@ if(BUILD_TESTING)
             SDL3::SDL3
             SDL3_image::SDL3_image
             SDL3_ttf::SDL3_ttf
+            PkgConfig::FFMPEG
             nlohmann_json::nlohmann_json
     )
 
