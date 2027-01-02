@@ -86,6 +86,7 @@ add_executable(ProvinceEngine
     Engine/Gameplay/Characters/CharacterEffectsSystem.cpp
     Engine/Gameplay/Characters/CharacterStatusProvider.cpp
     Engine/Gameplay/Characters/CharacterClothingStatusProvider.cpp
+    Engine/Gameplay/Characters/CharacterStatusCoordinator.cpp
     Engine/Gameplay/Characters/NeedsTimeProcessor.cpp
     Engine/Gameplay/Characters/ProvinceNeedsRules.cpp
     Engine/Gameplay/Characters/ProvinceRestSystem.cpp
@@ -182,6 +183,23 @@ if(BUILD_TESTING)
     add_executable(ProvinceEngineCharacterClothingStatusProviderTests
         Tests/Gameplay/Characters/CharacterClothingStatusProviderTests.cpp
         Engine/Gameplay/Characters/CharacterClothingStatusProvider.cpp
+    )
+
+    add_executable(ProvinceEngineCharacterStatusCoordinatorTests
+        Tests/Gameplay/Characters/CharacterStatusCoordinatorTests.cpp
+        Engine/Gameplay/Characters/CharacterStatusCoordinator.cpp
+        Engine/Gameplay/Characters/CharacterStatusProvider.cpp
+        Engine/Gameplay/Characters/CharacterClothingStatusProvider.cpp
+    )
+
+    target_include_directories(ProvinceEngineCharacterStatusCoordinatorTests
+        PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}
+    )
+
+    add_test(
+        NAME ProvinceEngineCharacterStatusCoordinatorTests
+        COMMAND ProvinceEngineCharacterStatusCoordinatorTests
     )
 
     target_include_directories(ProvinceEngineCharacterClothingStatusProviderTests
