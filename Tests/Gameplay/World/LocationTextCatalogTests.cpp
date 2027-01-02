@@ -56,7 +56,7 @@ public:
     {
         ++entries;
         if (m_id == "gallery")
-            requested = requestImage(context, "gallery.background");
+            requested = requestMedia(context, "gallery.intro", MediaType::Video);
         return true;
     }
     void onExit(GameContext&) override { ++exits; }
@@ -209,7 +209,7 @@ int main()
                 && media.lastType == MediaType::Image,
             "location requests media by logical ID through GameContext");
     require(world.currentLocationMedia() == galleryPtr->requested,
-            "requested image is exposed for viewport presentation");
+            "requested video is exposed for viewport presentation");
     require(!world.setCurrentLocationId("unknown"),
             "unknown C++ location cannot be activated");
     require(world.currentLocationId() == "gallery",
