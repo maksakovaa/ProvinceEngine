@@ -1470,6 +1470,15 @@ void GameApplication::scrollDescriptionBy(int deltaPixels)
         m_descriptionScrollOffset, deltaPixels, measured.height, textHeight);
 }
 
+void GameApplication::setViewportMedia(MediaHandle handle) noexcept
+{
+    if (m_viewportMedia == handle)
+        return;
+    if (m_viewportMedia && m_gameContext.media())
+        m_gameContext.media()->release(m_viewportMedia);
+    m_viewportMedia = handle;
+}
+
 MediaHandle GameApplication::requestImage(std::string_view mediaId)
 {
     return m_gameContext.media()
@@ -2000,6 +2009,8 @@ void GameApplication::render()
 void GameApplication::shutdown()
 {
     m_gameLoop.stop();
+    if (m_viewportMedia && m_gameContext.media())
+        m_gameContext.media()->release(m_viewportMedia);
     m_viewportMedia = {};
     m_mediaBackend.clear();
     m_textRenderer.shutdown();
