@@ -1,3 +1,4 @@
+#include "../../Engine/Presentation/Hud/GameHud.h"
 #include "../../Engine/Presentation/Hud/StatsHud.h"
 #include "../../Engine/Presentation/Hud/StatsHudConfig.h"
 
@@ -15,6 +16,63 @@ void require(bool condition, const char* message)
         std::cerr << "FAILED: " << message << '\n';
         std::exit(1);
     }
+}
+
+struct DrawnText
+{
+    ScreenRect bounds;
+    std::string text;
+    SDL_Color color;
+};
+
+void testGameHudUsesTextDrawerAndPreservesUtf8()
+{
+    std::vector<DrawnText> drawn;
+    const PresentationTextDrawer drawer =
+        [&drawn](const ScreenRect& bounds, std::string_view text, SDL_Color color)
+        {
+            drawn.push_back({bounds, std::string(text), color});
+        };
+
+    GameHudViewData data;
+    data.dayNumber = 12;
+    data.minuteOfDay = 9 * 60 + 5;
+    data.location = "Квартира";
+
+    GameHud::render({0, 0, 220, 90}, data, drawer);
+
+    require(drawn.size() == 2, "GameHud draws day/time and location through the text callback");
+    require(drawn[0].text == "Day 12  09:05", "GameHud formats day and time");
+    require(drawn[1].text == "Location: Квартира",
+            "GameHud preserves UTF-8 location text");
+    require(drawn[0].bounds.x == 10 && drawn[1].bounds.y == 32,
+            "GameHud supplies panel-relative text bounds");
+}
+
+void testStatsHudUsesTextDrawerAndPreservesUtf8()
+{
+    std::vector<DrawnText> drawn;
+    const PresentationTextDrawer drawer =
+        [&drawn](const ScreenRect& bounds, std::string_view text, SDL_Color color)
+        {
+            drawn.push_back({bounds, std::string(text), color});
+        };
+
+    StatsHudViewData data;
+    data.characterName = "Александра";
+    data.primarySectionTitle = "Потребности";
+    data.primaryMetrics.push_back({"food", "Сытость", 75, 10, true});
+
+    StatsHud::render({0, 0, 200, 150}, data, drawer);
+
+    require(drawn.size() == 3, "StatsHud draws heading, section and metric");
+    require(drawn[0].text == "Александра",
+            "StatsHud preserves UTF-8 character names");
+    require(drawn[1].text == "Потребности"
+                && drawn[2].text == "Сытость: 75",
+            "StatsHud preserves UTF-8 labels and metric text");
+    require(drawn[2].bounds.height >= 20,
+            "StatsHud allocates a readable text row");
 }
 
 void testMetricValueFormatting()
@@ -102,6 +160,8 @@ void testConfigurationOverridesAndSectionTitles()
 
 int main()
 {
+    testGameHudUsesTextDrawerAndPreservesUtf8();
+    testStatsHudUsesTextDrawerAndPreservesUtf8();
     testMetricValueFormatting();
     testMetricVisibilityAndOrdering();
     testPrimaryAndAdditionalMetricsAreIndependent();
