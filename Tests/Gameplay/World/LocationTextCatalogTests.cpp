@@ -230,7 +230,8 @@ int main()
     require(media.requests == 3 && media.releases == 1,
             "media acquired during failed entry is immediately released");
     require(world.currentLocationId() == "gallery"
-                && world.currentLocationMedia().size() == 2\n                && world.currentLocationMedia().front() == galleryPtr->requested,
+                && world.currentLocationMedia().size() == 2
+                && world.currentLocationMedia().front() == galleryPtr->requested,
             "failed entry leaves the previous location and its media intact");
 
     require(world.setCurrentLocationId("home"),
