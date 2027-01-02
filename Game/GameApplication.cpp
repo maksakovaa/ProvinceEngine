@@ -1438,7 +1438,7 @@ void GameApplication::render()
     fillPanel(layout.actionsPanel, 31, 41, 56);
 
     const PresentationTextDrawer drawText =
-        [this, renderer](const ScreenRect& bounds, std::string_view text, SDL_Color color)
+        [this, renderer](const ScreenRect& bounds, std::string_view text, SDL_Color color, PresentationTextStyle style)
         {
             if (bounds.width <= 0 || bounds.height <= 0 || text.empty())
                 return;
@@ -1448,7 +1448,7 @@ void GameApplication::render()
                 static_cast<float>(bounds.width),
                 static_cast<float>(bounds.height)
             };
-            m_textRenderer.drawWrapped(renderer, text, textBounds, color);
+            m_textRenderer.drawWrapped(renderer, text, textBounds, color, style);
         };
 
     const auto drawLabel = [&drawText](
