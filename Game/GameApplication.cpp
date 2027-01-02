@@ -227,6 +227,7 @@ bool GameApplication::initializePersistence()
 
 bool GameApplication::initialize()
 {
+    m_shutdown = false;
     if (!initializePersistence() || !initializeScenarioContent())
         return false;
 
