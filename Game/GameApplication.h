@@ -43,6 +43,7 @@
 #include "../Engine/Persistence/SaveSlotSortOrder.h"
 #include "../Engine/Platform/SDL/SdlApplication.h"
 #include "../Engine/Platform/SDL/SdlTextureCatalog.h"
+#include "../Engine/Platform/SDL/SdlTextRenderer.h"
 #include "../Engine/Presentation/Overlay/CharacterStatusOverlay.h"
 
 #include <cstddef>
@@ -345,6 +346,7 @@ private:
 
     SdlApplication m_platform;
     SdlTextureCatalog m_textureCatalog;
+    SdlTextRenderer m_textRenderer;
     GameLoop m_gameLoop;
 
     GameState m_gameState;
