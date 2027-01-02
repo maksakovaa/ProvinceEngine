@@ -33,6 +33,32 @@
 
 namespace
 {
+CharacterClothingStatusConfig makeCharacterClothingStatusConfig()
+{
+    CharacterClothingStatusConfig config;
+    config.outfitPresentations = {
+        {CharacterOutfitType::Swimsuit, {"dress_swimsuit", "Wearing a swimsuit"}},
+        {CharacterOutfitType::Sundress, {"dress_sundress", "Wearing a sundress"}},
+        {CharacterOutfitType::SchoolUniform, {"dress_school", "Wearing a school uniform"}},
+        {CharacterOutfitType::WaitressUniform, {"dress_waitress", "Wearing a uniform"}},
+        {CharacterOutfitType::Sportswear, {"dress_sportswear", "Wearing sportswear"}},
+        {CharacterOutfitType::Jeans, {"dress_jeans", "Wearing jeans"}},
+        {CharacterOutfitType::Skirt, {"dress_skirt", "Wearing a skirt"}},
+        {CharacterOutfitType::Casual, {"dress_casual", "Wearing casual clothes"}},
+        {CharacterOutfitType::Evening, {"dress_evening", "Wearing evening clothes"}},
+        {CharacterOutfitType::Office, {"dress_office", "Wearing office clothes"}},
+        {CharacterOutfitType::Revealing, {"dress_revealing", "Wearing revealing clothes"}},
+        {CharacterOutfitType::BlouseAndShorts, {"dress_blouse_shorts", "Wearing a blouse and shorts"}},
+        {CharacterOutfitType::Other, {"dress", "Wearing an outfit"}}
+    };
+    config.dirtyOutfit = {"dress_dirty", "Clothing is dirty"};
+    config.fullyNude = {"all_nude", "No clothing or underwear"};
+    config.underwearOnly = {"", "Wearing underwear only"};
+    config.towel = {"towel", "Wearing a towel"};
+    config.noUnderwear = {"nude", "No underwear under the outfit"};
+    return config;
+}
+
 std::string toDebugAscii(std::string_view text)
 {
     std::string result;
