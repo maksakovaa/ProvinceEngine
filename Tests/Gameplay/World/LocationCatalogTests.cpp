@@ -177,7 +177,8 @@ int main()
     FakeMediaLoader media;
     GameContext context(world, time, characters, management, needs, relationships, rest);
     context.setMediaLoader(&media);
-    world.setLocationRuntime(&registry, &context);
+    require(world.setLocationRuntime(&registry, &context),
+            "world service accepts its location registry and context");
 
     require(world.setCurrentLocationId("gallery"),
             "registered location can be activated");
