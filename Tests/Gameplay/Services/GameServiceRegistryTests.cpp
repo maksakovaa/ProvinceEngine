@@ -47,6 +47,9 @@ int main()
     const GameServiceRegistry& constRegistry = registry;
     require(constRegistry.find("inventory") != nullptr,
             "const find returns registered service");
+    const auto ids = constRegistry.ids();
+    require(ids.size() == 1 && ids.front() == "inventory",
+            "registry exposes registered IDs");
 
     std::cout << "All GameServiceRegistry tests passed\n";
     return EXIT_SUCCESS;
