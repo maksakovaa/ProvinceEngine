@@ -4,6 +4,8 @@ Media resources are reference-counted by `MediaManager` and owned by the gamepla
 
 ## Location-owned resources
 
+- The first successful media request made during `onEnter()` becomes the location's Viewport presentation resource. Its type may be image, video, or animation; presentation is not restricted to still images.
+- Additional requests remain location-owned resources and are released with the location, but do not replace the first presentation resource.
 - A `Location` requests resources through `GameContext::media()` using logical media IDs.
 - Every successful request is recorded by that location. Repeated requests are recorded separately because each request acquires one manager reference.
 - When a location exits, `onExit()` runs first, then all references acquired by that location are released.
