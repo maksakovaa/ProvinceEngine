@@ -136,7 +136,8 @@ std::string toDebugAscii(std::string_view text)
 
 
 GameApplication::GameApplication(std::filesystem::path saveDirectory)
-    : m_worldService(m_gameState.world)
+    : m_mediaManager(m_mediaCatalog, m_mediaBackend)
+    , m_worldService(m_gameState.world)
     , m_timeSystem(m_gameState.time)
     , m_needsTimeProcessor(m_provinceNeedsRules)
     , m_characters(m_gameState.characters)
@@ -165,6 +166,7 @@ GameApplication::GameApplication(std::filesystem::path saveDirectory)
     , m_saveDirectory(std::move(saveDirectory))
     , m_saveSlots(m_saveSystem, m_saveDirectory, PROVINCE_GAME_VERSION)
 {
+    m_gameContext.setMediaLoader(&m_mediaManager);
 }
 
 bool GameApplication::configurePersistence()
@@ -248,6 +250,30 @@ bool GameApplication::initialize()
 
     m_worldService.setLocationCatalog(&m_locationCatalog);
 
+    std::ifstream mediaInput(PROVINCE_MEDIA_DEFINITION_FILE, std::ios::binary);
+    if (!mediaInput)
+    {
+        std::cerr << "Cannot open media definitions: "
+                  << PROVINCE_MEDIA_DEFINITION_FILE << '\n';
+        return false;
+    }
+    std::ostringstream mediaBuffer;
+    mediaBuffer << mediaInput.rdbuf();
+    if (!mediaInput.good() && !mediaInput.eof())
+    {
+        std::cerr << "Cannot read media definitions: "
+                  << PROVINCE_MEDIA_DEFINITION_FILE << '\n';
+        return false;
+    }
+    const auto mediaResult = m_mediaCatalog.load(mediaBuffer.str());
+    if (!mediaResult.succeeded())
+    {
+        std::cerr << "Media definitions failed at " << mediaResult.errorPath
+                  << ": " << mediaResult.message << '\n';
+        return false;
+    }
+
+
     std::ifstream statusInput(
         PROVINCE_CHARACTER_STATUS_DEFINITION_FILE, std::ios::binary);
     if (!statusInput)
@@ -287,6 +313,9 @@ bool GameApplication::initialize()
 
         return false;
     }
+
+    m_mediaBackend.setAssetRoot(PROVINCE_MEDIA_ASSET_DIRECTORY);
+    m_mediaBackend.setRenderer(m_platform.renderer());
 
     m_textureCatalog.setRenderer(m_platform.renderer());
     m_textureCatalog.setRoot(PROVINCE_CHARACTER_STATUS_ICON_DIRECTORY);
@@ -1441,6 +1470,13 @@ void GameApplication::scrollDescriptionBy(int deltaPixels)
         m_descriptionScrollOffset, deltaPixels, measured.height, textHeight);
 }
 
+MediaHandle GameApplication::requestImage(std::string_view mediaId)
+{
+    return m_gameContext.media()
+        ? m_gameContext.media()->request(mediaId, MediaType::Image)
+        : MediaHandle{};
+}
+
 void GameApplication::setDescriptionText(std::string text)
 {
     if (m_descriptionText == text)
@@ -1631,6 +1667,35 @@ void GameApplication::render()
     };
 
     fillPanel(layout.viewport, 27, 34, 45);
+
+    if (m_viewportMedia && m_mediaManager.state(m_viewportMedia) == MediaLoadState::Ready)
+    {
+        const auto backendHandle = m_mediaManager.backendHandle(m_viewportMedia);
+        if (auto* texture = m_mediaBackend.texture(backendHandle))
+        {
+            float textureWidth = 0.0F;
+            float textureHeight = 0.0F;
+            if (SDL_GetTextureSize(texture, &textureWidth, &textureHeight)
+                && textureWidth > 0.0F && textureHeight > 0.0F
+                && layout.viewport.width > 0 && layout.viewport.height > 0)
+            {
+                const float scale = std::min(
+                    static_cast<float>(layout.viewport.width) / textureWidth,
+                    static_cast<float>(layout.viewport.height) / textureHeight);
+                const float width = textureWidth * scale;
+                const float height = textureHeight * scale;
+                const SDL_FRect destination{
+                    static_cast<float>(layout.viewport.x)
+                        + (static_cast<float>(layout.viewport.width) - width) * 0.5F,
+                    static_cast<float>(layout.viewport.y)
+                        + (static_cast<float>(layout.viewport.height) - height) * 0.5F,
+                    width,
+                    height
+                };
+                SDL_RenderTexture(renderer, texture, nullptr, &destination);
+            }
+        }
+    }
     fillPanel(layout.descriptionPanel, 35, 42, 54);
     fillPanel(layout.gameHud, 43, 55, 72);
     fillPanel(layout.statsHud, 37, 48, 64);
@@ -1935,6 +2000,8 @@ void GameApplication::render()
 void GameApplication::shutdown()
 {
     m_gameLoop.stop();
+    m_viewportMedia = {};
+    m_mediaBackend.clear();
     m_textRenderer.shutdown();
     m_textureCatalog.clear();
     m_platform.shutdown();
