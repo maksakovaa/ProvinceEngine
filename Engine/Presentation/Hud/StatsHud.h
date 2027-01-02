@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../Layout/GameScreenLayout.h"
+#include "TextDrawCallback.h"
 
 #include <SDL3/SDL.h>
 
@@ -79,41 +80,38 @@ public:
     }
 
     static void render(
-        SDL_Renderer* renderer,
         const ScreenRect& bounds,
-        const StatsHudViewData& data)
+        const StatsHudViewData& data,
+        const PresentationTextDrawer& drawText)
     {
-        if (!renderer || bounds.width < 8 || bounds.height < 8)
+        if (!drawText || bounds.width < 8 || bounds.height < 8)
             return;
-
-        SDL_SetRenderDrawColor(renderer, 225, 230, 238, 255);
 
         const std::string heading = data.characterName.empty()
             ? std::string("Character stats")
             : data.characterName;
-        SDL_RenderDebugText(
-            renderer,
-            static_cast<float>(bounds.x + 10),
-            static_cast<float>(bounds.y + 10),
-            heading.c_str());
+        drawText(
+            {bounds.x + 10, bounds.y + 8, bounds.width - 20, 22},
+            heading,
+            {225, 230, 238, 255});
 
         const auto primary = visibleMetrics(data.primaryMetrics);
         const auto additional = visibleMetrics(data.additionalMetrics);
         if (primary.empty() && additional.empty())
         {
-            SDL_RenderDebugText(
-                renderer,
-                static_cast<float>(bounds.x + 10),
-                static_cast<float>(bounds.y + 34),
+            drawText(
+                {bounds.x + 10, bounds.y + 32, bounds.width - 20,
+                 std::max(0, bounds.height - 36)},
                 data.characterName.empty()
                     ? "No character selected"
-                    : "No stats available");
+                    : "No stats available",
+                {225, 230, 238, 255});
             return;
         }
 
-        int y = bounds.y + 34;
+        int y = bounds.y + 32;
         const int bottom = bounds.bottom() - 4;
-        constexpr int rowHeight = 18;
+        constexpr int rowHeight = 22;
 
         const auto drawSection = [&](std::string_view title,
                                      const std::vector<const StatsHudMetric*>& metrics)
@@ -121,14 +119,12 @@ public:
             if (metrics.empty() || y + rowHeight > bottom)
                 return;
 
-            SDL_SetRenderDrawColor(renderer, 170, 190, 214, 255);
-            const std::string sectionTitle(title);
-            SDL_RenderDebugText(
-                renderer, static_cast<float>(bounds.x + 10),
-                static_cast<float>(y), sectionTitle.c_str());
+            drawText(
+                {bounds.x + 10, y, bounds.width - 20, rowHeight},
+                title,
+                {170, 190, 214, 255});
             y += rowHeight;
 
-            SDL_SetRenderDrawColor(renderer, 225, 230, 238, 255);
             for (const auto* metric : metrics)
             {
                 if (y + rowHeight > bottom)
@@ -136,11 +132,10 @@ public:
 
                 const std::string line = metric->label + ": "
                     + formatMetricValue(metric->value);
-                SDL_RenderDebugText(
-                    renderer,
-                    static_cast<float>(bounds.x + 10),
-                    static_cast<float>(y),
-                    line.c_str());
+                drawText(
+                    {bounds.x + 10, y, bounds.width - 20, rowHeight},
+                    line,
+                    {225, 230, 238, 255});
                 y += rowHeight;
             }
         };
