@@ -35,7 +35,7 @@
 #include "../Engine/Gameplay/Time/GameTimeCoordinator.h"
 #include "../Engine/Gameplay/Time/TimeSystem.h"
 #include "../Engine/Gameplay/World/WorldService.h"
-#include "../Engine/Gameplay/World/LocationCatalog.h"
+#include "../Engine/Gameplay/World/LocationTextCatalog.h"
 #include "../Engine/Gameplay/World/LocationRegistry.h"
 #include "../Engine/Persistence/SaveManager.h"
 #include "../Engine/Persistence/SaveDocumentCodec.h"
