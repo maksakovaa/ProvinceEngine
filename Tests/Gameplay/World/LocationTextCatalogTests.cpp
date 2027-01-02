@@ -52,6 +52,10 @@ class TestLocation final : public Location
 public:
     explicit TestLocation(std::string value) : m_id(std::move(value)) {}
     std::string_view id() const noexcept override { return m_id; }
+    LocationMediaLayout mediaLayout() const noexcept override
+    {
+        return m_id == "gallery" ? LocationMediaLayout::Vertical : LocationMediaLayout::Grid;
+    }
     bool onEnter(GameContext& context) override
     {
         ++entries;
@@ -212,6 +216,8 @@ int main()
     require(media.requests == 2 && media.lastId == "gallery.detail"
                 && media.lastType == MediaType::Image,
             "location requests multiple media resources by logical ID through GameContext");
+    require(world.currentLocationMediaLayout() == LocationMediaLayout::Vertical,
+            "active location supplies its explicit media presentation layout");
     require(world.currentLocationMedia().size() == 2
                 && world.currentLocationMedia()[0] == galleryPtr->requested
                 && world.currentLocationMedia()[1] == galleryPtr->secondary,
@@ -241,6 +247,8 @@ int main()
     require(homePtr->entries == 1, "new location enter callback is invoked");
     require(world.currentLocationMedia().empty(),
             "location without media leaves viewport media empty");
+    require(world.currentLocationMediaLayout() == LocationMediaLayout::Grid,
+            "location without a custom layout uses the default grid layout");
     world.shutdown();
     require(homePtr->exits == 1, "shutdown exits the active location");
 
