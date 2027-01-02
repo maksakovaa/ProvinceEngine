@@ -1223,6 +1223,8 @@ void GameApplication::processEvents()
         }
         else if (event.type == SDL_EVENT_MOUSE_WHEEL)
         {
+            m_mouseX = static_cast<int>(event.wheel.mouse_x);
+            m_mouseY = static_cast<int>(event.wheel.mouse_y);
             const auto viewport = viewportBounds();
             if (m_mouseX >= viewport.x && m_mouseX < viewport.right()
                 && m_mouseY >= viewport.y && m_mouseY < viewport.bottom())
