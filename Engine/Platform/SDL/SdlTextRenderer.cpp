@@ -106,13 +106,25 @@ void SdlTextRenderer::drawWrapped(
     SDL_Color color,
     PresentationTextStyle style) const
 {
+    drawWrappedClipped(renderer, text, bounds, bounds, color, style);
+}
+
+void SdlTextRenderer::drawWrappedClipped(
+    SDL_Renderer* renderer,
+    std::string_view text,
+    const SDL_FRect& bounds,
+    const SDL_FRect& clipBounds,
+    SDL_Color color,
+    PresentationTextStyle style) const
+{
     const auto index = styleIndex(style);
     auto* font = index < m_fonts.size()
         ? m_fonts[index]
         : m_fonts[styleIndex(PresentationTextStyle::Regular)];
 
     if (!renderer || !font || text.empty()
-        || bounds.w <= 0.0f || bounds.h <= 0.0f)
+        || bounds.w <= 0.0f || bounds.h <= 0.0f
+        || clipBounds.w <= 0.0f || clipBounds.h <= 0.0f)
         return;
 
     const auto contentWidth = static_cast<int>(std::max(1.0f, bounds.w));
@@ -126,10 +138,10 @@ void SdlTextRenderer::drawWrapped(
     if (texture)
     {
         const SDL_Rect clip{
-            static_cast<int>(bounds.x),
-            static_cast<int>(bounds.y),
-            static_cast<int>(bounds.w),
-            static_cast<int>(bounds.h)
+            static_cast<int>(clipBounds.x),
+            static_cast<int>(clipBounds.y),
+            static_cast<int>(clipBounds.w),
+            static_cast<int>(clipBounds.h)
         };
         SDL_SetRenderClipRect(renderer, &clip);
         const SDL_FRect destination{
