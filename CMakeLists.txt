@@ -10,7 +10,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 find_package(SDL3 CONFIG REQUIRED)
-find_package(ZLIB REQUIRED)
+find_package(SDL3_image CONFIG REQUIRED)
 
 include(FetchContent)
 
@@ -118,7 +118,7 @@ target_include_directories(ProvinceEngine
 target_link_libraries(ProvinceEngine
     PRIVATE
         SDL3::SDL3
-        ZLIB::ZLIB
+        SDL3_image::SDL3_image
         nlohmann_json::nlohmann_json
 )
 
@@ -136,7 +136,7 @@ if(BUILD_TESTING)
     target_link_libraries(ProvinceEngineSdlTextureCatalogTests
         PRIVATE
             SDL3::SDL3
-            ZLIB::ZLIB
+            SDL3_image::SDL3_image
     )
 
     target_compile_definitions(ProvinceEngineSdlTextureCatalogTests
@@ -398,7 +398,6 @@ if(BUILD_TESTING)
         Engine/Gameplay/Scenarios/ScenarioScheduler.cpp
         Engine/Gameplay/Scenarios/ScenarioRuntime.cpp
     )
-
     add_executable(ProvinceEngineScenarioExecutionCoordinatorTests
         Tests/Gameplay/Scenarios/ScenarioExecutionCoordinatorTests.cpp
         Engine/Gameplay/Actions/ChoiceRegistry.cpp
@@ -797,8 +796,7 @@ if(BUILD_TESTING)
         Engine/Gameplay/Characters/CharacterCoordinator.cpp
     )
 
-    target_include_directories(ProvinceEngineCharacterCoordinatorTests
-        PRIVATE
+    target_include_directories(ProvinceEngineCharacterCoordinatorTests        PRIVATE
             ${CMAKE_CURRENT_SOURCE_DIR}
     )
 
@@ -1196,7 +1194,7 @@ if(BUILD_TESTING)
     target_link_libraries(ProvinceEngineGameApplicationPersistenceTests
         PRIVATE
             SDL3::SDL3
-            ZLIB::ZLIB
+            SDL3_image::SDL3_image
             nlohmann_json::nlohmann_json
     )
 
