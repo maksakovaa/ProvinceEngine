@@ -63,8 +63,8 @@ void SdlTextRenderer::drawWrapped(
 
     const auto contentWidth = static_cast<int>(std::max(1.0f, bounds.w));
     const std::string utf8(text);
-    SDL_Surface* surface = TTF_RenderUTF8_Blended_Wrapped(
-        m_font, utf8.c_str(), color, static_cast<int>(contentWidth));
+    SDL_Surface* surface = TTF_RenderText_Blended_Wrapped(
+        m_font, utf8.c_str(), utf8.size(), color, static_cast<int>(contentWidth));
     if (!surface)
         return;
 
