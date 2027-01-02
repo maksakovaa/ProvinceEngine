@@ -210,6 +210,7 @@ if(BUILD_TESTING)
         Tests/Gameplay/Characters/CharacterStatusCoordinatorTests.cpp
         Engine/Gameplay/Characters/CharacterStatusCoordinator.cpp
         Engine/Gameplay/Characters/CharacterStatusProvider.cpp
+        Engine/Gameplay/Characters/CharacterStatusContentLoader.cpp
         Engine/Gameplay/Characters/CharacterClothingStatusProvider.cpp
     )
 
