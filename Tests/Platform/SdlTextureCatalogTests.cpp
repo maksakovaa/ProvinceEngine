@@ -1,0 +1,51 @@
+#include "../../Engine/Platform/SDL/SdlTextureCatalog.h"
+
+#include <cstdlib>
+#include <iostream>
+
+namespace
+{
+void require(bool condition, const char* message)
+{
+    if (!condition)
+    {
+        std::cerr << "FAILED: " << message << '\n';
+        std::exit(1);
+    }
+}
+
+void testBuildsSafeBmpPaths()
+{
+    const auto path = SdlTextureCatalog::assetPath(
+        "Game/Content/Images/CharacterStatuses", "dress_swimsuit");
+    require(path.has_value(), "valid icon ID resolves");
+    require(path->generic_string()
+                == "Game/Content/Images/CharacterStatuses/dress_swimsuit.bmp",
+            "icon ID resolves to a BMP asset path");
+}
+
+void testRejectsPathTraversalAndUnsupportedCharacters()
+{
+    require(!SdlTextureCatalog::assetPath("icons", "../secret"),
+            "path traversal is rejected");
+    require(!SdlTextureCatalog::assetPath("icons", "folder/icon"),
+            "path separators are rejected");
+    require(!SdlTextureCatalog::assetPath("icons", ""),
+            "empty icon IDs are rejected");
+}
+
+void testRequiresRoot()
+{
+    require(!SdlTextureCatalog::assetPath({}, "valid_icon"),
+            "empty asset root is rejected");
+}
+}
+
+int main()
+{
+    testBuildsSafeBmpPaths();
+    testRejectsPathTraversalAndUnsupportedCharacters();
+    testRequiresRoot();
+    std::cout << "All SdlTextureCatalog tests passed\n";
+    return 0;
+}
