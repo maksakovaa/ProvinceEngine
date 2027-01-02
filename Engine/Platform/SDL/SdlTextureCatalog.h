@@ -8,6 +8,7 @@
 #include <string_view>
 #include <unordered_map>
 #include <unordered_set>
+#include <vector>
 
 class SdlTextureCatalog
 {
@@ -23,6 +24,7 @@ public:
     SDL_Texture* find(std::string_view id);
     void clear() noexcept;
 
+    static std::optional<SDL_Rect> sourceBounds(std::string_view id);
     static std::optional<std::filesystem::path> assetPath(
         const std::filesystem::path& root,
         std::string_view id);
