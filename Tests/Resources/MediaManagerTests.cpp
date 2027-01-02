@@ -76,6 +76,8 @@ int main()
             "backend receives the physical path from the catalog");
     require(manager.state(image) == MediaLoadState::Queued,
             "state is forwarded from backend");
+    require(manager.backendHandle(image) == 1,
+            "presentation can resolve the backend resource handle");
 
     const auto sameImage = manager.request("home.image", MediaType::Image);
     require(sameImage == image, "repeated request reuses the same handle");
@@ -102,6 +104,8 @@ int main()
 
     require(manager.state(image) == MediaLoadState::Unknown,
             "released handles become unknown");
+    require(manager.backendHandle(image) == 0,
+            "released handles no longer resolve to backend resources");
     manager.release(image);
     require(backend.releaseCalls == 1,
             "releasing an unknown handle is harmless");
