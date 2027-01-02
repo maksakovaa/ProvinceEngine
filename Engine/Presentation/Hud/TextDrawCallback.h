@@ -20,8 +20,9 @@ public:
         PresentationTextStyle)>;
 
     PresentationTextDrawer() = default;
-    PresentationTextDrawer(Callback callback)
-        : m_callback(std::move(callback))
+    template <typename Callable>
+    PresentationTextDrawer(Callable&& callback)
+        : m_callback(std::forward<Callable>(callback))
     {
     }
 
