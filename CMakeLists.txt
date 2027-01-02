@@ -96,6 +96,7 @@ add_executable(ProvinceEngine
     Engine/Gameplay/World/WorldService.cpp
     Engine/Gameplay/World/LocationCatalog.cpp
     Engine/Resources/Media/MediaCatalog.cpp
+    Engine/Resources/Media/MediaManager.cpp
     Engine/Gameplay/Time/TimeSystem.cpp
     Game/main.cpp
     Game/GameApplication.cpp
@@ -160,6 +161,27 @@ if(BUILD_TESTING)
     add_executable(ProvinceEngineMediaCatalogTests
         Tests/Resources/MediaCatalogTests.cpp
         Engine/Resources/Media/MediaCatalog.cpp
+    )
+
+    add_executable(ProvinceEngineMediaManagerTests
+        Tests/Resources/MediaManagerTests.cpp
+        Engine/Resources/Media/MediaCatalog.cpp
+        Engine/Resources/Media/MediaManager.cpp
+    )
+
+    target_include_directories(ProvinceEngineMediaManagerTests
+        PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}
+    )
+
+    target_link_libraries(ProvinceEngineMediaManagerTests
+        PRIVATE
+            nlohmann_json::nlohmann_json
+    )
+
+    add_test(
+        NAME ProvinceEngineMediaManagerTests
+        COMMAND ProvinceEngineMediaManagerTests
     )
 
     target_include_directories(ProvinceEngineMediaCatalogTests
