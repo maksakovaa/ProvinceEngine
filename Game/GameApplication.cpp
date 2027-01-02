@@ -1638,12 +1638,23 @@ void GameApplication::render()
                 0, measuredDialogue.height - dialogueTextHeight);
             m_dialogueScrollOffset = std::clamp(
                 m_dialogueScrollOffset, 0, maximumScroll);
-            drawText(
-                {layout.viewport.x + 14,
-                 layout.viewport.y + 74 - m_dialogueScrollOffset,
-                 std::max(0, layout.viewport.width - 28),
-                 std::max(dialogueTextHeight, measuredDialogue.height)},
+            const SDL_FRect dialogueBounds{
+                static_cast<float>(layout.viewport.x + 14),
+                static_cast<float>(layout.viewport.y + 74 - m_dialogueScrollOffset),
+                static_cast<float>(std::max(0, layout.viewport.width - 28)),
+                static_cast<float>(std::max(dialogueTextHeight, measuredDialogue.height))
+            };
+            const SDL_FRect dialogueClip{
+                static_cast<float>(layout.viewport.x + 14),
+                static_cast<float>(layout.viewport.y + 74),
+                static_cast<float>(std::max(0, layout.viewport.width - 28)),
+                static_cast<float>(dialogueTextHeight)
+            };
+            m_textRenderer.drawWrappedClipped(
+                renderer,
                 dialogue->text,
+                dialogueBounds,
+                dialogueClip,
                 {225, 230, 238, 255});
             drawText(
                 {layout.viewport.x + 14, layout.viewport.bottom() - 54,
