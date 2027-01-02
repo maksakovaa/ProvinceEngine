@@ -159,6 +159,7 @@ if(BUILD_TESTING)
     add_executable(ProvinceEngineLocationCatalogTests
         Tests/Gameplay/World/LocationCatalogTests.cpp
         Engine/Gameplay/World/LocationCatalog.cpp
+        Engine/Gameplay/World/WorldService.cpp
     )
 
     target_include_directories(ProvinceEngineLocationCatalogTests
