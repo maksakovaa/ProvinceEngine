@@ -18,7 +18,7 @@ public:
     bool open(const std::filesystem::path& path);
     void update() noexcept;
     SDL_Texture* texture() const noexcept;
-    const std::string& lastError() const noexcept;
+    std::string lastError() const;
 
 private:
     struct Impl;
