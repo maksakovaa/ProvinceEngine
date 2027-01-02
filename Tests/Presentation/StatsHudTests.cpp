@@ -56,9 +56,9 @@ void testStatsHudUsesTextDrawerAndPreservesUtf8()
 {
     std::vector<DrawnText> drawn;
     const PresentationTextDrawer drawer =
-        [&drawn](const ScreenRect& bounds, std::string_view text, SDL_Color color)
+        [&drawn](const ScreenRect& bounds, std::string_view text, SDL_Color color, PresentationTextStyle style)
         {
-            drawn.push_back({bounds, std::string(text), color});
+            drawn.push_back({bounds, std::string(text), color, style});
         };
 
     StatsHudViewData data;
