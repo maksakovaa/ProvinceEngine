@@ -10,6 +10,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 find_package(SDL3 CONFIG REQUIRED)
+find_package(ZLIB REQUIRED)
 
 include(FetchContent)
 
@@ -117,6 +118,7 @@ target_include_directories(ProvinceEngine
 target_link_libraries(ProvinceEngine
     PRIVATE
         SDL3::SDL3
+        ZLIB::ZLIB
         nlohmann_json::nlohmann_json
 )
 
@@ -134,6 +136,7 @@ if(BUILD_TESTING)
     target_link_libraries(ProvinceEngineSdlTextureCatalogTests
         PRIVATE
             SDL3::SDL3
+            ZLIB::ZLIB
     )
 
     add_test(
@@ -1188,6 +1191,7 @@ if(BUILD_TESTING)
     target_link_libraries(ProvinceEngineGameApplicationPersistenceTests
         PRIVATE
             SDL3::SDL3
+            ZLIB::ZLIB
             nlohmann_json::nlohmann_json
     )
 
