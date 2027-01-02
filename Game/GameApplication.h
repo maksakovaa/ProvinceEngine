@@ -45,6 +45,9 @@
 #include "../Engine/Platform/SDL/SdlApplication.h"
 #include "../Engine/Platform/SDL/SdlTextureCatalog.h"
 #include "../Engine/Platform/SDL/SdlTextRenderer.h"
+#include "../Engine/Platform/SDL/SdlMediaBackend.h"
+#include "../Engine/Resources/Media/MediaCatalog.h"
+#include "../Engine/Resources/Media/MediaManager.h"
 #include "../Engine/Presentation/Overlay/CharacterStatusOverlay.h"
 #include "../Engine/Presentation/Layout/GameScreenLayout.h"
 
@@ -173,6 +176,10 @@ public:
     // Sets the text shown in the bottom-left DescriptionPanel.
     // Replacing its content resets the panel's independent scroll position.
     void setDescriptionText(std::string text);
+
+    // Requests an image by logical ID; callers never provide physical paths.
+    MediaHandle requestImage(std::string_view mediaId);
+    void setViewportMedia(MediaHandle handle) noexcept { m_viewportMedia = handle; }
 
     // Scenario definitions and fragment factories are registered during game setup.
     ChoiceRegistry& choiceRegistry() noexcept { return m_choiceRegistry; }
@@ -357,6 +364,10 @@ private:
     SdlApplication m_platform;
     SdlTextureCatalog m_textureCatalog;
     SdlTextRenderer m_textRenderer;
+    MediaCatalog m_mediaCatalog;
+    SdlMediaBackend m_mediaBackend;
+    MediaManager m_mediaManager;
+    MediaHandle m_viewportMedia;
     GameLoop m_gameLoop;
 
     GameState m_gameState;
