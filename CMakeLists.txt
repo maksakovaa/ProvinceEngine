@@ -12,6 +12,8 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 find_package(SDL3 CONFIG REQUIRED)
 find_package(SDL3_image CONFIG REQUIRED)
 find_package(SDL3_ttf CONFIG REQUIRED)
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(FFMPEG REQUIRED IMPORTED_TARGET libavformat libavcodec libavutil libswscale)
 
 include(FetchContent)
 
@@ -107,6 +109,7 @@ add_executable(ProvinceEngine
     Engine/Platform/SDL/SdlApplication.cpp
     Engine/Platform/SDL/SdlTextureCatalog.cpp
     Engine/Platform/SDL/SdlMediaBackend.cpp
+    Engine/Platform/SDL/SdlVideoDecoder.cpp
     Engine/Platform/SDL/SdlTextRenderer.cpp
 )
 
@@ -159,6 +162,7 @@ target_link_libraries(ProvinceEngine
         SDL3::SDL3
         SDL3_image::SDL3_image
         SDL3_ttf::SDL3_ttf
+        PkgConfig::FFMPEG
         nlohmann_json::nlohmann_json
 )
 
@@ -235,6 +239,7 @@ if(BUILD_TESTING)
     add_executable(ProvinceEngineSdlMediaBackendTests
         Tests/Platform/SdlMediaBackendTests.cpp
         Engine/Platform/SDL/SdlMediaBackend.cpp
+        Engine/Platform/SDL/SdlVideoDecoder.cpp
     )
 
     target_include_directories(ProvinceEngineSdlMediaBackendTests
@@ -246,6 +251,7 @@ if(BUILD_TESTING)
         PRIVATE
             SDL3::SDL3
             SDL3_image::SDL3_image
+            PkgConfig::FFMPEG
     )
 
     target_compile_definitions(ProvinceEngineSdlMediaBackendTests
