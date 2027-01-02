@@ -32,4 +32,6 @@ private:
     std::filesystem::path m_root;
     std::unordered_map<std::string, SDL_Texture*> m_textures;
     std::unordered_set<std::string> m_missing;
+    SDL_Surface* m_atlasSurface = nullptr;
+    std::vector<unsigned char> m_atlasPixels;
 };
