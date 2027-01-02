@@ -1,0 +1,137 @@
+#pragma once
+
+#include "../Layout/GameScreenLayout.h"
+#include "CharacterStatus.h"
+
+#include <SDL3/SDL.h>
+
+#include <algorithm>
+#include <optional>
+#include <string>
+#include <vector>
+
+// Presentation-only overlay for derived character statuses. It is intentionally
+// separate from CharacterEffectsOverlay: statuses have no duration or stacks.
+class CharacterStatusOverlay
+{
+public:
+    static constexpr int iconSize = 32;
+    static constexpr int iconGap = 8;
+    static constexpr int inset = 12;
+
+    static std::vector<CharacterStatus> buildItems(
+        const CharacterStatusList& statuses)
+    {
+        return statuses.visibleInDisplayOrder();
+    }
+
+    static ScreenRect iconBounds(const ScreenRect& viewport, std::size_t index) noexcept
+    {
+        return {
+            viewport.x + inset,
+            viewport.y + inset + static_cast<int>(index) * (iconSize + iconGap),
+            iconSize,
+            iconSize
+        };
+    }
+
+    static ScreenRect tooltipBounds(
+        const ScreenRect& viewport,
+        const ScreenRect& icon,
+        std::size_t textLength) noexcept
+    {
+        const int width = std::min(
+            std::max(0, viewport.width),
+            std::min(280, std::max(120, static_cast<int>(textLength) * 8 + 16)));
+        const int height = std::min(28, std::max(0, viewport.height));
+        const int rightX = icon.right() + 8;
+        const int leftX = icon.x - 8 - width;
+        const int x = rightX + width <= viewport.right()
+            ? rightX
+            : (leftX >= viewport.x ? leftX : viewport.x);
+        const int maxY = std::max(viewport.y, viewport.bottom() - height);
+        return {x, std::clamp(icon.y, viewport.y, maxY), width, height};
+    }
+
+    static std::optional<std::size_t> hitTest(
+        const ScreenRect& viewport,
+        const std::vector<CharacterStatus>& items,
+        int mouseX,
+        int mouseY,
+        bool visible) noexcept
+    {
+        if (!visible)
+            return std::nullopt;
+
+        for (std::size_t i = 0; i < items.size(); ++i)
+        {
+            const auto bounds = iconBounds(viewport, i);
+            if (bounds.right() > viewport.right()
+                || bounds.bottom() > viewport.bottom())
+                continue;
+            if (mouseX >= bounds.x && mouseX < bounds.right()
+                && mouseY >= bounds.y && mouseY < bounds.bottom())
+                return i;
+        }
+        return std::nullopt;
+    }
+
+    static void render(
+        SDL_Renderer* renderer,
+        const ScreenRect& viewport,
+        const std::vector<CharacterStatus>& items,
+        bool visible,
+        std::optional<std::size_t> hoveredIndex = std::nullopt)
+    {
+        if (!renderer || !visible)
+            return;
+
+        for (std::size_t i = 0; i < items.size(); ++i)
+        {
+            const auto bounds = iconBounds(viewport, i);
+            if (bounds.bottom() > viewport.bottom() || bounds.right() > viewport.right())
+                continue;
+
+            const SDL_FRect rect{
+                static_cast<float>(bounds.x), static_cast<float>(bounds.y),
+                static_cast<float>(bounds.width), static_cast<float>(bounds.height)
+            };
+            SDL_SetRenderDrawColor(
+                renderer,
+                hoveredIndex == i ? 105 : 70,
+                hoveredIndex == i ? 125 : 82,
+                hoveredIndex == i ? 155 : 96,
+                235);
+            SDL_RenderFillRect(renderer, &rect);
+
+            SDL_SetRenderDrawColor(renderer, 240, 244, 250, 255);
+            const auto symbol = items[i].icon.empty()
+                ? "?" : items[i].icon.substr(0, 3);
+            SDL_RenderDebugText(
+                renderer,
+                static_cast<float>(bounds.x + 8),
+                static_cast<float>(bounds.y + 10),
+                symbol.c_str());
+        }
+
+        if (hoveredIndex && *hoveredIndex < items.size())
+        {
+            const auto& item = items[*hoveredIndex];
+            const auto icon = iconBounds(viewport, *hoveredIndex);
+            const auto bounds = tooltipBounds(viewport, icon, item.tooltip.size());
+            if (bounds.width <= 0 || bounds.height <= 0)
+                return;
+
+            const SDL_FRect tooltipRect{
+                static_cast<float>(bounds.x), static_cast<float>(bounds.y),
+                static_cast<float>(bounds.width), static_cast<float>(bounds.height)
+            };
+            SDL_SetRenderDrawColor(renderer, 20, 25, 34, 245);
+            SDL_RenderFillRect(renderer, &tooltipRect);
+            SDL_SetRenderDrawColor(renderer, 245, 247, 250, 255);
+            SDL_RenderDebugText(
+                renderer, tooltipRect.x + 8.0f, tooltipRect.y + 9.0f,
+                item.tooltip.c_str());
+        }
+    }
+};
