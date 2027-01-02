@@ -9,6 +9,9 @@
 #include <string>
 #include <unordered_map>
 #include <vector>
+#include <memory>
+#include "SdlVideoDecoder.h"
+#include "SdlVideoDecoder.h"
 
 class SdlMediaBackend final : public IMediaBackend
 {
@@ -32,6 +35,7 @@ public:
     SDL_Texture* texture(MediaBackendHandle handle, std::uint64_t elapsedMilliseconds) const noexcept;
     const std::string& lastError() const noexcept;
     std::size_t activeTextureCount() const noexcept;
+    void updateVideos() noexcept;
     void clear() noexcept;
 
     static bool isSafeRelativePath(const std::filesystem::path& path) noexcept;
@@ -49,6 +53,7 @@ private:
 
     std::unordered_map<MediaBackendHandle, SDL_Texture*> m_textures;
     std::unordered_map<MediaBackendHandle, AnimationResource> m_animations;
+    std::unordered_map<MediaBackendHandle, std::unique_ptr<SdlVideoDecoder>> m_videos;
     MediaBackendHandle m_nextHandle = 1;
     std::string m_lastError;
 };
