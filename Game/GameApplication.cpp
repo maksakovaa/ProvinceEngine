@@ -248,8 +248,6 @@ bool GameApplication::initialize()
         return false;
     }
 
-    m_worldService.setLocationRuntime(&m_locationRegistry, &m_gameContext);
-
     std::ifstream mediaInput(PROVINCE_MEDIA_DEFINITION_FILE, std::ios::binary);
     if (!mediaInput)
     {
