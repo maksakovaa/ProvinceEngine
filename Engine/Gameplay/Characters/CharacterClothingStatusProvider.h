@@ -5,6 +5,7 @@
 
 #include <string>
 #include <unordered_map>
+#include <utility>
 
 struct CharacterClothingStatusPresentation
 {
@@ -36,6 +37,11 @@ public:
         CharacterClothingStatusConfig config = {});
 
     CharacterStatusList collect(const CharacterData& character) const;
+
+    void setConfig(CharacterClothingStatusConfig config)
+    {
+        m_config = std::move(config);
+    }
 
 private:
     CharacterClothingStatusConfig m_config;
