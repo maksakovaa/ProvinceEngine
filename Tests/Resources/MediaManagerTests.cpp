@@ -11,7 +11,7 @@ void require(bool condition, const char* message)
 {
     if (!condition)
     {
-        std::cerr << "FAILED: " << message << '\\n';
+        std::cerr << "FAILED: " << message << '\n';
         std::exit(EXIT_FAILURE);
     }
 }
@@ -114,6 +114,6 @@ int main()
             "video metadata is forwarded to backend");
 
     manager.release(video);
-    std::cout << "All media manager tests passed\\n";
+    std::cout << "All media manager tests passed\n";
     return EXIT_SUCCESS;
 }
