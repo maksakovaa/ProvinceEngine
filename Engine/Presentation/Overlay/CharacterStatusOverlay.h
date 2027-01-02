@@ -28,7 +28,7 @@ public:
     static ScreenRect iconBounds(const ScreenRect& viewport, std::size_t index) noexcept
     {
         return {
-            viewport.x + inset,
+            viewport.right() - inset - iconSize,
             viewport.y + inset + static_cast<int>(index) * (iconSize + iconGap),
             iconSize,
             iconSize
