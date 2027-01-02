@@ -1,6 +1,7 @@
 #include "../../Engine/Presentation/Hud/GameHud.h"
 #include "../../Engine/Presentation/Hud/StatsHud.h"
 #include "../../Engine/Presentation/Hud/StatsHudConfig.h"
+#include "../../Engine/Presentation/Hud/TextMeasureCallback.h"
 
 #include <cstdlib>
 #include <iostream>
@@ -80,6 +81,37 @@ void testStatsHudUsesTextDrawerAndPreservesUtf8()
             "StatsHud preserves UTF-8 labels and metric text");
     require(drawn[2].bounds.height >= 20,
             "StatsHud allocates a readable text row");
+}
+
+void testPresentationTextMeasurerForwardsStyleAndClampsResult()
+{
+    PresentationTextStyle receivedStyle = PresentationTextStyle::Regular;
+    int receivedWidth = 0;
+    const PresentationTextMeasurer measurer =
+        [&receivedStyle, &receivedWidth](
+            std::string_view text, int maxWidth, PresentationTextStyle style)
+        {
+            require(text == "Длинная реплика",
+                    "text measurer forwards the original UTF-8 text");
+            receivedStyle = style;
+            receivedWidth = maxWidth;
+            return PresentationTextSize{maxWidth + 20, 64};
+        };
+
+    const auto measured = measurer.measureWrapped(
+        "Длинная реплика", 180, PresentationTextStyle::MediumItalic);
+    require(receivedStyle == PresentationTextStyle::MediumItalic,
+            "text measurer forwards the semantic font style");
+    require(receivedWidth == 180,
+            "text measurer forwards the available width");
+    require(measured.width == 180 && measured.height == 64,
+            "text measurement is clamped to its available width");
+
+    const auto empty = measurer.measureWrapped("", 180);
+    const auto invalidWidth = measurer.measureWrapped("text", 0);
+    require(empty.width == 0 && empty.height == 0
+                && invalidWidth.width == 0 && invalidWidth.height == 0,
+            "empty text and non-positive widths produce an empty measurement");
 }
 
 void testMetricValueFormatting()
@@ -169,6 +201,7 @@ int main()
 {
     testGameHudUsesTextDrawerAndPreservesUtf8();
     testStatsHudUsesTextDrawerAndPreservesUtf8();
+    testPresentationTextMeasurerForwardsStyleAndClampsResult();
     testMetricValueFormatting();
     testMetricVisibilityAndOrdering();
     testPrimaryAndAdditionalMetricsAreIndependent();
