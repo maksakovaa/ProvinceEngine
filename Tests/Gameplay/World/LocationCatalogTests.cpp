@@ -1,10 +1,16 @@
 #include "Engine/Gameplay/World/LocationCatalog.h"
 #include "Engine/Gameplay/World/WorldService.h"
-#include "Engine/Core/GameState/GameState.h"
+#include "Engine/Gameplay/Context/GameContext.h"
+#include "Engine/Gameplay/Time/IGameTime.h"
+#include "Engine/Gameplay/Characters/ICharacters.h"
+#include "Engine/Gameplay/Characters/ICharacterManagement.h"
+#include "Engine/Gameplay/Characters/ICharacterNeedsSystem.h"
+#include "Engine/Gameplay/Characters/ICharacterRelationshipsSystem.h"
+#include "Engine/Gameplay/Characters/ICharacterRestSystem.h"
 
 #include <cstdlib>
 #include <iostream>
-#include <string>
+#include <memory>
 
 namespace
 {
@@ -16,80 +22,182 @@ void require(bool condition, const char* message)
         std::exit(EXIT_FAILURE);
     }
 }
-}
 
-
-void testWorldServiceValidatesCatalogLocations()
+class FakeMediaLoader final : public IMediaLoader
 {
-    WorldState state;
-    WorldService world(state);
-    require(world.setCurrentLocationId("before-catalog"),
-            "world service allows setup before runtime catalog is attached");
+public:
+    MediaHandle request(std::string_view id, MediaType type) override
+    {
+        lastId = id;
+        lastType = type;
+        ++requests;
+        return MediaHandle{static_cast<std::uint64_t>(requests)};
+    }
+    MediaLoadState state(MediaHandle) const noexcept override
+    {
+        return MediaLoadState::Queued;
+    }
+    void release(MediaHandle) noexcept override { ++releases; }
 
-    LocationCatalog catalog;
-    const auto loaded = catalog.load(R"({"schemaVersion":1,"locations":[
-        {"id":"town","displayName":"Town"},
-        {"id":"home","displayName":"Home"}
-    ]})");
-    require(loaded.succeeded(), "catalog loads for world service validation");
+    std::string lastId;
+    MediaType lastType = MediaType::Image;
+    int requests = 0;
+    int releases = 0;
+};
 
-    world.setLocationCatalog(&catalog);
-    require(world.setCurrentLocationId("town"),
-            "world service accepts a catalog location");
-    require(!world.setCurrentLocationId("unknown"),
-            "world service rejects an unknown location");
-    require(world.currentLocationId() == "town",
-            "rejected location change preserves current location");
-    require(!world.setCurrentLocationId(""),
-            "world service rejects an empty location ID");
+class TestLocation final : public Location
+{
+public:
+    explicit TestLocation(std::string value) : m_id(std::move(value)) {}
+    std::string_view id() const noexcept override { return m_id; }
+    bool onEnter(GameContext& context) override
+    {
+        ++entries;
+        if (m_id == "gallery")
+            requested = requestImage(context, "gallery.background");
+        return true;
+    }
+    void onExit(GameContext&) override { ++exits; }
+
+    int entries = 0;
+    int exits = 0;
+    MediaHandle requested;
+
+private:
+    std::string m_id;
+};
+
+class FakeTime final : public IGameTime
+{
+public:
+    int dayNumber() const noexcept override { return 1; }
+    int minuteOfDay() const noexcept override { return 0; }
+    bool advanceMinutes(int, CharacterData&) override { return true; }
+};
+class FakeCharacters final : public ICharacters
+{
+public:
+    CharacterData* find(std::string_view) override { return nullptr; }
+    const CharacterData* find(std::string_view) const override { return nullptr; }
+    std::size_t size() const noexcept override { return 0; }
+};
+class FakeManagement final : public ICharacterManagement
+{
+public:
+    bool registerCharacter(CharacterData) override { return false; }
+    bool removeCharacter(std::string_view) override { return false; }
+};
+class FakeNeeds final : public ICharacterNeedsSystem
+{
+public:
+    bool changeFood(std::string_view, int) override { return false; }
+    bool changeWater(std::string_view, int) override { return false; }
+    bool changeEnergy(std::string_view, int) override { return false; }
+};
+class FakeRelationships final : public ICharacterRelationshipsSystem
+{
+public:
+    RelationshipValueResult getValue(std::string_view, std::string_view) const override { return {}; }
+    bool hasValue(std::string_view, std::string_view) const override { return false; }
+    RelationshipOperationResult setValue(std::string_view, std::string_view, int) override { return {}; }
+    RelationshipOperationResult changeValue(std::string_view, std::string_view, int) override { return {}; }
+    RelationshipOperationResult removeValue(std::string_view, std::string_view) override { return {}; }
+};
+class FakeRest final : public ICharacterRestSystem
+{
+public:
+    bool sleep(CharacterData&, const SleepRequest&) override { return false; }
+    bool wakeUp(CharacterData&, WakeUpMode) override { return false; }
+};
 }
 
 int main()
 {
-    LocationCatalog catalog;
+    WorldState state;
+    WorldService world(state);
+    LocationRegistry registry;
+    auto gallery = std::make_unique<TestLocation>("gallery");
+    auto* galleryPtr = gallery.get();
+    auto home = std::make_unique<TestLocation>("home");
+    auto* homePtr = home.get();
+    require(registry.add(std::move(gallery)), "register gallery location");
+    require(registry.add(std::move(home)), "register home location");
+    require(!registry.add(std::make_unique<TestLocation>("home")),
+            "duplicate C++ location IDs are rejected");
+    require(registry.size() == 2, "registry contains registered locations");
+
+    LocationTextCatalog catalog;
     auto result = catalog.load(R"({
         "schemaVersion": 1,
         "locations": [
-            {"id":"town_square","displayName":"Town square",
-             "description":"The central square."},
+            {"id":"gallery","displayName":"Gallery",
+             "description":"A quiet gallery."},
             {"id":"home","displayName":"Home"}
         ]
-    })");
+    })", registry);
     require(result.succeeded() && result.loadedCount == 2,
-            "valid location catalog loads");
-    const auto* square = catalog.find("town_square");
-    require(square && square->displayName == "Town square",
-            "location display name is available");
-    require(square && square->description == "The central square.",
-            "location description is available");
-    const auto* home = catalog.find("home");
-    require(home && home->description.empty(),
+            "text catalog loads descriptions for registered locations");
+    const auto* galleryText = catalog.find("gallery");
+    require(galleryText && galleryText->displayName == "Gallery",
+            "display name is available from text catalog");
+    require(galleryText && galleryText->description == "A quiet gallery.",
+            "description is available from text catalog");
+    require(catalog.find("home") && catalog.find("home")->description.empty(),
             "description is optional");
-    require(catalog.find("missing") == nullptr,
-            "unknown location returns null");
 
     result = catalog.load(R"({"schemaVersion":1,"locations":[
-        {"id":"same","displayName":"One"},
-        {"id":"same","displayName":"Two"}
-    ]})");
-    require(result.status == LocationCatalogLoadStatus::InvalidDocument,
-            "duplicate IDs are rejected");
-    require(catalog.size() == 2 && catalog.find("town_square"),
-            "failed load leaves previous catalog intact");
+        {"id":"missing","displayName":"Missing"}
+    ]})", registry);
+    require(result.status == LocationTextCatalogLoadStatus::InvalidDocument,
+            "text for an unregistered C++ location is rejected");
+    require(catalog.size() == 2 && catalog.find("gallery"),
+            "failed text load leaves previous catalog intact");
 
+    result = catalog.load(R"({"schemaVersion":1,"locations":[
+        {"id":"gallery","displayName":"One"},
+        {"id":"gallery","displayName":"Two"}
+    ]})", registry);
+    require(result.status == LocationTextCatalogLoadStatus::InvalidDocument,
+            "duplicate text IDs are rejected");
     result = catalog.load("{");
-    require(result.status == LocationCatalogLoadStatus::InvalidJson,
+    require(result.status == LocationTextCatalogLoadStatus::InvalidJson,
             "invalid JSON is reported");
-
-    result = catalog.load(R"({"schemaVersion":2,"locations":[]})");
-    require(result.status == LocationCatalogLoadStatus::InvalidDocument,
+    result = catalog.load(R"({"schemaVersion":2,"locations":[]})", registry);
+    require(result.status == LocationTextCatalogLoadStatus::InvalidDocument,
             "unsupported schema version is rejected");
 
-    result = catalog.load(R"({"schemaVersion":1,"locations":[]})");
-    require(result.succeeded() && catalog.size() == 0,
-            "empty catalog is valid and replaces previous data");
+    FakeTime time;
+    FakeCharacters characters;
+    FakeManagement management;
+    FakeNeeds needs;
+    FakeRelationships relationships;
+    FakeRest rest;
+    FakeMediaLoader media;
+    GameContext context(world, time, characters, management, needs, relationships, rest);
+    context.setMediaLoader(&media);
+    world.setLocationRuntime(&registry, &context);
 
-    testWorldServiceValidatesCatalogLocations();
-    std::cout << "All location catalog tests passed\n";
+    require(world.setCurrentLocationId("gallery"),
+            "registered location can be activated");
+    require(galleryPtr->entries == 1, "location enter callback is invoked");
+    require(media.requests == 1 && media.lastId == "gallery.background"
+                && media.lastType == MediaType::Image,
+            "location requests media by logical ID through GameContext");
+    require(world.currentLocationMedia() == galleryPtr->requested,
+            "requested image is exposed for viewport presentation");
+    require(!world.setCurrentLocationId("unknown"),
+            "unknown C++ location cannot be activated");
+    require(world.currentLocationId() == "gallery",
+            "failed transition preserves current location");
+
+    require(world.setCurrentLocationId("home"),
+            "second registered location can be activated");
+    require(galleryPtr->exits == 1 && media.releases == 1,
+            "leaving a location releases its requested media");
+    require(homePtr->entries == 1, "new location enter callback is invoked");
+    require(!world.currentLocationMedia(),
+            "location without an image leaves viewport media empty");
+
+    std::cout << "All location registry, text catalog, and media lifecycle tests passed\n";
     return EXIT_SUCCESS;
 }
