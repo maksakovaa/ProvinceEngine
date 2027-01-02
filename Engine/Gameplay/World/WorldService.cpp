@@ -61,6 +61,11 @@ const std::vector<MediaHandle>& WorldService::currentLocationMedia() const noexc
     return m_currentLocation ? m_currentLocation->presentationMedia() : empty;
 }
 
+LocationMediaLayout WorldService::currentLocationMediaLayout() const noexcept
+{
+    return m_currentLocation ? m_currentLocation->mediaLayout() : LocationMediaLayout::Grid;
+}
+
 void WorldService::shutdown() noexcept
 {
     if (m_currentLocation && m_context)
