@@ -102,6 +102,7 @@ add_executable(ProvinceEngine
     Engine/Gameplay/Events/EventTextCatalog.cpp
     Engine/Gameplay/Services/GameServiceRegistry.cpp
     Engine/Gameplay/Services/GameServiceManager.cpp
+    Engine/Gameplay/Services/GameServiceTextCatalog.cpp
     Engine/Gameplay/World/Location.cpp
     Engine/Gameplay/World/LocationRegistry.cpp
     Engine/Gameplay/World/LocationTextCatalog.cpp
@@ -152,6 +153,7 @@ target_compile_definitions(ProvinceEngine
         PROVINCE_SCENARIO_DEFINITION_FILE="${CMAKE_CURRENT_SOURCE_DIR}/Game/Content/Scenarios/scenarios.json"
         PROVINCE_LOCATION_DEFINITION_FILE="${CMAKE_CURRENT_SOURCE_DIR}/Game/Content/World/locations.json"
         PROVINCE_EVENT_DEFINITION_FILE="${CMAKE_CURRENT_SOURCE_DIR}/Game/Content/Events/events.json"
+            PROVINCE_GAME_SERVICE_DEFINITION_FILE="${CMAKE_CURRENT_SOURCE_DIR}/Game/Content/Services/services.json"
         PROVINCE_CHARACTER_STATUS_DEFINITION_FILE="${CMAKE_CURRENT_SOURCE_DIR}/Game/Content/Characters/character_statuses.json"
         PROVINCE_CHARACTER_STATUS_ICON_DIRECTORY="${CMAKE_CURRENT_SOURCE_DIR}/Game/Content/Images/CharacterStatuses"
         PROVINCE_MEDIA_DEFINITION_FILE="${CMAKE_CURRENT_SOURCE_DIR}/Game/Content/Media/media.json"
@@ -252,6 +254,27 @@ if(BUILD_TESTING)
     add_test(
         NAME ProvinceEngineGameServiceRegistryTests
         COMMAND ProvinceEngineGameServiceRegistryTests
+    )
+
+    add_executable(ProvinceEngineGameServiceTextCatalogTests
+        Tests/Gameplay/Services/GameServiceTextCatalogTests.cpp
+        Engine/Gameplay/Services/GameServiceTextCatalog.cpp
+        Engine/Gameplay/Services/GameServiceRegistry.cpp
+    )
+
+    target_include_directories(ProvinceEngineGameServiceTextCatalogTests
+        PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}
+    )
+
+    target_link_libraries(ProvinceEngineGameServiceTextCatalogTests
+        PRIVATE
+            nlohmann_json::nlohmann_json
+    )
+
+    add_test(
+        NAME ProvinceEngineGameServiceTextCatalogTests
+        COMMAND ProvinceEngineGameServiceTextCatalogTests
     )
 
     add_executable(ProvinceEngineGameServiceManagerTests
@@ -1398,6 +1421,7 @@ if(BUILD_TESTING)
         Engine/Gameplay/Events/EventTextCatalog.cpp
         Engine/Gameplay/Services/GameServiceRegistry.cpp
         Engine/Gameplay/Services/GameServiceManager.cpp
+        Engine/Gameplay/Services/GameServiceTextCatalog.cpp
         Engine/Gameplay/World/Location.cpp
         Engine/Gameplay/World/LocationRegistry.cpp
         Engine/Gameplay/World/LocationTextCatalog.cpp
