@@ -69,6 +69,40 @@ void testActionsPanelFillsRemainingSidebarToWindowBottom()
             "actions panel follows buttons panel");
 }
 
+void testMediaFitsViewportWithoutDistortingAspectRatio()
+{
+    const ScreenRect viewport{10, 20, 800, 450};
+
+    const auto landscape = fitMediaToViewport(viewport, 1920.0F, 1080.0F);
+    require(landscape.width == 800.0F && landscape.height == 450.0F,
+            "16:9 video fills a matching viewport");
+    require(landscape.x == 10.0F && landscape.y == 20.0F,
+            "matching media is aligned with viewport origin");
+
+    const auto portrait = fitMediaToViewport(viewport, 720.0F, 1280.0F);
+    require(portrait.height == 450.0F,
+            "portrait media uses the available viewport height");
+    require(portrait.width < 800.0F,
+            "portrait media leaves horizontal letterboxing");
+    require(portrait.x > viewport.x,
+            "portrait media is horizontally centered");
+    require(portrait.y == viewport.y,
+            "portrait media touches the limiting vertical edges");
+    require(portrait.width / portrait.height == 720.0F / 1280.0F,
+            "portrait media aspect ratio is preserved");
+
+    const auto ultrawide = fitMediaToViewport(viewport, 2560.0F, 1080.0F);
+    require(ultrawide.width == 800.0F && ultrawide.height < 450.0F,
+            "ultrawide media uses width and leaves vertical letterboxing");
+    require(ultrawide.y > viewport.y,
+            "ultrawide media is vertically centered");
+
+    require(fitMediaToViewport(viewport, 0.0F, 1080.0F).width == 0.0F,
+            "invalid media dimensions produce an empty destination");
+    require(fitMediaToViewport({0, 0, 0, 100}, 1920.0F, 1080.0F).height == 0.0F,
+            "empty viewport produces an empty destination");
+}
+
 void testVerticalScrollRangeClampsAndMovesWithinContent()
 {
     require(VerticalScrollRange::maximumOffset(500, 200) == 300,
@@ -124,6 +158,7 @@ int main()
     testHiddenDescriptionExpandsViewport();
     testActionsPanelFillsRemainingSidebarToWindowBottom();
     testSmallWindowClampsAllRectangles();
+    testMediaFitsViewportWithoutDistortingAspectRatio();
     testVerticalScrollRangeClampsAndMovesWithinContent();
     std::cout << "All GameScreenLayout tests passed\n";
     return 0;
