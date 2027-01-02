@@ -317,7 +317,12 @@ bool GameApplication::initialize()
 
     // Activate a saved location only after the media catalog and SDL backend
     // are ready, so its onEnter() media requests can be fulfilled.
-    m_worldService.setLocationRuntime(&m_locationRegistry, &m_gameContext);
+    if (!m_worldService.setLocationRuntime(&m_locationRegistry, &m_gameContext))
+    {
+        std::cerr << "Saved current location is not registered: "
+                  << m_gameState.world.currentLocationId << '\n';
+        return false;
+    }
 
     m_textureCatalog.setRenderer(m_platform.renderer());
     m_textureCatalog.setRoot(PROVINCE_CHARACTER_STATUS_ICON_DIRECTORY);
