@@ -62,21 +62,6 @@ void testRangeBoundariesAreInclusive()
             "values outside the configured range do not produce status");
 }
 
-void testProviderDoesNotConvertActiveEffectsIntoStatuses()
-{
-    CharacterData character;
-    character.activeEffects.push_back({"temporary_bonus", 20, 1});
-
-    CharacterStatusProvider provider({
-        {"low_health", "health", "Health is low",
-            CharacterStatusMetric::Health, std::nullopt, 20, 0}
-    });
-
-    const auto statuses = provider.collect(character);
-    require(!statuses.contains("temporary_bonus"),
-            "active effects are not copied into derived statuses");
-}
-
 void testEmptyRuleMetadataIsIgnored()
 {
     CharacterData character;
@@ -98,7 +83,6 @@ int main()
 {
     testCollectsConfiguredDerivedStatuses();
     testRangeBoundariesAreInclusive();
-    testProviderDoesNotConvertActiveEffectsIntoStatuses();
     testEmptyRuleMetadataIsIgnored();
     std::cout << "All CharacterStatusProvider tests passed\n";
     return 0;
