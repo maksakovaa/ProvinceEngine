@@ -1691,28 +1691,61 @@ void GameApplication::render()
 
     fillPanel(layout.viewport, 27, 34, 45);
 
-    const auto locationMedia = m_worldService.currentLocationMedia();
-    const auto viewportMedia = locationMedia ? locationMedia : m_viewportMedia;
-    if (viewportMedia && m_mediaManager.state(viewportMedia) == MediaLoadState::Ready)
+    const auto& locationMedia = m_worldService.currentLocationMedia();
+    std::vector<MediaHandle> viewportMedia;
+    if (!locationMedia.empty())
+        viewportMedia.assign(locationMedia.begin(), locationMedia.end());
+    else if (m_viewportMedia)
+        viewportMedia.push_back(m_viewportMedia);
+
+    if (!viewportMedia.empty() && layout.viewport.width > 0
+        && layout.viewport.height > 0)
     {
-        const auto backendHandle = m_mediaManager.backendHandle(viewportMedia);
-        if (auto* texture = m_mediaBackend.texture(backendHandle))
+        std::size_t columns = 1;
+        while (columns * columns < viewportMedia.size())
+            ++columns;
+        const std::size_t rows =
+            (viewportMedia.size() + columns - 1) / columns;
+        constexpr int cellGap = 8;
+        const int totalGapX = static_cast<int>(columns - 1) * cellGap;
+        const int totalGapY = static_cast<int>(rows - 1) * cellGap;
+        const int cellWidth = std::max(
+            1, (layout.viewport.width - totalGapX) / static_cast<int>(columns));
+        const int cellHeight = std::max(
+            1, (layout.viewport.height - totalGapY) / static_cast<int>(rows));
+
+        for (std::size_t index = 0; index < viewportMedia.size(); ++index)
         {
+            const auto handle = viewportMedia[index];
+            if (!handle || m_mediaManager.state(handle) != MediaLoadState::Ready)
+                continue;
+
+            const auto backendHandle = m_mediaManager.backendHandle(handle);
+            auto* texture = m_mediaBackend.texture(backendHandle);
+            if (!texture)
+                continue;
+
             float textureWidth = 0.0F;
             float textureHeight = 0.0F;
-            if (SDL_GetTextureSize(texture, &textureWidth, &textureHeight)
-                && textureWidth > 0.0F && textureHeight > 0.0F
-                && layout.viewport.width > 0 && layout.viewport.height > 0)
-            {
-                const auto fitted = fitMediaToViewport(
-                    layout.viewport, textureWidth, textureHeight);
-                if (fitted.width > 0.0F && fitted.height > 0.0F)
-                {
-                    const SDL_FRect destination{
-                        fitted.x, fitted.y, fitted.width, fitted.height};
-                    SDL_RenderTexture(renderer, texture, nullptr, &destination);
-                }
-            }
+            if (!SDL_GetTextureSize(texture, &textureWidth, &textureHeight)
+                || textureWidth <= 0.0F || textureHeight <= 0.0F)
+                continue;
+
+            const auto column = index % columns;
+            const auto row = index / columns;
+            const ScreenRect cell{
+                layout.viewport.x + static_cast<int>(column) * (cellWidth + cellGap),
+                layout.viewport.y + static_cast<int>(row) * (cellHeight + cellGap),
+                cellWidth,
+                cellHeight
+            };
+            const auto fitted = fitMediaToViewport(cell, textureWidth, textureHeight);
+            if (fitted.width <= 0.0F || fitted.height <= 0.0F)
+                continue;
+
+            const SDL_FRect destination{
+                fitted.x, fitted.y, fitted.width, fitted.height};
+            SDL_RenderTexture(renderer, texture, nullptr, &destination);
         }
     }
     fillPanel(layout.descriptionPanel, 35, 42, 54);
