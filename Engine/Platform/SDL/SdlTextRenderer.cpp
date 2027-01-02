@@ -70,6 +70,35 @@ bool SdlTextRenderer::isReady() const noexcept
     return m_fonts[styleIndex(PresentationTextStyle::Regular)] != nullptr;
 }
 
+PresentationTextSize SdlTextRenderer::measureWrapped(
+    std::string_view text,
+    int maxWidth,
+    PresentationTextStyle style) const
+{
+    if (text.empty() || maxWidth <= 0)
+        return {};
+
+    const auto index = styleIndex(style);
+    auto* font = index < m_fonts.size()
+        ? m_fonts[index]
+        : m_fonts[styleIndex(PresentationTextStyle::Regular)];
+    if (!font)
+        return {};
+
+    const std::string utf8(text);
+    int measuredWidth = 0;
+    int measuredHeight = 0;
+    if (!TTF_GetStringSizeWrapped(
+            font, utf8.c_str(), utf8.size(), maxWidth,
+            &measuredWidth, &measuredHeight))
+        return {};
+
+    return {
+        std::clamp(measuredWidth, 0, maxWidth),
+        std::max(0, measuredHeight)
+    };
+}
+
 void SdlTextRenderer::drawWrapped(
     SDL_Renderer* renderer,
     std::string_view text,
