@@ -11,7 +11,6 @@
 #include <vector>
 #include <memory>
 #include "SdlVideoDecoder.h"
-#include "SdlVideoDecoder.h"
 
 class SdlMediaBackend final : public IMediaBackend
 {
