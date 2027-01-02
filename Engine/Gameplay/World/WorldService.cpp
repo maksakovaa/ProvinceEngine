@@ -1,14 +1,20 @@
 #include "WorldService.h"
-#include "LocationCatalog.h"
+
+#include "../Context/GameContext.h"
 
 WorldService::WorldService(WorldState& state) noexcept
     : m_state(state)
 {
 }
 
-void WorldService::setLocationCatalog(const LocationCatalog* catalog) noexcept
+void WorldService::setLocationRuntime(
+    LocationRegistry* registry, GameContext* context) noexcept
 {
-    m_locationCatalog = catalog;
+    m_locationRegistry = registry;
+    m_context = context;
+    m_currentLocation = nullptr;
+    if (m_locationRegistry && m_context && !m_state.currentLocationId.empty())
+        (void)setCurrentLocationId(m_state.currentLocationId);
 }
 
 std::string_view WorldService::currentLocationId() const noexcept
@@ -21,9 +27,29 @@ bool WorldService::setCurrentLocationId(std::string_view locationId)
     if (locationId.empty())
         return false;
 
-    if (m_locationCatalog && !m_locationCatalog->find(locationId))
+    if (!m_locationRegistry)
+    {
+        m_state.currentLocationId.assign(locationId);
+        return true;
+    }
+
+    auto* next = m_locationRegistry->find(locationId);
+    if (!next || !m_context)
+        return false;
+    if (next == m_currentLocation)
+        return true;
+    if (!next->activate(*m_context))
         return false;
 
+    if (m_currentLocation)
+        m_currentLocation->deactivate(*m_context);
+
+    m_currentLocation = next;
     m_state.currentLocationId.assign(locationId);
     return true;
+}
+
+MediaHandle WorldService::currentLocationMedia() const noexcept
+{
+    return m_currentLocation ? m_currentLocation->presentationImage() : MediaHandle{};
 }
