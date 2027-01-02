@@ -100,6 +100,8 @@ add_executable(ProvinceEngine
     Engine/Gameplay/Events/EventRegistry.cpp
     Engine/Gameplay/Events/EventManager.cpp
     Engine/Gameplay/Events/EventTextCatalog.cpp
+    Engine/Gameplay/Services/GameServiceRegistry.cpp
+    Engine/Gameplay/Services/GameServiceManager.cpp
     Engine/Gameplay/World/Location.cpp
     Engine/Gameplay/World/LocationRegistry.cpp
     Engine/Gameplay/World/LocationTextCatalog.cpp
@@ -237,9 +239,42 @@ if(BUILD_TESTING)
         COMMAND ProvinceEngineLocationTextCatalogTests
     )
 
+    add_executable(ProvinceEngineGameServiceRegistryTests
+        Tests/Gameplay/Services/GameServiceRegistryTests.cpp
+        Engine/Gameplay/Services/GameServiceRegistry.cpp
+    )
+
+    target_include_directories(ProvinceEngineGameServiceRegistryTests
+        PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}
+    )
+
+    add_test(
+        NAME ProvinceEngineGameServiceRegistryTests
+        COMMAND ProvinceEngineGameServiceRegistryTests
+    )
+
+    add_executable(ProvinceEngineGameServiceManagerTests
+        Tests/Gameplay/Services/GameServiceManagerTests.cpp
+        Engine/Gameplay/Services/GameServiceManager.cpp
+        Engine/Gameplay/Services/GameServiceRegistry.cpp
+    )
+
+    target_include_directories(ProvinceEngineGameServiceManagerTests
+        PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}
+    )
+
+    add_test(
+        NAME ProvinceEngineGameServiceManagerTests
+        COMMAND ProvinceEngineGameServiceManagerTests
+    )
+
     add_executable(ProvinceEngineEventRegistryTests
         Tests/Gameplay/Events/EventRegistryTests.cpp
         Engine/Gameplay/Events/EventRegistry.cpp
+        Engine/Gameplay/Services/GameServiceRegistry.cpp
+        Engine/Gameplay/Services/GameServiceManager.cpp
     )
 
     target_include_directories(ProvinceEngineEventRegistryTests
