@@ -179,7 +179,8 @@ public:
 
     // Requests an image by logical ID; callers never provide physical paths.
     MediaHandle requestImage(std::string_view mediaId);
-    void setViewportMedia(MediaHandle handle) noexcept { m_viewportMedia = handle; }
+    // Transfers one acquired reference to the application; the previous image is released.
+    void setViewportMedia(MediaHandle handle) noexcept;
 
     // Scenario definitions and fragment factories are registered during game setup.
     ChoiceRegistry& choiceRegistry() noexcept { return m_choiceRegistry; }
