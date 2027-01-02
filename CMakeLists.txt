@@ -83,7 +83,6 @@ add_executable(ProvinceEngine
     Engine/Persistence/CharacterRelationshipsSaveSerializer.cpp
     Engine/Persistence/ScenarioSaveSerializer.cpp
     Engine/Gameplay/Characters/CharacterNeedsSystem.cpp
-    Engine/Gameplay/Characters/CharacterEffectsSystem.cpp
     Engine/Gameplay/Characters/CharacterStatusProvider.cpp
     Engine/Gameplay/Characters/CharacterClothingStatusProvider.cpp
     Engine/Gameplay/Characters/CharacterStatusCoordinator.cpp
@@ -722,7 +721,6 @@ if(BUILD_TESTING)
     add_executable(ProvinceEngineNeedsTests
         Tests/Gameplay/Characters/NeedsRulesTests.cpp
         Engine/Gameplay/Characters/NeedsTimeProcessor.cpp
-        Engine/Gameplay/Characters/CharacterEffectsSystem.cpp
         Engine/Gameplay/Characters/CharacterRepository.cpp
         Engine/Gameplay/Characters/ProvinceNeedsRules.cpp
         Engine/Gameplay/Characters/ProvinceRestSystem.cpp
@@ -772,12 +770,6 @@ if(BUILD_TESTING)
     add_test(
         NAME ProvinceEngineCharacterRelationshipsTests
         COMMAND ProvinceEngineCharacterRelationshipsTests
-    )
-
-    add_executable(ProvinceEngineCharacterEffectsSystemTests
-        Tests/Gameplay/Characters/CharacterEffectsSystemTests.cpp
-        Engine/Gameplay/Characters/CharacterEffectsSystem.cpp
-        Engine/Gameplay/Characters/CharacterRepository.cpp
     )
 
     target_include_directories(ProvinceEngineCharacterEffectsSystemTests
@@ -1117,7 +1109,6 @@ if(BUILD_TESTING)
         Engine/Gameplay/Characters/CharacterRelationshipsRepository.cpp
         Engine/Gameplay/Characters/CharacterCoordinator.cpp
         Engine/Gameplay/Characters/CharacterRelationshipsSystem.cpp
-        Engine/Gameplay/Characters/CharacterEffectsSystem.cpp
         Engine/Gameplay/Characters/CharacterNeedsSystem.cpp
         Engine/Gameplay/Characters/CharacterStatusProvider.cpp
         Engine/Gameplay/Characters/CharacterClothingStatusProvider.cpp
