@@ -53,3 +53,10 @@ MediaHandle WorldService::currentLocationMedia() const noexcept
 {
     return m_currentLocation ? m_currentLocation->presentationImage() : MediaHandle{};
 }
+
+void WorldService::shutdown() noexcept
+{
+    if (m_currentLocation && m_context)
+        m_currentLocation->deactivate(*m_context);
+    m_currentLocation = nullptr;
+}
