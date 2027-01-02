@@ -34,6 +34,7 @@ struct SdlVideoDecoder::Impl
     std::string error;
 
     explicit Impl(SDL_Renderer* value) : renderer(value) {}
+    ~Impl() { close(); }
 
     void close() noexcept
     {
