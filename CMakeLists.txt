@@ -98,6 +98,7 @@ add_executable(ProvinceEngine
     Engine/Gameplay/Time/GameTimeCoordinator.cpp
     Engine/Gameplay/World/WorldService.cpp
     Engine/Gameplay/Events/EventRegistry.cpp
+    Engine/Gameplay/Events/EventManager.cpp
     Engine/Gameplay/World/Location.cpp
     Engine/Gameplay/World/LocationRegistry.cpp
     Engine/Gameplay/World/LocationTextCatalog.cpp
@@ -247,6 +248,22 @@ if(BUILD_TESTING)
     add_test(
         NAME ProvinceEngineEventRegistryTests
         COMMAND ProvinceEngineEventRegistryTests
+    )
+
+    add_executable(ProvinceEngineEventManagerTests
+        Tests/Gameplay/Events/EventManagerTests.cpp
+        Engine/Gameplay/Events/EventManager.cpp
+        Engine/Gameplay/Events/EventRegistry.cpp
+    )
+
+    target_include_directories(ProvinceEngineEventManagerTests
+        PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}
+    )
+
+    add_test(
+        NAME ProvinceEngineEventManagerTests
+        COMMAND ProvinceEngineEventManagerTests
     )
 
     add_executable(ProvinceEngineSdlTextureCatalogTests
