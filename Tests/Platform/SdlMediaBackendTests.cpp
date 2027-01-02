@@ -24,6 +24,10 @@ void testPathValidation()
             "nested parent traversal is rejected");
     require(!SdlMediaBackend::isSafeRelativePath("/tmp/scene.png"),
             "absolute paths are rejected");
+    require(!SdlMediaBackend::isSafeRelativePath("images\\\\..\\\\secret.png"),
+            "Windows-style traversal is rejected on every platform");
+    require(!SdlMediaBackend::isSafeRelativePath("C:/secret.png"),
+            "Windows drive paths are rejected on every platform");
     require(!SdlMediaBackend::isSafeRelativePath(""),
             "empty paths are rejected");
 }
