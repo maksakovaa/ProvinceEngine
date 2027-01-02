@@ -142,6 +142,7 @@ class GameApplication
 {
 public:
     explicit GameApplication(std::filesystem::path saveDirectory);
+    ~GameApplication();
 
     // Initializes persistence without creating an SDL window.
     bool initializePersistence();
@@ -441,4 +442,5 @@ private:
     std::filesystem::path m_saveDirectory;
     SaveSlotManager m_saveSlots;
     bool m_persistenceReady = false;
+    bool m_shutdown = false;
 };
