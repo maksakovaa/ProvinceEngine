@@ -78,7 +78,7 @@ GameServiceTextCatalogLoadResult GameServiceTextCatalog::load(
             || (item.contains("description") && !item.at("description").is_string()))
         {
             return {GameServiceTextCatalogLoadStatus::InvalidDocument, 0, path,
-                    "Event text requires string id/displayName and optional string description"};
+                    "Service text requires string id/displayName and optional string description"};
         }
 
         GameServiceText service;
@@ -90,12 +90,12 @@ GameServiceTextCatalogLoadResult GameServiceTextCatalog::load(
         if (service.id.empty() || service.displayName.empty())
         {
             return {GameServiceTextCatalogLoadStatus::InvalidDocument, 0, path,
-                    "Event text id and displayName must not be empty"};
+                    "Service text id and displayName must not be empty"};
         }
         if (!registry.contains(service.id))
         {
             return {GameServiceTextCatalogLoadStatus::InvalidDocument, 0, path + ".id",
-                    "Event text refers to an unregistered C++ service"};
+                    "Service text refers to an unregistered C++ service"};
         }
         if (!decoded.emplace(service.id, std::move(service)).second)
         {
