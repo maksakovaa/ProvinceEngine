@@ -5,7 +5,7 @@ Media resources are reference-counted by `MediaManager` and owned by the gamepla
 ## Location-owned resources
 
 - Every successful media request made during `onEnter()` becomes part of the location's Viewport content, in request order. Images, videos, and animations can be mixed.
-- Presentation divides the available Viewport into a compact grid when multiple resources are active. Each item is centered and aspect-fitted inside its cell without cropping or distortion. A single item uses the full Viewport.
+- Presentation follows the active location mediaLayout(): Grid (default), Horizontal, or Vertical. Each item is centered and aspect-fitted inside its cell without cropping or distortion. A single item uses the full Viewport.
 - All requested resources remain location-owned and are released together when the location exits.
 - A `Location` requests resources through `GameContext::media()` using logical media IDs.
 - Every successful request is recorded by that location. Repeated requests are recorded separately because each request acquires one manager reference.
