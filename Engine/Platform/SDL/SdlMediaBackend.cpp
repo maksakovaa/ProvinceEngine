@@ -133,6 +133,11 @@ bool SdlMediaBackend::isSafeRelativePath(
         || path.has_root_directory())
         return false;
 
+    const auto portablePath = path.generic_string();
+    if (portablePath.find('\\\\') != std::string::npos
+        || portablePath.find(':') != std::string::npos)
+        return false;
+
     for (const auto& component : path)
     {
         if (component == "..")
