@@ -28,8 +28,6 @@ MediaHandle Location::requestMedia(
         return {};
 
     m_mediaHandles.push_back(handle);
-    if (!m_presentationMedia)
-        m_presentationMedia = handle;
     return handle;
 }
 
@@ -70,5 +68,4 @@ void Location::deactivate(GameContext& context) noexcept
             loader->release(handle);
 
     m_mediaHandles.clear();
-    m_presentationMedia = {};
 }
