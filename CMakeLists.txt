@@ -98,6 +98,7 @@ add_executable(ProvinceEngine
     Game/Scenarios/IntroScenario.cpp
 
     Engine/Platform/SDL/SdlApplication.cpp
+    Engine/Platform/SDL/SdlTextureCatalog.cpp
 )
 
 target_compile_definitions(ProvinceEngine
@@ -105,6 +106,7 @@ target_compile_definitions(ProvinceEngine
         PROVINCE_GAME_VERSION="${PROJECT_VERSION}"
         PROVINCE_SCENARIO_DEFINITION_FILE="${CMAKE_CURRENT_SOURCE_DIR}/Game/Content/Scenarios/scenarios.json"
         PROVINCE_CHARACTER_STATUS_DEFINITION_FILE="${CMAKE_CURRENT_SOURCE_DIR}/Game/Content/Characters/character_statuses.json"
+        PROVINCE_CHARACTER_STATUS_ICON_DIRECTORY="${CMAKE_CURRENT_SOURCE_DIR}/Game/Content/Images/CharacterStatuses"
 )
 
 target_include_directories(ProvinceEngine
@@ -119,6 +121,26 @@ target_link_libraries(ProvinceEngine
 )
 
 if(BUILD_TESTING)
+    add_executable(ProvinceEngineSdlTextureCatalogTests
+        Tests/Platform/SdlTextureCatalogTests.cpp
+        Engine/Platform/SDL/SdlTextureCatalog.cpp
+    )
+
+    target_include_directories(ProvinceEngineSdlTextureCatalogTests
+        PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}
+    )
+
+    target_link_libraries(ProvinceEngineSdlTextureCatalogTests
+        PRIVATE
+            SDL3::SDL3
+    )
+
+    add_test(
+        NAME ProvinceEngineSdlTextureCatalogTests
+        COMMAND ProvinceEngineSdlTextureCatalogTests
+    )
+
     add_executable(ProvinceEngineGameScreenLayoutTests
         Tests/Presentation/GameScreenLayoutTests.cpp
     )
