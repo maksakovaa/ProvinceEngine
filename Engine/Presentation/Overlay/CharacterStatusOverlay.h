@@ -7,6 +7,8 @@
 
 #include <algorithm>
 #include <optional>
+#include <functional>
+#include <string_view>
 #include <string>
 #include <vector>
 
@@ -81,7 +83,8 @@ public:
         const ScreenRect& viewport,
         const std::vector<CharacterStatus>& items,
         bool visible,
-        std::optional<std::size_t> hoveredIndex = std::nullopt)
+        std::optional<std::size_t> hoveredIndex = std::nullopt,
+        const std::function<SDL_Texture*(std::string_view)>& resolveTexture = {})
     {
         if (!renderer || !visible)
             return;
@@ -96,22 +99,32 @@ public:
                 static_cast<float>(bounds.x), static_cast<float>(bounds.y),
                 static_cast<float>(bounds.width), static_cast<float>(bounds.height)
             };
-            SDL_SetRenderDrawColor(
-                renderer,
-                hoveredIndex == i ? 105 : 70,
-                hoveredIndex == i ? 125 : 82,
-                hoveredIndex == i ? 155 : 96,
-                235);
-            SDL_RenderFillRect(renderer, &rect);
+            SDL_Texture* texture = resolveTexture && !items[i].icon.empty()
+                ? resolveTexture(items[i].icon)
+                : nullptr;
 
-            SDL_SetRenderDrawColor(renderer, 240, 244, 250, 255);
-            const auto symbol = items[i].icon.empty()
-                ? "?" : items[i].icon.substr(0, 3);
-            SDL_RenderDebugText(
-                renderer,
-                static_cast<float>(bounds.x + 8),
-                static_cast<float>(bounds.y + 10),
-                symbol.c_str());
+            if (texture)
+            {
+                SDL_RenderTexture(renderer, texture, nullptr, &rect);
+            }
+            else
+            {
+                SDL_SetRenderDrawColor(
+                    renderer,
+                    hoveredIndex == i ? 105 : 70,
+                    hoveredIndex == i ? 125 : 82,
+                    hoveredIndex == i ? 155 : 96,
+                    235);
+                SDL_RenderFillRect(renderer, &rect);
+                SDL_SetRenderDrawColor(renderer, 240, 244, 250, 255);
+                const auto symbol = items[i].icon.empty()
+                    ? "?" : items[i].icon.substr(0, 3);
+                SDL_RenderDebugText(
+                    renderer,
+                    static_cast<float>(bounds.x + 8),
+                    static_cast<float>(bounds.y + 10),
+                    symbol.c_str());
+            }
         }
 
         if (hoveredIndex && *hoveredIndex < items.size())
