@@ -1,5 +1,6 @@
 #include "GameServiceRegistry.h"
 
+#include <algorithm>
 #include <utility>
 
 bool GameServiceRegistry::add(std::unique_ptr<GameService> service)
@@ -26,4 +27,17 @@ const GameService* GameServiceRegistry::find(std::string_view id) const noexcept
 bool GameServiceRegistry::contains(std::string_view id) const noexcept
 {
     return find(id) != nullptr;
+}
+
+std::vector<std::string> GameServiceRegistry::ids() const
+{
+    std::vector<std::string> result;
+    result.reserve(m_services.size());
+    for (const auto& [id, service] : m_services)
+    {
+        (void)service;
+        result.push_back(id);
+    }
+    std::sort(result.begin(), result.end());
+    return result;
 }
