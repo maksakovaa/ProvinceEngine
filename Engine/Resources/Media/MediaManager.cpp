@@ -9,6 +9,11 @@ MediaManager::MediaManager(const MediaCatalog& catalog, IMediaBackend& backend)
 {
 }
 
+MediaManager::~MediaManager()
+{
+    clear();
+}
+
 MediaHandle MediaManager::request(std::string_view mediaId, MediaType expectedType)
 {
     std::lock_guard lock(m_mutex);
@@ -86,6 +91,18 @@ void MediaManager::release(MediaHandle handle) noexcept
     m_backend.release(entryIt->second.backendHandle);
     m_byId.erase(entryIt);
     m_idByHandle.erase(handleIt);
+}
+
+void MediaManager::clear() noexcept
+{
+    std::lock_guard lock(m_mutex);
+    for (const auto& [id, entry] : m_byId)
+    {
+        (void)id;
+        m_backend.release(entry.backendHandle);
+    }
+    m_byId.clear();
+    m_idByHandle.clear();
 }
 
 std::size_t MediaManager::activeResourceCount() const noexcept
