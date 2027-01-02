@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <limits>
 #include <utility>
+#include <memory>
 
 SdlMediaBackend::SdlMediaBackend(
     SDL_Renderer* renderer,
@@ -38,12 +39,6 @@ void SdlMediaBackend::setAssetRoot(std::filesystem::path root)
 MediaBackendHandle SdlMediaBackend::request(const MediaDefinition& definition)
 {
     m_lastError.clear();
-
-    if (definition.type == MediaType::Video)
-    {
-        m_lastError = "Video playback requires a dedicated video decoder";
-        return 0;
-    }
 
     if (!m_renderer)
     {
@@ -88,6 +83,25 @@ MediaBackendHandle SdlMediaBackend::request(const MediaDefinition& definition)
 
         const MediaBackendHandle handle = m_nextHandle++;
         m_textures.emplace(handle, loaded);
+        return handle;
+    }
+
+    if (definition.type == MediaType::Video)
+    {
+        auto decoder = std::make_unique<SdlVideoDecoder>(m_renderer);
+        if (!decoder->open(fullPath))
+        {
+            m_lastError = decoder->lastError();
+            return 0;
+        }
+        if (m_nextHandle == 0
+            || m_nextHandle == std::numeric_limits<MediaBackendHandle>::max())
+        {
+            m_lastError = "SDL media handle space is exhausted";
+            return 0;
+        }
+        const auto handle = m_nextHandle++;
+        m_videos.emplace(handle, std::move(decoder));
         return handle;
     }
 
@@ -172,9 +186,8 @@ MediaBackendHandle SdlMediaBackend::request(const MediaDefinition& definition)
 
 MediaLoadState SdlMediaBackend::state(MediaBackendHandle handle) const noexcept
 {
-    return m_textures.contains(handle) || m_animations.contains(handle)
-        ? MediaLoadState::Ready
-        : MediaLoadState::Unknown;
+    return m_textures.contains(handle) || m_animations.contains(handle) || m_videos.contains(handle)
+        ? MediaLoadState::Ready : MediaLoadState::Unknown;
 }
 
 void SdlMediaBackend::release(MediaBackendHandle handle) noexcept
@@ -186,6 +199,12 @@ void SdlMediaBackend::release(MediaBackendHandle handle) noexcept
         m_textures.erase(image);
         return;
     }
+
+    const auto video = m_videos.find(handle);
+    if (video != m_videos.end()) { m_videos.erase(video); return; }
+
+    const auto video = m_videos.find(handle);
+    if (video != m_videos.end()) return video->second->texture();
 
     const auto animation = m_animations.find(handle);
     if (animation == m_animations.end())
@@ -244,13 +263,18 @@ const std::string& SdlMediaBackend::lastError() const noexcept
 
 std::size_t SdlMediaBackend::activeTextureCount() const noexcept
 {
-    std::size_t count = m_textures.size();
+    std::size_t count = m_textures.size() + m_videos.size();
     for (const auto& [handle, animation] : m_animations)
     {
         (void)handle;
         count += animation.frames.size();
     }
     return count;
+}
+
+void SdlMediaBackend::updateVideos() noexcept
+{
+    for (auto& [handle, video] : m_videos) { (void)handle; video->update(); }
 }
 
 void SdlMediaBackend::clear() noexcept
@@ -269,6 +293,7 @@ void SdlMediaBackend::clear() noexcept
             SDL_DestroyTexture(frame);
     }
     m_animations.clear();
+    m_videos.clear();
 }
 
 bool SdlMediaBackend::isSafeRelativePath(
