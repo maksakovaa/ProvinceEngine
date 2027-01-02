@@ -69,6 +69,23 @@ private:
     std::string m_id;
 };
 
+class FailingLocation final : public Location
+{
+public:
+    std::string_view id() const noexcept override { return "broken"; }
+    bool onEnter(GameContext& context) override
+    {
+        ++entries;
+        requested = requestImage(context, "broken.background");
+        return false;
+    }
+    void onExit(GameContext&) override { ++exits; }
+
+    int entries = 0;
+    int exits = 0;
+    MediaHandle requested;
+};
+
 class FakeTime final : public IGameTime
 {
 public:
@@ -168,6 +185,11 @@ int main()
     require(result.status == LocationTextCatalogLoadStatus::InvalidDocument,
             "unsupported schema version is rejected");
 
+    auto broken = std::make_unique<FailingLocation>();
+    auto* brokenPtr = broken.get();
+    require(registry.add(std::move(broken)),
+            "register location whose entry can fail");
+
     FakeTime time;
     FakeCharacters characters;
     FakeManagement management;
@@ -193,9 +215,19 @@ int main()
     require(world.currentLocationId() == "gallery",
             "failed transition preserves current location");
 
+    require(!world.setCurrentLocationId("broken"),
+            "location that rejects entry does not become active");
+    require(brokenPtr->entries == 1 && brokenPtr->exits == 1,
+            "failed entry is cleaned up through the exit path");
+    require(media.requests == 2 && media.releases == 1,
+            "media acquired during failed entry is immediately released");
+    require(world.currentLocationId() == "gallery"
+                && world.currentLocationMedia() == galleryPtr->requested,
+            "failed entry leaves the previous location and its media intact");
+
     require(world.setCurrentLocationId("home"),
             "second registered location can be activated");
-    require(galleryPtr->exits == 1 && media.releases == 1,
+    require(galleryPtr->exits == 1 && media.releases == 2,
             "leaving a location releases its requested media");
     require(homePtr->entries == 1, "new location enter callback is invoked");
     require(!world.currentLocationMedia(),
