@@ -14,6 +14,7 @@
 #include "../Engine/Gameplay/Context/GameContext.h"
 #include "../Engine/Gameplay/Events/EventManager.h"
 #include "../Engine/Gameplay/Events/EventRegistry.h"
+#include "../Engine/Gameplay/Events/EventTextCatalog.h"
 #include "../Engine/Gameplay/Actions/PlayerAction.h"
 #include "../Engine/Gameplay/Actions/ChoiceRegistry.h"
 #include "../Engine/Gameplay/Actions/ChoiceAvailabilityService.h"
@@ -403,6 +404,7 @@ private:
 
     EventRegistry m_eventRegistry;
     EventManager m_eventManager;
+    EventTextCatalog m_eventTextCatalog;
     ChoiceRegistry m_choiceRegistry;
     ChoiceAvailabilityService m_choiceAvailabilityService;
     ScenarioRegistry m_scenarioRegistry;
