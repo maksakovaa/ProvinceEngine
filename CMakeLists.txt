@@ -11,6 +11,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 find_package(SDL3 CONFIG REQUIRED)
 find_package(SDL3_image CONFIG REQUIRED)
+find_package(SDL3_ttf CONFIG REQUIRED)
 
 include(FetchContent)
 
@@ -100,6 +101,7 @@ add_executable(ProvinceEngine
 
     Engine/Platform/SDL/SdlApplication.cpp
     Engine/Platform/SDL/SdlTextureCatalog.cpp
+    Engine/Platform/SDL/SdlTextRenderer.cpp
 )
 
 target_compile_definitions(ProvinceEngine
@@ -108,6 +110,7 @@ target_compile_definitions(ProvinceEngine
         PROVINCE_SCENARIO_DEFINITION_FILE="${CMAKE_CURRENT_SOURCE_DIR}/Game/Content/Scenarios/scenarios.json"
         PROVINCE_CHARACTER_STATUS_DEFINITION_FILE="${CMAKE_CURRENT_SOURCE_DIR}/Game/Content/Characters/character_statuses.json"
         PROVINCE_CHARACTER_STATUS_ICON_DIRECTORY="${CMAKE_CURRENT_SOURCE_DIR}/Game/Content/Images/CharacterStatuses"
+        PROVINCE_UI_FONT_FILE="${CMAKE_CURRENT_SOURCE_DIR}/Game/Content/Fonts/DejaVuSans.ttf"
 )
 
 target_include_directories(ProvinceEngine
@@ -119,6 +122,7 @@ target_link_libraries(ProvinceEngine
     PRIVATE
         SDL3::SDL3
         SDL3_image::SDL3_image
+        SDL3_ttf::SDL3_ttf
         nlohmann_json::nlohmann_json
 )
 
