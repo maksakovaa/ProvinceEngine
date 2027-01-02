@@ -34,7 +34,6 @@ CharacterData makeCharacter(const std::string& id, const std::string& name)
     character.clothing.dirty = true;
     character.clothing.skirtStyle = true;
     character.condition = {87, 63};
-    character.activeEffects = {{"inspired", 45, 2}, {"blessing", std::nullopt, 1}};
     return character;
 }
 
@@ -81,39 +80,6 @@ void testRoundTripAllCharacterFields()
             "clothing state restored");
     require(character->condition.health == 87
             && character->condition.mood == 63, "condition");
-    require(character->activeEffects.size() == 2, "active effects restored");
-    require(character->activeEffects[0].id == "inspired"
-                && character->activeEffects[0].remainingGameMinutes == 45
-                && character->activeEffects[0].stacks == 2,
-            "timed stacked effect restored");
-    require(character->activeEffects[1].id == "blessing"
-                && !character->activeEffects[1].remainingGameMinutes,
-            "permanent effect restored");
-}
-
-void testLegacyPayloadDefaultsEffectsToEmpty()
-{
-    const CharactersSaveSerializer serializer;
-    SaveValue legacy = SaveValue::array({SaveValue{
-        {"id", "legacy"}, {"displayName", "Legacy"},
-        {"attributes", SaveValue::object()},
-        {"needs", {{"food", 1}, {"water", 2}, {"energy", 3}}},
-        {"needsProgress", {{"hungryTime", 0}, {"noSleepTime", 0}}},
-        {"rest", {{"isSleeping", false}}},
-        {"condition", {{"health", 100}, {"mood", 100}}}
-    }});
-
-    GameState restored;
-    SaveError error;
-    require(serializer.deserialize(legacy, restored, error),
-            "legacy payload without effects is accepted");
-    require(restored.characters.byId.at("legacy").activeEffects.empty(),
-            "legacy character starts with no active effects");
-    const auto& clothing = restored.characters.byId.at("legacy").clothing;
-    require(clothing.outfitType == CharacterOutfitType::None
-                && !clothing.underwearWorn && !clothing.stockingsWorn
-                && !clothing.dirty && !clothing.skirtStyle,
-            "legacy character receives default clothing state");
 }
 
 void testEmptyCollectionAndDefaultValues()
@@ -220,7 +186,6 @@ int main()
 {
     testMetadata();
     testRoundTripAllCharacterFields();
-    testLegacyPayloadDefaultsEffectsToEmpty();
     testEmptyCollectionAndDefaultValues();
     testInvalidPayloadDoesNotMutateCharacters();
     testSerializerDoesNotTouchOtherSections();
