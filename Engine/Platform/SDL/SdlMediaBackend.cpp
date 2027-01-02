@@ -203,9 +203,6 @@ void SdlMediaBackend::release(MediaBackendHandle handle) noexcept
     const auto video = m_videos.find(handle);
     if (video != m_videos.end()) { m_videos.erase(video); return; }
 
-    const auto video = m_videos.find(handle);
-    if (video != m_videos.end()) return video->second->texture();
-
     const auto animation = m_animations.find(handle);
     if (animation == m_animations.end())
         return;
@@ -220,6 +217,10 @@ SDL_Texture* SdlMediaBackend::texture(MediaBackendHandle handle) const noexcept
     const auto image = m_textures.find(handle);
     if (image != m_textures.end())
         return image->second;
+
+    const auto video = m_videos.find(handle);
+    if (video != m_videos.end())
+        return video->second->texture();
 
     const auto animation = m_animations.find(handle);
     if (animation == m_animations.end())
