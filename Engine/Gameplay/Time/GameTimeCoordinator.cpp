@@ -16,11 +16,9 @@ std::int64_t absoluteMinutes(int dayNumber, int minuteOfDay) noexcept
 
 GameTimeCoordinator::GameTimeCoordinator(
     ITimeSystem& time,
-    INeedsTimeProcessor& needsTimeProcessor,
-    ICharacterEffectsSystem& characterEffects) noexcept
+    INeedsTimeProcessor& needsTimeProcessor) noexcept
     : m_time(time)
     , m_needsTimeProcessor(needsTimeProcessor)
-    , m_characterEffects(characterEffects)
 {
 }
 
@@ -57,11 +55,6 @@ bool GameTimeCoordinator::advanceMinutes(
     // Consequences and normalization run on every stat update, even if
     // this particular action did not cross a complete hour boundary.
     m_needsTimeProcessor.processHours(character, static_cast<int>(elapsedHours));
-
-    const auto effectResult = m_characterEffects.advanceMinutes(
-        character, minutes);
-    if (effectResult != CharacterEffectOperationResult::Success)
-        return false;
 
     return true;
 }
