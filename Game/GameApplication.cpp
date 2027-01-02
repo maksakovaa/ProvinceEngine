@@ -225,7 +225,7 @@ bool GameApplication::initialize()
     if (!statusInput)
     {
         std::cerr << "Cannot open character status definitions: "
-                  << PROVINCE_CHARACTER_STATUS_DEFINITION_FILE << '\\n';
+                  << PROVINCE_CHARACTER_STATUS_DEFINITION_FILE << '\n';
         return false;
     }
 
@@ -234,7 +234,7 @@ bool GameApplication::initialize()
     if (!statusInput.good() && !statusInput.eof())
     {
         std::cerr << "Cannot read character status definitions: "
-                  << PROVINCE_CHARACTER_STATUS_DEFINITION_FILE << '\\n';
+                  << PROVINCE_CHARACTER_STATUS_DEFINITION_FILE << '\n';
         return false;
     }
 
@@ -244,7 +244,7 @@ bool GameApplication::initialize()
     {
         std::cerr << "Character status content load failed at "
                   << statusContent.errorPath << ": "
-                  << statusContent.message << '\\n';
+                  << statusContent.message << '\n';
         return false;
     }
     m_characterClothingStatusProvider.setConfig(statusContent.config);
