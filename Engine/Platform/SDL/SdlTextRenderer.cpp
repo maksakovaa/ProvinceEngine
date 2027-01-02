@@ -78,7 +78,7 @@ void SdlTextRenderer::drawWrapped(
     PresentationTextStyle style) const
 {
     const auto index = styleIndex(style);
-    const auto* font = index < m_fonts.size()
+    auto* font = index < m_fonts.size()
         ? m_fonts[index]
         : m_fonts[styleIndex(PresentationTextStyle::Regular)];
 
