@@ -1,6 +1,7 @@
 #include "GameApplication.h"
 
 #include "../Engine/Presentation/Layout/GameScreenLayout.h"
+#include "../Engine/Presentation/Layout/VerticalScrollRange.h"
 #include "../Engine/Presentation/Hud/GameHud.h"
 #include "../Engine/Presentation/Hud/StatsHud.h"
 #include "../Engine/Presentation/Hud/TextMeasureCallback.h"
@@ -1252,8 +1253,8 @@ void GameApplication::processEvents()
                     const auto viewport = viewportBounds();
                     const auto measured = m_textRenderer.measureWrapped(
                         dialogue->text, std::max(0, viewport.width - 28));
-                    m_dialogueScrollOffset = std::max(
-                        0, measured.height - std::max(0, viewport.height - 132));
+                    m_dialogueScrollOffset = VerticalScrollRange::maximumOffset(
+                        measured.height, std::max(0, viewport.height - 132));
                 }
                 else if (event.key.key == SDLK_RETURN || event.key.key == SDLK_KP_ENTER)
                 {
@@ -1334,9 +1335,8 @@ void GameApplication::scrollDialogueBy(int deltaPixels)
     const int textHeight = std::max(0, viewport.height - 132);
     const auto measured = m_textRenderer.measureWrapped(
         dialogue->text, textWidth);
-    const int maximumOffset = std::max(0, measured.height - textHeight);
-    m_dialogueScrollOffset = std::clamp(
-        m_dialogueScrollOffset + deltaPixels, 0, maximumOffset);
+    m_dialogueScrollOffset = VerticalScrollRange::scroll(
+        m_dialogueScrollOffset, deltaPixels, measured.height, textHeight);
 }
 
 void GameApplication::handleChoiceKey(SDL_Keycode key)
@@ -1634,10 +1634,8 @@ void GameApplication::render()
             const auto measuredDialogue = measureText.measureWrapped(
                 dialogue->text,
                 std::max(0, layout.viewport.width - 28));
-            const int maximumScroll = std::max(
-                0, measuredDialogue.height - dialogueTextHeight);
-            m_dialogueScrollOffset = std::clamp(
-                m_dialogueScrollOffset, 0, maximumScroll);
+            m_dialogueScrollOffset = VerticalScrollRange::clampOffset(
+                m_dialogueScrollOffset, measuredDialogue.height, dialogueTextHeight);
             const SDL_FRect dialogueBounds{
                 static_cast<float>(layout.viewport.x + 14),
                 static_cast<float>(layout.viewport.y + 74 - m_dialogueScrollOffset),
