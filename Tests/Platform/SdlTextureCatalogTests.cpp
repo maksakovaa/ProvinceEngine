@@ -14,7 +14,7 @@ void require(bool condition, const char* message)
     }
 }
 
-void testBuildsSafeBmpPaths()
+void testBuildsAtlasPath()
 {
     const auto path = SdlTextureCatalog::assetPath(
         "Game/Content/Images/CharacterStatuses", "dress_swimsuit");
@@ -34,6 +34,27 @@ void testResolvesAtlasTiles()\n{\n    const auto swimsuit = SdlTextureCatalog::s
             "empty icon IDs are rejected");
 }
 
+void testLoadsAndCachesAtlasTextures()
+{
+    SDL_Surface* target = SDL_CreateSurface(128, 96, SDL_PIXELFORMAT_RGBA32);
+    require(target != nullptr, "software renderer target surface is created");
+    SDL_Renderer* renderer = SDL_CreateSoftwareRenderer(target);
+    require(renderer != nullptr, "software renderer is created");
+
+    SdlTextureCatalog catalog(renderer);
+    catalog.setRoot(PROVINCE_CHARACTER_STATUS_ICON_DIRECTORY);
+    SDL_Texture* first = catalog.find("dress_swimsuit");
+    require(first != nullptr, "PNG atlas icon is decoded and uploaded");
+    require(catalog.find("dress_swimsuit") == first,
+            "resolved icon texture is cached");
+    require(catalog.find("dress_evening") != nullptr,
+            "a second atlas tile resolves independently");
+
+    catalog.clear();
+    SDL_DestroyRenderer(renderer);
+    SDL_DestroySurface(target);
+}
+
 void testRequiresRoot()
 {
     require(!SdlTextureCatalog::assetPath({}, "valid_icon"),
@@ -44,6 +65,7 @@ void testRequiresRoot()
 int main()
 {
     testBuildsSafeBmpPaths();\n    testResolvesAtlasTiles();
+    testLoadsAndCachesAtlasTextures();
     testRejectsPathTraversalAndUnsupportedCharacters();
     testRequiresRoot();
     std::cout << "All SdlTextureCatalog tests passed\n";
