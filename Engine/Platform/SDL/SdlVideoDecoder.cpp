@@ -153,17 +153,6 @@ struct SdlVideoDecoder::Impl
         std::int64_t loopOffset = 0;
         std::int64_t lastRelativeMs = 0;
         bool sentFlush = false;
-        scaler = sws_getContext(
-            frameWidth, frameHeight, codec->pix_fmt,
-            frameWidth, frameHeight, AV_PIX_FMT_RGBA,
-            SWS_BILINEAR, nullptr, nullptr, nullptr);
-        if (!scaler)
-        {
-            cleanup();
-            setError("Unable to initialize video frame conversion");
-            return;
-        }
-
         while (!isStopping())
         {
             int result = avcodec_receive_frame(codec, frame);
@@ -174,6 +163,27 @@ struct SdlVideoDecoder::Impl
                     ? lastRelativeMs
                     : av_rescale_q(pts - firstPts, stream->time_base, AVRational{1, 1000});
                 lastRelativeMs = std::max(lastRelativeMs, relativeMs);
+                if (!scaler)
+                {
+                    scaler = sws_getContext(
+                        frame->width, frame->height,
+                        static_cast<AVPixelFormat>(frame->format),
+                        frameWidth, frameHeight, AV_PIX_FMT_RGBA,
+                        SWS_BILINEAR, nullptr, nullptr, nullptr);
+                    if (!scaler)
+                    {
+                        cleanup();
+                        setError("Unable to initialize video frame conversion");
+                        return;
+                    }
+                }
+                if (frame->width != frameWidth || frame->height != frameHeight)
+                {
+                    cleanup();
+                    setError("Video changes frame dimensions during playback");
+                    return;
+                }
+
                 DecodedFrame decoded;
                 decoded.timestampMs = loopOffset + std::max<std::int64_t>(0, relativeMs);
                 decoded.pixels.resize(static_cast<std::size_t>(frameWidth)
@@ -374,7 +384,8 @@ SDL_Texture* SdlVideoDecoder::texture() const noexcept
     return m_impl->output;
 }
 
-const std::string& SdlVideoDecoder::lastError() const noexcept
+std::string SdlVideoDecoder::lastError() const
 {
+    std::lock_guard lock(m_impl->mutex);
     return m_impl->error;
 }
