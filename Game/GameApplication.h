@@ -43,7 +43,6 @@
 #include "../Engine/Persistence/SaveSlotManager.h"
 #include "../Engine/Persistence/SaveSlotSortOrder.h"
 #include "../Engine/Platform/SDL/SdlApplication.h"
-#include "../Engine/Presentation/Overlay/CharacterEffectsOverlay.h"
 #include "../Engine/Presentation/Overlay/CharacterStatusOverlay.h"
 
 #include <cstddef>
@@ -158,16 +157,6 @@ public:
 
     // Returns derived statuses for the currently selected character.
     CharacterStatusList activeCharacterStatuses() const;
-
-    // Overlay visibility is presentation-only and does not change active effects.
-    void setCharacterEffectsOverlayVisible(bool visible) noexcept
-    {
-        m_characterEffectsOverlayVisible = visible;
-    }
-    bool characterEffectsOverlayVisible() const noexcept
-    {
-        return m_characterEffectsOverlayVisible;
-    }
 
     void setCharacterStatusOverlayVisible(bool visible) noexcept
     {
@@ -406,7 +395,6 @@ private:
     std::string m_choiceInputPendingSetId;
     std::string m_choiceInputPendingResumePointId;
     std::string m_choiceStatusMessage;
-    bool m_characterEffectsOverlayVisible = true;
     bool m_characterStatusOverlayVisible = true;
     int m_mouseX = -1;
     int m_mouseY = -1;
