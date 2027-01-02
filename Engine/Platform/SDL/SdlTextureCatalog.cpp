@@ -3,7 +3,9 @@
 #include <zlib.h>
 
 #include <array>
+#include <algorithm>
 #include <cctype>
+#include <cstdlib>
 #include <cstdint>
 #include <fstream>
 #include <iterator>
@@ -159,7 +161,11 @@ bool decodePng(const std::filesystem::path& path, int& width, int& height,
         }
     }
 
-    rgba.resize(static_cast<std::size_t>(width) * height * 4);
+    const auto pixelCount = static_cast<std::size_t>(width)
+        * static_cast<std::size_t>(height);
+    if (pixelCount > std::numeric_limits<std::size_t>::max() / 4)
+        return false;
+    rgba.resize(pixelCount * 4);
     for (std::size_t pixel = 0; pixel < static_cast<std::size_t>(width) * height; ++pixel)
     {
         const auto source = pixel * channels;
