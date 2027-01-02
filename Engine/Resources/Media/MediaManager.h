@@ -20,6 +20,7 @@ public:
 
     std::size_t activeResourceCount() const noexcept;
     std::size_t referenceCount(MediaHandle handle) const noexcept;
+    MediaBackendHandle backendHandle(MediaHandle handle) const noexcept;
 
 private:
     struct Entry
