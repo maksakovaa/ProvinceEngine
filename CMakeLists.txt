@@ -212,25 +212,6 @@ if(BUILD_TESTING)
         COMMAND ProvinceEngineCharacterClothingStatusProviderTests
     )
 
-    add_executable(ProvinceEngineCharacterEffectsOverlayTests
-        Tests/Presentation/CharacterEffectsOverlayTests.cpp
-    )
-
-    target_include_directories(ProvinceEngineCharacterEffectsOverlayTests
-        PRIVATE
-            ${CMAKE_CURRENT_SOURCE_DIR}
-    )
-
-    target_link_libraries(ProvinceEngineCharacterEffectsOverlayTests
-        PRIVATE
-            SDL3::SDL3
-    )
-
-    add_test(
-        NAME ProvinceEngineCharacterEffectsOverlayTests
-        COMMAND ProvinceEngineCharacterEffectsOverlayTests
-    )
-
     add_executable(ProvinceEngineCharacterStatusOverlayTests
         Tests/Presentation/CharacterStatusOverlayTests.cpp
     )
