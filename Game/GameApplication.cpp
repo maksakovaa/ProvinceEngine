@@ -187,6 +187,31 @@ const GameServiceText* GameApplication::gameServiceText(std::string_view service
     return m_gameServiceTextCatalog.find(serviceId);
 }
 
+std::vector<GameServicePresentation> GameApplication::availableGameServices() const
+{
+    std::vector<GameServicePresentation> result;
+    const auto serviceIds = m_gameServiceRegistry.ids();
+    result.reserve(serviceIds.size());
+
+    for (const auto& id : serviceIds)
+    {
+        GameServicePresentation item;
+        item.id = id;
+        if (const auto* text = m_gameServiceTextCatalog.find(id))
+        {
+            item.displayName = text->displayName;
+            item.description = text->description;
+        }
+        else
+        {
+            item.displayName = id;
+        }
+        result.push_back(std::move(item));
+    }
+
+    return result;
+}
+
 EventExecutionStatus GameApplication::executeEvent(std::string_view eventId)
 {
     return m_eventManager.execute(eventId, m_gameContext);
