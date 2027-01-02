@@ -10,10 +10,6 @@ enum class CharacterStateIntegrityIssueType
     EmptyRelationshipCharacterId,
     OrphanRelationshipRecord,
     EmptyRelationshipValueId,
-    EmptyEffectId,
-    DuplicateEffectId,
-    InvalidEffectDuration,
-    InvalidEffectStackCount
 };
 
 struct CharacterStateIntegrityIssue
