@@ -44,6 +44,7 @@
 #include "../Engine/Persistence/SaveSlotSortOrder.h"
 #include "../Engine/Platform/SDL/SdlApplication.h"
 #include "../Engine/Presentation/Overlay/CharacterEffectsOverlay.h"
+#include "../Engine/Presentation/Overlay/CharacterStatusOverlay.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -166,6 +167,15 @@ public:
     bool characterEffectsOverlayVisible() const noexcept
     {
         return m_characterEffectsOverlayVisible;
+    }
+
+    void setCharacterStatusOverlayVisible(bool visible) noexcept
+    {
+        m_characterStatusOverlayVisible = visible;
+    }
+    bool characterStatusOverlayVisible() const noexcept
+    {
+        return m_characterStatusOverlayVisible;
     }
 
     // Scenario definitions and fragment factories are registered during game setup.
@@ -397,6 +407,7 @@ private:
     std::string m_choiceInputPendingResumePointId;
     std::string m_choiceStatusMessage;
     bool m_characterEffectsOverlayVisible = true;
+    bool m_characterStatusOverlayVisible = true;
     int m_mouseX = -1;
     int m_mouseY = -1;
 
