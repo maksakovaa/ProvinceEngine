@@ -1170,6 +1170,7 @@ if(BUILD_TESTING)
         Engine/Persistence/CharacterRelationshipsSaveSerializer.cpp
         Engine/Persistence/ScenarioSaveSerializer.cpp
         Engine/Platform/SDL/SdlApplication.cpp
+        Engine/Platform/SDL/SdlTextureCatalog.cpp
     )
 
     target_include_directories(ProvinceEngineGameApplicationPersistenceTests
@@ -1181,6 +1182,7 @@ if(BUILD_TESTING)
         PRIVATE
             PROVINCE_GAME_VERSION="${PROJECT_VERSION}"
             PROVINCE_CHARACTER_STATUS_DEFINITION_FILE="${CMAKE_CURRENT_SOURCE_DIR}/Game/Content/Characters/character_statuses.json"
+            PROVINCE_CHARACTER_STATUS_ICON_DIRECTORY="${CMAKE_CURRENT_SOURCE_DIR}/Game/Content/Images/CharacterStatuses"
     )
 
     target_link_libraries(ProvinceEngineGameApplicationPersistenceTests
