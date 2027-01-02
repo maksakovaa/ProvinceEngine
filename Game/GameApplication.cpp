@@ -1453,14 +1453,16 @@ void GameApplication::render()
 
     const auto drawLabel = [&drawText](
         const ScreenRect& rect,
-        std::string_view label)
+        std::string_view label,
+        PresentationTextStyle style = PresentationTextStyle::Bold)
     {
         if (rect.width < 8 || rect.height < 8)
             return;
         drawText(
             {rect.x + 10, rect.y + 8, rect.width - 20, 22},
             label,
-            {225, 230, 238, 255});
+            {225, 230, 238, 255},
+            style);
     };
 
     GameHudViewData gameHudData;
@@ -1530,7 +1532,8 @@ void GameApplication::render()
                 {layout.viewport.x + 14, layout.viewport.y + 46,
                  std::max(0, layout.viewport.width - 28), 26},
                 heading,
-                {225, 230, 238, 255});
+                {225, 230, 238, 255},
+                PresentationTextStyle::Bold);
             drawText(
                 {layout.viewport.x + 14, layout.viewport.y + 74,
                  std::max(0, layout.viewport.width - 28),
@@ -1541,7 +1544,8 @@ void GameApplication::render()
                 {layout.viewport.x + 14, layout.viewport.bottom() - 54,
                  std::max(0, layout.viewport.width - 28), 22},
                 progress + "    Press ENTER to continue.",
-                {185, 195, 208, 255});
+                {185, 195, 208, 255},
+                PresentationTextStyle::Italic);
         }
         else
         {
@@ -1560,7 +1564,8 @@ void GameApplication::render()
             {layout.viewport.x + 14, layout.viewport.y + 46,
              std::max(0, layout.viewport.width - 28), 26},
             heading,
-            {225, 230, 238, 255});
+            {225, 230, 238, 255},
+            PresentationTextStyle::Bold);
 
         if (!presentation->prompt.empty())
         {
@@ -1568,7 +1573,8 @@ void GameApplication::render()
                 {layout.viewport.x + 14, layout.viewport.y + 74,
                  std::max(0, layout.viewport.width - 28), 54},
                 presentation->prompt,
-                {225, 230, 238, 255});
+                {225, 230, 238, 255},
+                PresentationTextStyle::Medium);
         }
 
         if (presentation->options.empty())
@@ -1607,7 +1613,10 @@ void GameApplication::render()
                     line,
                     i == m_selectedChoiceIndex
                         ? SDL_Color{255, 255, 255, 255}
-                        : SDL_Color{185, 195, 208, 255});
+                        : SDL_Color{185, 195, 208, 255},
+                    i == m_selectedChoiceIndex
+                        ? PresentationTextStyle::Bold
+                        : PresentationTextStyle::Regular);
                 y += 30;
             }
         }
