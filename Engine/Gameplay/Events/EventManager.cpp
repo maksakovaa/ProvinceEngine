@@ -13,3 +13,8 @@ EventExecutionStatus EventManager::execute(
     event->execute(context);
     return EventExecutionStatus::Executed;
 }
+
+bool EventManager::contains(std::string_view eventId) const noexcept
+{
+    return m_registry.contains(eventId);
+}
