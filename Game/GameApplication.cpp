@@ -262,6 +262,8 @@ bool GameApplication::initialize()
 
     m_textureCatalog.setRenderer(m_platform.renderer());
     m_textureCatalog.setRoot(PROVINCE_CHARACTER_STATUS_ICON_DIRECTORY);
+    if (!m_textRenderer.initialize(PROVINCE_UI_FONT_FILE, 16))
+        std::cerr << "SDL_ttf font initialization failed: " << SDL_GetError() << '\\n';
 
     return true;
 }
@@ -1625,6 +1627,16 @@ void GameApplication::render()
         [this](std::string_view iconId)
         {
             return m_textureCatalog.find(iconId);
+        },
+        [this, renderer](const ScreenRect& bounds, std::string_view text)
+        {
+            const SDL_FRect textRect{
+                static_cast<float>(bounds.x),
+                static_cast<float>(bounds.y),
+                static_cast<float>(bounds.width),
+                static_cast<float>(bounds.height)
+            };
+            m_textRenderer.drawWrapped(renderer, text, textRect);
         });
 
     SDL_RenderPresent(renderer);
@@ -1633,6 +1645,7 @@ void GameApplication::render()
 void GameApplication::shutdown()
 {
     m_gameLoop.stop();
+    m_textRenderer.shutdown();
     m_textureCatalog.clear();
     m_platform.shutdown();
 }
