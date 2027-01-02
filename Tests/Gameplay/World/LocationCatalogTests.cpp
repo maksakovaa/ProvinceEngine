@@ -10,7 +10,7 @@ void require(bool condition, const char* message)
 {
     if (!condition)
     {
-        std::cerr << "FAILED: " << message << '\\n';
+        std::cerr << "FAILED: " << message << '\n';
         std::exit(EXIT_FAILURE);
     }
 }
@@ -61,6 +61,6 @@ int main()
     require(result.succeeded() && catalog.size() == 0,
             "empty catalog is valid and replaces previous data");
 
-    std::cout << "All location catalog tests passed\\n";
+    std::cout << "All location catalog tests passed\n";
     return EXIT_SUCCESS;
 }
