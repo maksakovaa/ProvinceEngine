@@ -31,7 +31,8 @@ bool hasOnlyKeys(const Json& value,
 }
 }
 
-LocationCatalogLoadResult LocationCatalog::load(std::string_view document)
+LocationTextCatalogLoadResult LocationTextCatalog::load(
+    std::string_view document, const LocationRegistry& registry)
 {
     Json root;
     try
@@ -40,7 +41,7 @@ LocationCatalogLoadResult LocationCatalog::load(std::string_view document)
     }
     catch (const Json::exception& exception)
     {
-        return {LocationCatalogLoadStatus::InvalidJson, 0, "$", exception.what()};
+        return {LocationTextCatalogLoadStatus::InvalidJson, 0, "$", exception.what()};
     }
 
     if (!hasOnlyKeys(root, {"schemaVersion", "locations"})
@@ -48,7 +49,7 @@ LocationCatalogLoadResult LocationCatalog::load(std::string_view document)
         || !root.at("schemaVersion").is_number_integer()
         || !root.contains("locations")
         || !root.at("locations").is_array())
-        return {LocationCatalogLoadStatus::InvalidDocument, 0, "$",
+        return {LocationTextCatalogLoadStatus::InvalidDocument, 0, "$",
                 "Expected schemaVersion and locations fields"};
 
     const auto& version = root.at("schemaVersion");
@@ -56,10 +57,10 @@ LocationCatalogLoadResult LocationCatalog::load(std::string_view document)
         ? version.get<std::uint64_t>() == 1
         : version.get<std::int64_t>() == 1;
     if (!supportedVersion)
-        return {LocationCatalogLoadStatus::InvalidDocument, 0,
-                "$.schemaVersion", "Unsupported location content schema version"};
+        return {LocationTextCatalogLoadStatus::InvalidDocument, 0,
+                "$.schemaVersion", "Unsupported location text schema version"};
 
-    std::unordered_map<std::string, LocationDefinition> decoded;
+    std::unordered_map<std::string, LocationText> decoded;
     std::size_t index = 0;
     for (const auto& item : root.at("locations"))
     {
@@ -68,29 +69,32 @@ LocationCatalogLoadResult LocationCatalog::load(std::string_view document)
             || !item.contains("id") || !item.at("id").is_string()
             || !item.contains("displayName") || !item.at("displayName").is_string()
             || (item.contains("description") && !item.at("description").is_string()))
-            return {LocationCatalogLoadStatus::InvalidDocument, 0, path,
-                    "Location requires string id/displayName and optional string description"};
+            return {LocationTextCatalogLoadStatus::InvalidDocument, 0, path,
+                    "Location text requires string id/displayName and optional string description"};
 
-        LocationDefinition location;
+        LocationText location;
         location.id = item.at("id").get<std::string>();
         location.displayName = item.at("displayName").get<std::string>();
         if (item.contains("description"))
             location.description = item.at("description").get<std::string>();
 
         if (location.id.empty() || location.displayName.empty())
-            return {LocationCatalogLoadStatus::InvalidDocument, 0, path,
-                    "Location id and displayName must not be empty"};
+            return {LocationTextCatalogLoadStatus::InvalidDocument, 0, path,
+                    "Location text id and displayName must not be empty"};
+        if (!registry.contains(location.id))
+            return {LocationTextCatalogLoadStatus::InvalidDocument, 0, path + ".id",
+                    "Location text refers to an unregistered C++ location"};
         if (!decoded.emplace(location.id, std::move(location)).second)
-            return {LocationCatalogLoadStatus::InvalidDocument, 0, path + ".id",
-                    "Duplicate location ID"};
+            return {LocationTextCatalogLoadStatus::InvalidDocument, 0, path + ".id",
+                    "Duplicate location text ID"};
         ++index;
     }
 
     m_locations.swap(decoded);
-    return {LocationCatalogLoadStatus::Loaded, index, {}, {}};
+    return {LocationTextCatalogLoadStatus::Loaded, index, {}, {}};
 }
 
-const LocationDefinition* LocationCatalog::find(std::string_view id) const
+const LocationText* LocationTextCatalog::find(std::string_view id) const
 {
     const auto it = m_locations.find(std::string(id));
     return it == m_locations.end() ? nullptr : &it->second;
