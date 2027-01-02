@@ -38,7 +38,7 @@ class LocationCatalog final
 public:
     LocationCatalogLoadResult load(std::string_view document);
 
-    const LocationDefinition* find(std::string_view id) const noexcept;
+    const LocationDefinition* find(std::string_view id) const;
     std::size_t size() const noexcept { return m_locations.size(); }
     void clear() noexcept { m_locations.clear(); }
 
