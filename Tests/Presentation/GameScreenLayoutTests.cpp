@@ -1,4 +1,5 @@
 #include "../../Engine/Presentation/Layout/GameScreenLayout.h"
+#include "../../Engine/Presentation/Layout/VerticalScrollRange.h"
 
 #include <cstdlib>
 #include <iostream>
@@ -68,6 +69,26 @@ void testActionsPanelFillsRemainingSidebarToWindowBottom()
             "actions panel follows buttons panel");
 }
 
+void testVerticalScrollRangeClampsAndMovesWithinContent()
+{
+    require(VerticalScrollRange::maximumOffset(500, 200) == 300,
+            "scroll range is content height minus viewport height");
+    require(VerticalScrollRange::maximumOffset(100, 200) == 0,
+            "content shorter than viewport cannot scroll");
+    require(VerticalScrollRange::clampOffset(-20, 500, 200) == 0,
+            "scroll offset cannot move before content start");
+    require(VerticalScrollRange::clampOffset(900, 500, 200) == 300,
+            "scroll offset cannot move beyond content end");
+    require(VerticalScrollRange::scroll(100, 50, 500, 200) == 150,
+            "scroll advances by the requested pixel delta");
+    require(VerticalScrollRange::scroll(290, 50, 500, 200) == 300,
+            "scroll clamps at the content end");
+    require(VerticalScrollRange::scroll(10, -50, 500, 200) == 0,
+            "scroll clamps at the content start");
+    require(VerticalScrollRange::scroll(0, 100, 100, 200) == 0,
+            "short content remains stationary");
+}
+
 void testSmallWindowClampsAllRectangles()
 {
     GameScreenLayoutMetrics metrics;
@@ -103,6 +124,7 @@ int main()
     testHiddenDescriptionExpandsViewport();
     testActionsPanelFillsRemainingSidebarToWindowBottom();
     testSmallWindowClampsAllRectangles();
+    testVerticalScrollRangeClampsAndMovesWithinContent();
     std::cout << "All GameScreenLayout tests passed\n";
     return 0;
 }
