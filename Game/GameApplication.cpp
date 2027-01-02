@@ -1355,6 +1355,18 @@ bool GameApplication::setActiveCharacterId(std::string_view characterId)
     return true;
 }
 
+CharacterStatusList GameApplication::activeCharacterStatuses() const
+{
+    if (m_gameState.activeCharacterId.empty())
+        return {};
+
+    const auto* character = m_characters.find(m_gameState.activeCharacterId);
+    if (!character)
+        return {};
+
+    return m_characterStatusCoordinator.collect(*character);
+}
+
 void GameApplication::render()
 {
     auto* renderer = m_platform.renderer();
