@@ -11,7 +11,7 @@ void require(bool condition, const char* message)
 {
     if (!condition)
     {
-        std::cerr << "FAILED: " << message << '\\n';
+        std::cerr << "FAILED: " << message << '\n';
         std::exit(EXIT_FAILURE);
     }
 }
@@ -60,6 +60,6 @@ int main()
     require(malformed.status == EventTextCatalogLoadStatus::InvalidJson,
             "malformed JSON is reported");
 
-    std::cout << "All EventTextCatalog tests passed\\n";
+    std::cout << "All EventTextCatalog tests passed\n";
     return EXIT_SUCCESS;
 }
