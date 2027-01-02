@@ -5,6 +5,7 @@
 #include "../Engine/Presentation/Hud/StatsHud.h"
 #include "../Engine/Presentation/Hud/StatsHudConfig.h"
 #include "../Engine/Presentation/Overlay/CharacterEffectsOverlay.h"
+#include "../Engine/Gameplay/Characters/CharacterStatusCoordinator.h"
 
 #include "../Engine/Persistence/WorldSaveSerializer.h"
 #include "../Engine/Persistence/TimeSaveSerializer.h"
@@ -136,6 +137,9 @@ GameApplication::GameApplication(std::filesystem::path saveDirectory)
     , m_needsTimeProcessor(m_provinceNeedsRules)
     , m_characters(m_gameState.characters)
     , m_characterEffectsSystem(m_characters)
+    , m_characterStatusProvider({})
+    , m_characterClothingStatusProvider(makeCharacterClothingStatusConfig())
+    , m_characterStatusCoordinator(m_characterStatusProvider, m_characterClothingStatusProvider)
     , m_gameTime(m_timeSystem, m_needsTimeProcessor, m_characterEffectsSystem)
     , m_characterRestSystem(m_gameTime)
     , m_characterRelationships(m_gameState.characterRelationships)
