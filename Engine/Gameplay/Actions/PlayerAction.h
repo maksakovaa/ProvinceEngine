@@ -17,7 +17,15 @@ struct ContinueScenarioAction
     std::string instanceId;
 };
 
-using PlayerAction = std::variant<SelectScenarioOptionAction, ContinueScenarioAction>;
+struct ExecuteGameServiceAction
+{
+    std::string serviceId;
+};
+
+using PlayerAction = std::variant<
+    SelectScenarioOptionAction,
+    ContinueScenarioAction,
+    ExecuteGameServiceAction>;
 
 enum class PlayerActionStatus
 {
@@ -25,7 +33,8 @@ enum class PlayerActionStatus
     InvalidAction,
     ScenarioNotWaiting,
     ChoiceSetMismatch,
-    InvalidOption
+    InvalidOption,
+    GameServiceNotFound
 };
 
 struct PlayerActionResult
