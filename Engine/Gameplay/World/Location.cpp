@@ -2,7 +2,6 @@
 
 #include "../Context/GameContext.h"
 
-#include <algorithm>
 
 Location::~Location() = default;
 
@@ -41,12 +40,18 @@ MediaHandle Location::requestImage(GameContext& context, std::string_view mediaI
 
 bool Location::activate(GameContext& context)
 {
-    if (!onEnter(context))
+    try
     {
-        deactivate(context);
-        return false;
+        if (onEnter(context))
+            return true;
     }
-    return true;
+    catch (...)
+    {
+        // Treat failed entry as a rejected location transition.
+    }
+
+    deactivate(context);
+    return false;
 }
 
 void Location::deactivate(GameContext& context) noexcept
