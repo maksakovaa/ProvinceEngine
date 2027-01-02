@@ -42,6 +42,7 @@
 #include "../Engine/Persistence/SaveSlotManager.h"
 #include "../Engine/Persistence/SaveSlotSortOrder.h"
 #include "../Engine/Platform/SDL/SdlApplication.h"
+#include "../Engine/Platform/SDL/SdlTextureCatalog.h"
 #include "../Engine/Presentation/Overlay/CharacterStatusOverlay.h"
 
 #include <cstddef>
@@ -343,6 +344,7 @@ private:
     void synchronizeChoiceSelection(const ScenarioChoicePresentation& presentation);
 
     SdlApplication m_platform;
+    SdlTextureCatalog m_textureCatalog;
     GameLoop m_gameLoop;
 
     GameState m_gameState;
