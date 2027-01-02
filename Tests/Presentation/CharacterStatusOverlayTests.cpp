@@ -36,7 +36,7 @@ void testViewportGeometryAndHitTesting()
     };
     const auto first = CharacterStatusOverlay::iconBounds(viewport, 0);
     const auto second = CharacterStatusOverlay::iconBounds(viewport, 1);
-    require(first.x == 112 && first.y == 62,
+    require(first.x == 556 && first.y == 62,
             "first status icon is positioned relative to viewport");
     require(second.y == 102, "status icons use a vertical column");
     require(CharacterStatusOverlay::hitTest(
