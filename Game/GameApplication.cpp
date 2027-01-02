@@ -1557,6 +1557,7 @@ void GameApplication::update(double deltaTime)
     // Real-time frame duration is deliberately not converted into game time.
     // Time waits are resolved against GameState after gameplay advances time.
     (void)deltaTime;
+    m_mediaBackend.updateVideos();
     processScenarios();
 
     const auto dialogue = currentScenarioText();
