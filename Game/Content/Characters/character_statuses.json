@@ -1,0 +1,136 @@
+{
+  "orders": {
+    "dress": 2,
+    "nude": 3
+  },
+  "outfits": {
+    "swimsuit": {
+      "icon": "dress_swimsuit",
+      "tooltip": {
+        "en": "Wearing a swimsuit",
+        "ru": "На персонаже купальник"
+      }
+    },
+    "sundress": {
+      "icon": "dress_sundress",
+      "tooltip": {
+        "en": "Wearing a sundress",
+        "ru": "На персонаже сарафан"
+      }
+    },
+    "school_uniform": {
+      "icon": "dress_school",
+      "tooltip": {
+        "en": "Wearing a school uniform",
+        "ru": "На персонаже школьная форма"
+      }
+    },
+    "waitress_uniform": {
+      "icon": "dress_waitress",
+      "tooltip": {
+        "en": "Wearing a uniform",
+        "ru": "На персонаже рабочая форма"
+      }
+    },
+    "sportswear": {
+      "icon": "dress_sportswear",
+      "tooltip": {
+        "en": "Wearing sportswear",
+        "ru": "На персонаже спортивная одежда"
+      }
+    },
+    "jeans": {
+      "icon": "dress_jeans",
+      "tooltip": {
+        "en": "Wearing jeans",
+        "ru": "На персонаже джинсы"
+      }
+    },
+    "skirt": {
+      "icon": "dress_skirt",
+      "tooltip": {
+        "en": "Wearing a skirt",
+        "ru": "На персонаже юбка"
+      }
+    },
+    "casual": {
+      "icon": "dress_casual",
+      "tooltip": {
+        "en": "Wearing casual clothes",
+        "ru": "На персонаже повседневная одежда"
+      }
+    },
+    "evening": {
+      "icon": "dress_evening",
+      "tooltip": {
+        "en": "Wearing evening clothes",
+        "ru": "На персонаже вечерняя одежда"
+      }
+    },
+    "office": {
+      "icon": "dress_office",
+      "tooltip": {
+        "en": "Wearing office clothes",
+        "ru": "На персонаже офисная одежда"
+      }
+    },
+    "revealing": {
+      "icon": "dress_revealing",
+      "tooltip": {
+        "en": "Wearing a revealing outfit",
+        "ru": "На персонаже открытая одежда"
+      }
+    },
+    "blouse_and_shorts": {
+      "icon": "dress_blouse_shorts",
+      "tooltip": {
+        "en": "Wearing a blouse and shorts",
+        "ru": "На персонаже блузка и шорты"
+      }
+    },
+    "other": {
+      "icon": "dress",
+      "tooltip": {
+        "en": "Wearing an outfit",
+        "ru": "На персонаже одежда"
+      }
+    }
+  },
+  "states": {
+    "dirty_outfit": {
+      "icon": "dress_dirty",
+      "tooltip": {
+        "en": "Clothing is dirty",
+        "ru": "Одежда испачкана"
+      }
+    },
+    "fully_nude": {
+      "icon": "all_nude",
+      "tooltip": {
+        "en": "No clothing or underwear",
+        "ru": "Нет одежды и нижнего белья"
+      }
+    },
+    "underwear_only": {
+      "icon": "",
+      "tooltip": {
+        "en": "Wearing underwear only",
+        "ru": "На персонаже только нижнее бельё"
+      }
+    },
+    "towel": {
+      "icon": "towel",
+      "tooltip": {
+        "en": "Wearing a towel",
+        "ru": "На персонаже полотенце"
+      }
+    },
+    "no_underwear": {
+      "icon": "nude",
+      "tooltip": {
+        "en": "No underwear under the outfit",
+        "ru": "Нет нижнего белья под одеждой"
+      }
+    }
+  }
+}
