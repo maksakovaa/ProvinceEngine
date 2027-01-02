@@ -1701,11 +1701,21 @@ void GameApplication::render()
     if (!viewportMedia.empty() && layout.viewport.width > 0
         && layout.viewport.height > 0)
     {
+        const auto mediaLayout = locationMedia.empty()
+            ? LocationMediaLayout::Grid
+            : m_worldService.currentLocationMediaLayout();
         std::size_t columns = 1;
-        while (columns * columns < viewportMedia.size())
-            ++columns;
-        const std::size_t rows =
-            (viewportMedia.size() + columns - 1) / columns;
+        std::size_t rows = 1;
+        if (mediaLayout == LocationMediaLayout::Horizontal)
+            columns = viewportMedia.size();
+        else if (mediaLayout == LocationMediaLayout::Vertical)
+            rows = viewportMedia.size();
+        else
+        {
+            while (columns * columns < viewportMedia.size())
+                ++columns;
+            rows = (viewportMedia.size() + columns - 1) / columns;
+        }
         constexpr int cellGap = 8;
         const int totalGapX = static_cast<int>(columns - 1) * cellGap;
         const int totalGapY = static_cast<int>(rows - 1) * cellGap;
