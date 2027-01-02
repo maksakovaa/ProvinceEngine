@@ -1,9 +1,11 @@
 #pragma once
 
 #include "../Layout/GameScreenLayout.h"
+#include "TextDrawCallback.h"
 
 #include <SDL3/SDL.h>
 
+#include <algorithm>
 #include <string>
 
 struct GameHudViewData
@@ -17,11 +19,11 @@ class GameHud
 {
 public:
     static void render(
-        SDL_Renderer* renderer,
         const ScreenRect& bounds,
-        const GameHudViewData& data)
+        const GameHudViewData& data,
+        const PresentationTextDrawer& drawText)
     {
-        if (!renderer || bounds.width < 8 || bounds.height < 8)
+        if (!drawText || bounds.width < 8 || bounds.height < 8)
             return;
 
         const int minutes = ((data.minuteOfDay % 1440) + 1440) % 1440;
@@ -35,18 +37,15 @@ public:
             ? std::string("Location: -")
             : std::string("Location: ") + data.location;
 
-        SDL_SetRenderDrawColor(renderer, 225, 230, 238, 255);
-        SDL_RenderDebugText(
-            renderer,
-            static_cast<float>(bounds.x + 10),
-            static_cast<float>(bounds.y + 10),
-            dayText.c_str());
-
-        SDL_RenderDebugText(
-            renderer,
-            static_cast<float>(bounds.x + 10),
-            static_cast<float>(bounds.y + 34),
-            locationText.c_str());
+        drawText(
+            {bounds.x + 10, bounds.y + 8, bounds.width - 20, 22},
+            dayText,
+            {225, 230, 238, 255});
+        drawText(
+            {bounds.x + 10, bounds.y + 32, bounds.width - 20,
+             std::max(0, bounds.height - 36)},
+            locationText,
+            {225, 230, 238, 255});
     }
 
 private:
