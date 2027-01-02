@@ -13,10 +13,13 @@ class MediaManager final : public IMediaLoader
 {
 public:
     MediaManager(const MediaCatalog& catalog, IMediaBackend& backend);
+    ~MediaManager() override;
+
 
     MediaHandle request(std::string_view mediaId, MediaType expectedType) override;
     MediaLoadState state(MediaHandle handle) const noexcept override;
     void release(MediaHandle handle) noexcept override;
+    void clear() noexcept;
 
     std::size_t activeResourceCount() const noexcept;
     std::size_t referenceCount(MediaHandle handle) const noexcept;
