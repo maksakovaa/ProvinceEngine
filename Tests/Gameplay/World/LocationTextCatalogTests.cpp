@@ -56,8 +56,10 @@ public:
     {
         ++entries;
         if (m_id == "gallery")
+        {
             requested = requestMedia(context, "gallery.intro", MediaType::Video);
             secondary = requestMedia(context, "gallery.detail", MediaType::Image);
+        }
         return true;
     }
     void onExit(GameContext&) override { ++exits; }
@@ -214,7 +216,7 @@ int main()
                 && world.currentLocationMedia()[0] == galleryPtr->requested
                 && world.currentLocationMedia()[1] == galleryPtr->secondary,
             "all requested location media are exposed in request order");
-    require(world.currentLocationMedia() == galleryPtr->requested,
+    require(world.currentLocationMedia().front() == galleryPtr->requested,
             "requested video is exposed for viewport presentation");
     require(!world.setCurrentLocationId("unknown"),
             "unknown C++ location cannot be activated");
@@ -228,7 +230,7 @@ int main()
     require(media.requests == 3 && media.releases == 1,
             "media acquired during failed entry is immediately released");
     require(world.currentLocationId() == "gallery"
-                && world.currentLocationMedia() == galleryPtr->requested,
+                && world.currentLocationMedia().size() == 2\n                && world.currentLocationMedia().front() == galleryPtr->requested,
             "failed entry leaves the previous location and its media intact");
 
     require(world.setCurrentLocationId("home"),
@@ -236,8 +238,8 @@ int main()
     require(galleryPtr->exits == 1 && media.releases == 3,
             "leaving a location releases its requested media");
     require(homePtr->entries == 1, "new location enter callback is invoked");
-    require(!world.currentLocationMedia(),
-            "location without an image leaves viewport media empty");
+    require(world.currentLocationMedia().empty(),
+            "location without media leaves viewport media empty");
     world.shutdown();
     require(homePtr->exits == 1, "shutdown exits the active location");
 
