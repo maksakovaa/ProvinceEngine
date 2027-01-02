@@ -1396,6 +1396,8 @@ if(BUILD_TESTING)
         Engine/Gameplay/Events/EventRegistry.cpp
         Engine/Gameplay/Events/EventManager.cpp
         Engine/Gameplay/Events/EventTextCatalog.cpp
+        Engine/Gameplay/Services/GameServiceRegistry.cpp
+        Engine/Gameplay/Services/GameServiceManager.cpp
         Engine/Gameplay/World/Location.cpp
         Engine/Gameplay/World/LocationRegistry.cpp
         Engine/Gameplay/World/LocationTextCatalog.cpp
