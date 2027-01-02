@@ -1225,18 +1225,51 @@ void GameApplication::processEvents()
         {
             m_mouseX = static_cast<int>(event.wheel.mouse_x);
             m_mouseY = static_cast<int>(event.wheel.mouse_y);
-            const auto viewport = viewportBounds();
-            if (m_mouseX >= viewport.x && m_mouseX < viewport.right()
-                && m_mouseY >= viewport.y && m_mouseY < viewport.bottom())
+            const float direction = event.wheel.direction == SDL_MOUSEWHEEL_FLIPPED
+                ? -1.0f : 1.0f;
+            const int delta = static_cast<int>(-event.wheel.y * direction * 40.0f);
+            const auto description = descriptionPanelBounds();
+            if (m_mouseX >= description.x && m_mouseX < description.right()
+                && m_mouseY >= description.y && m_mouseY < description.bottom())
             {
-                const float direction = event.wheel.direction == SDL_MOUSEWHEEL_FLIPPED
-                    ? -1.0f : 1.0f;
-                scrollDialogueBy(static_cast<int>(-event.wheel.y * direction * 40.0f));
+                scrollDescriptionBy(delta);
+            }
+            else
+            {
+                const auto viewport = viewportBounds();
+                if (m_mouseX >= viewport.x && m_mouseX < viewport.right()
+                    && m_mouseY >= viewport.y && m_mouseY < viewport.bottom())
+                    scrollDialogueBy(delta);
             }
         }
         else if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat)
         {
-            if (const auto dialogue = currentScenarioText())
+            const auto description = descriptionPanelBounds();
+            const bool pointerOverDescription =
+                m_mouseX >= description.x && m_mouseX < description.right()
+                && m_mouseY >= description.y && m_mouseY < description.bottom();
+            if (pointerOverDescription
+                && (event.key.key == SDLK_PAGEUP || event.key.key == SDLK_PAGEDOWN
+                    || event.key.key == SDLK_HOME || event.key.key == SDLK_END))
+            {
+                if (event.key.key == SDLK_PAGEUP)
+                    scrollDescriptionBy(-120);
+                else if (event.key.key == SDLK_PAGEDOWN)
+                    scrollDescriptionBy(120);
+                else if (event.key.key == SDLK_HOME)
+                    m_descriptionScrollOffset = 0;
+                else
+                {
+                    const int width = std::max(0, description.width - 20);
+                    const int height = std::max(0, description.height - 44);
+                    const auto measured = m_textRenderer.measureWrapped(
+                        m_descriptionText.empty() ? m_choiceStatusMessage : m_descriptionText,
+                        width);
+                    m_descriptionScrollOffset = VerticalScrollRange::maximumOffset(
+                        measured.height, height);
+                }
+            }
+            else if (const auto dialogue = currentScenarioText())
             {
                 if (event.key.key == SDLK_PAGEUP)
                 {
@@ -1304,6 +1337,28 @@ void GameApplication::synchronizeChoiceSelection(
         m_choiceInputPending = false;
 }
 
+ScreenRect GameApplication::descriptionPanelBounds() const
+{
+    auto* window = m_platform.window();
+    if (!window)
+        return {};
+
+    int width = 0;
+    int height = 0;
+    SDL_GetWindowSize(window, &width, &height);
+
+    GameScreenLayoutMetrics metrics;
+    metrics.windowWidth = width;
+    metrics.windowHeight = height;
+    metrics.sidebarWidth = 200;
+    metrics.gameHudHeight = 72;
+    metrics.statsHudHeight = 220;
+    metrics.buttonsPanelHeight = 112;
+    metrics.descriptionPanelHeight = 160;
+    metrics.descriptionVisible = true;
+    return GameScreenLayout::calculate(metrics).descriptionPanel;
+}
+
 ScreenRect GameApplication::viewportBounds() const
 {
     auto* window = m_platform.window();
@@ -1339,6 +1394,30 @@ void GameApplication::scrollDialogueBy(int deltaPixels)
         dialogue->text, textWidth);
     m_dialogueScrollOffset = VerticalScrollRange::scroll(
         m_dialogueScrollOffset, deltaPixels, measured.height, textHeight);
+}
+
+void GameApplication::scrollDescriptionBy(int deltaPixels)
+{
+    if (deltaPixels == 0)
+        return;
+
+    const auto panel = descriptionPanelBounds();
+    const int textWidth = std::max(0, panel.width - 20);
+    const int textHeight = std::max(0, panel.height - 44);
+    const auto& text = m_descriptionText.empty()
+        ? m_choiceStatusMessage : m_descriptionText;
+    const auto measured = m_textRenderer.measureWrapped(text, textWidth);
+    m_descriptionScrollOffset = VerticalScrollRange::scroll(
+        m_descriptionScrollOffset, deltaPixels, measured.height, textHeight);
+}
+
+void GameApplication::setDescriptionText(std::string text)
+{
+    if (m_descriptionText == text)
+        return;
+    m_descriptionText = std::move(text);
+    m_descriptionScrollContent = m_descriptionText;
+    m_descriptionScrollOffset = 0;
 }
 
 void GameApplication::handleChoiceKey(SDL_Keycode key)
@@ -1752,16 +1831,35 @@ void GameApplication::render()
         }
     }
 
-    if (!m_choiceStatusMessage.empty()
-        && layout.descriptionPanel.width > 0
-        && layout.descriptionPanel.height > 0)
+    if (layout.descriptionPanel.width > 0 && layout.descriptionPanel.height > 0)
     {
-        drawText(
-            {layout.descriptionPanel.x + 10,
-             layout.descriptionPanel.y + 32,
-             std::max(0, layout.descriptionPanel.width - 20),
-             std::max(0, layout.descriptionPanel.height - 36)},
-            m_choiceStatusMessage,
+        const auto& panelText = m_descriptionText.empty()
+            ? m_choiceStatusMessage : m_descriptionText;
+        if (m_descriptionScrollContent != panelText)
+        {
+            m_descriptionScrollContent = panelText;
+            m_descriptionScrollOffset = 0;
+        }
+
+        const int textWidth = std::max(0, layout.descriptionPanel.width - 20);
+        const int textHeight = std::max(0, layout.descriptionPanel.height - 44);
+        const auto measured = measureText.measureWrapped(panelText, textWidth);
+        m_descriptionScrollOffset = VerticalScrollRange::clampOffset(
+            m_descriptionScrollOffset, measured.height, textHeight);
+        const SDL_FRect textBounds{
+            static_cast<float>(layout.descriptionPanel.x + 10),
+            static_cast<float>(layout.descriptionPanel.y + 32 - m_descriptionScrollOffset),
+            static_cast<float>(textWidth),
+            static_cast<float>(std::max(textHeight, measured.height))
+        };
+        const SDL_FRect clipBounds{
+            static_cast<float>(layout.descriptionPanel.x + 10),
+            static_cast<float>(layout.descriptionPanel.y + 32),
+            static_cast<float>(textWidth),
+            static_cast<float>(textHeight)
+        };
+        m_textRenderer.drawWrappedClipped(
+            renderer, panelText, textBounds, clipBounds,
             {180, 205, 230, 255});
     }
 
