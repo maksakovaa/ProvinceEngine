@@ -15,6 +15,8 @@
 #include "../Engine/Gameplay/Events/EventManager.h"
 #include "../Engine/Gameplay/Events/EventRegistry.h"
 #include "../Engine/Gameplay/Events/EventTextCatalog.h"
+#include "../Engine/Gameplay/Services/GameServiceManager.h"
+#include "../Engine/Gameplay/Services/GameServiceRegistry.h"
 #include "../Engine/Gameplay/Actions/PlayerAction.h"
 #include "../Engine/Gameplay/Actions/ChoiceRegistry.h"
 #include "../Engine/Gameplay/Actions/ChoiceAvailabilityService.h"
@@ -164,6 +166,8 @@ public:
     // Register C++ Location instances before initialize().
     LocationRegistry& locations() noexcept { return m_locationRegistry; }
     EventRegistry& events() noexcept { return m_eventRegistry; }
+    GameServiceRegistry& services() noexcept { return m_gameServiceRegistry; }
+    GameServiceExecutionStatus executeGameService(std::string_view serviceId);
     const EventText* eventText(std::string_view eventId) const;
     EventExecutionStatus executeEvent(std::string_view eventId);
 
@@ -405,6 +409,8 @@ private:
 
     EventRegistry m_eventRegistry;
     EventManager m_eventManager;
+    GameServiceRegistry m_gameServiceRegistry;
+    GameServiceManager m_gameServiceManager;
     EventTextCatalog m_eventTextCatalog;
     ChoiceRegistry m_choiceRegistry;
     ChoiceAvailabilityService m_choiceAvailabilityService;
