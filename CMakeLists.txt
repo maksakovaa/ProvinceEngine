@@ -112,6 +112,11 @@ set(PROVINCE_UI_FONT_DIRECTORY
 set(PROVINCE_UI_FONT_FILE
     "${CMAKE_CURRENT_BINARY_DIR}/lorenzo-sans/Lorenzo Sans Regular.ttf"
 )
+if(NOT EXISTS "${PROVINCE_UI_FONT_DIRECTORY}/Lorenzo Sans Regular.ttf")
+    message(FATAL_ERROR
+        "Required UI font is missing: ${PROVINCE_UI_FONT_DIRECTORY}/Lorenzo Sans Regular.ttf"
+    )
+endif()
 file(COPY "${PROVINCE_UI_FONT_DIRECTORY}"
     DESTINATION "${CMAKE_CURRENT_BINARY_DIR}"
 )
