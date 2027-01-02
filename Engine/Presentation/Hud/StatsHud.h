@@ -93,7 +93,8 @@ public:
         drawText(
             {bounds.x + 10, bounds.y + 8, bounds.width - 20, 22},
             heading,
-            {225, 230, 238, 255});
+            {225, 230, 238, 255},
+            PresentationTextStyle::Bold);
 
         const auto primary = visibleMetrics(data.primaryMetrics);
         const auto additional = visibleMetrics(data.additionalMetrics);
@@ -122,7 +123,8 @@ public:
             drawText(
                 {bounds.x + 10, y, bounds.width - 20, rowHeight},
                 title,
-                {170, 190, 214, 255});
+                {170, 190, 214, 255},
+                PresentationTextStyle::Medium);
             y += rowHeight;
 
             for (const auto* metric : metrics)
