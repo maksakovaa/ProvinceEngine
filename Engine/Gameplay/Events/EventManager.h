@@ -21,6 +21,7 @@ public:
     }
 
     EventExecutionStatus execute(std::string_view eventId, GameContext& context) const;
+    bool contains(std::string_view eventId) const noexcept;
 
 private:
     EventRegistry& m_registry;
