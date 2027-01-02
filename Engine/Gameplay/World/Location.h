@@ -17,8 +17,8 @@ public:
     virtual bool onEnter(GameContext& context);
     virtual void onExit(GameContext& context);
 
-    // First media resource requested during onEnter is presented in the Viewport.
-    // It may be an image, video, or animation.
+    // All media resources requested during onEnter are presented in the Viewport.
+    // They may be images, videos, or animations.
     const std::vector<MediaHandle>& presentationMedia() const noexcept { return m_mediaHandles; }
 
 protected:
