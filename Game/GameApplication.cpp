@@ -246,6 +246,8 @@ bool GameApplication::initialize()
         return false;
     }
 
+    m_worldService.setLocationCatalog(&m_locationCatalog);
+
     std::ifstream statusInput(
         PROVINCE_CHARACTER_STATUS_DEFINITION_FILE, std::ios::binary);
     if (!statusInput)
