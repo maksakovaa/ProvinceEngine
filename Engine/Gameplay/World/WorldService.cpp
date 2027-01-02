@@ -57,7 +57,7 @@ bool WorldService::setCurrentLocationId(std::string_view locationId)
 
 MediaHandle WorldService::currentLocationMedia() const noexcept
 {
-    return m_currentLocation ? m_currentLocation->presentationImage() : MediaHandle{};
+    return m_currentLocation ? m_currentLocation->presentationMedia() : MediaHandle{};
 }
 
 void WorldService::shutdown() noexcept
