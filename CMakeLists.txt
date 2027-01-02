@@ -112,11 +112,21 @@ set(PROVINCE_UI_FONT_DIRECTORY
 set(PROVINCE_UI_FONT_FILE
     "${CMAKE_CURRENT_BINARY_DIR}/lorenzo-sans/Lorenzo Sans Regular.ttf"
 )
-if(NOT EXISTS "${PROVINCE_UI_FONT_DIRECTORY}/Lorenzo Sans Regular.ttf")
-    message(FATAL_ERROR
-        "Required UI font is missing: ${PROVINCE_UI_FONT_DIRECTORY}/Lorenzo Sans Regular.ttf"
-    )
-endif()
+set(PROVINCE_UI_FONT_FILES
+    "Lorenzo Sans Regular.ttf"
+    "Lorenzo Sans Medium.ttf"
+    "Lorenzo Sans Bold.ttf"
+    "Lorenzo Sans Italic.ttf"
+    "Lorenzo Sans Medium Italic.ttf"
+    "Lorenzo Sans Bold Italic.ttf"
+)
+foreach(font_file IN LISTS PROVINCE_UI_FONT_FILES)
+    if(NOT EXISTS "${PROVINCE_UI_FONT_DIRECTORY}/${font_file}")
+        message(FATAL_ERROR
+            "Required UI font is missing: ${PROVINCE_UI_FONT_DIRECTORY}/${font_file}"
+        )
+    endif()
+endforeach()
 file(COPY "${PROVINCE_UI_FONT_DIRECTORY}"
     DESTINATION "${CMAKE_CURRENT_BINARY_DIR}"
 )
@@ -1211,6 +1221,7 @@ if(BUILD_TESTING)
             PROVINCE_GAME_VERSION="${PROJECT_VERSION}"
             PROVINCE_CHARACTER_STATUS_DEFINITION_FILE="${CMAKE_CURRENT_SOURCE_DIR}/Game/Content/Characters/character_statuses.json"
             PROVINCE_CHARACTER_STATUS_ICON_DIRECTORY="${CMAKE_CURRENT_SOURCE_DIR}/Game/Content/Images/CharacterStatuses"
+            PROVINCE_UI_FONT_FILE="${PROVINCE_UI_FONT_FILE}"
     )
 
     target_link_libraries(ProvinceEngineGameApplicationPersistenceTests
