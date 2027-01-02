@@ -142,6 +142,8 @@ target_compile_definitions(ProvinceEngine
         PROVINCE_LOCATION_DEFINITION_FILE="${CMAKE_CURRENT_SOURCE_DIR}/Game/Content/World/locations.json"
         PROVINCE_CHARACTER_STATUS_DEFINITION_FILE="${CMAKE_CURRENT_SOURCE_DIR}/Game/Content/Characters/character_statuses.json"
         PROVINCE_CHARACTER_STATUS_ICON_DIRECTORY="${CMAKE_CURRENT_SOURCE_DIR}/Game/Content/Images/CharacterStatuses"
+        PROVINCE_MEDIA_DEFINITION_FILE="${CMAKE_CURRENT_SOURCE_DIR}/Game/Content/Media/media.json"
+        PROVINCE_MEDIA_ASSET_DIRECTORY="${CMAKE_CURRENT_SOURCE_DIR}/Game/Content/Images"
         PROVINCE_UI_FONT_FILE="${PROVINCE_UI_FONT_FILE}"
 )
 
