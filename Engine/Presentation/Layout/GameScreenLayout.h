@@ -13,6 +13,39 @@ struct ScreenRect
     int bottom() const noexcept { return y + height; }
 };
 
+struct ScreenFRect
+{
+    float x = 0.0F;
+    float y = 0.0F;
+    float width = 0.0F;
+    float height = 0.0F;
+};
+
+// Fits media into the viewport without cropping or distorting its aspect ratio.
+inline ScreenFRect fitMediaToViewport(
+    const ScreenRect& viewport,
+    float mediaWidth,
+    float mediaHeight) noexcept
+{
+    if (viewport.width <= 0 || viewport.height <= 0
+        || mediaWidth <= 0.0F || mediaHeight <= 0.0F)
+        return {};
+
+    const float scale = std::min(
+        static_cast<float>(viewport.width) / mediaWidth,
+        static_cast<float>(viewport.height) / mediaHeight);
+    const float width = mediaWidth * scale;
+    const float height = mediaHeight * scale;
+    return {
+        static_cast<float>(viewport.x)
+            + (static_cast<float>(viewport.width) - width) * 0.5F,
+        static_cast<float>(viewport.y)
+            + (static_cast<float>(viewport.height) - height) * 0.5F,
+        width,
+        height
+    };
+}
+
 struct GameScreenLayoutMetrics
 {
     int windowWidth = 0;
