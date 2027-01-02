@@ -260,6 +260,9 @@ bool GameApplication::initialize()
         return false;
     }
 
+    m_textureCatalog.setRenderer(m_platform.renderer());
+    m_textureCatalog.setRoot(PROVINCE_CHARACTER_STATUS_ICON_DIRECTORY);
+
     return true;
 }
 
@@ -1618,7 +1621,11 @@ void GameApplication::render()
         layout.viewport,
         statusItems,
         m_characterStatusOverlayVisible,
-        hoveredStatus);
+        hoveredStatus,
+        [this](std::string_view iconId)
+        {
+            return m_textureCatalog.find(iconId);
+        });
 
     SDL_RenderPresent(renderer);
 }
@@ -1626,5 +1633,6 @@ void GameApplication::render()
 void GameApplication::shutdown()
 {
     m_gameLoop.stop();
+    m_textureCatalog.clear();
     m_platform.shutdown();
 }
