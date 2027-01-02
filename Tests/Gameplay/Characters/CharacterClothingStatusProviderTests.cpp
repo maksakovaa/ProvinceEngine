@@ -36,12 +36,13 @@ void testOutfitStatusUsesConfiguredMetadata()
 {
     CharacterData character;
     character.clothing.outfitType = CharacterOutfitType::Jeans;
+    character.clothing.underwearWorn = true;
 
     CharacterClothingStatusProvider provider(makeConfig());
     const auto statuses = provider.collect(character);
     const auto visible = statuses.visibleInDisplayOrder();
 
-    require(visible.size() == 1, "a regular outfit produces one dress status");
+    require(visible.size() == 1, "a regular outfit with underwear produces one dress status");
     require(visible[0].id == "dress"
                 && visible[0].icon == "dress_jeans"
                 && visible[0].tooltip == "Wearing jeans"
