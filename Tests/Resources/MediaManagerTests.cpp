@@ -118,6 +118,32 @@ int main()
             "video metadata is forwarded to backend");
 
     manager.release(video);
+
+    const auto first = manager.request("home.image", MediaType::Image);
+    const auto second = manager.request("intro.video", MediaType::Video);
+    require(first && second && manager.activeResourceCount() == 2,
+            "manager can own multiple resources before shutdown");
+    manager.clear();
+    require(manager.activeResourceCount() == 0
+                && backend.releaseCalls == 4,
+            "clear releases each backend resource regardless of reference count");
+    manager.clear();
+    require(backend.releaseCalls == 4,
+            "clear is idempotent");
+    require(manager.state(first) == MediaLoadState::Unknown
+                && manager.backendHandle(second) == 0,
+            "clear invalidates every outstanding handle");
+
+    FakeMediaBackend destructorBackend;
+    {
+        MediaManager temporaryManager(catalog, destructorBackend);
+        require(temporaryManager.request("home.image", MediaType::Image).valid(),
+                "temporary manager acquires a resource");
+    }
+    require(destructorBackend.releaseCalls == 1
+                && destructorBackend.states.empty(),
+            "manager destructor releases resources not explicitly released");
+
     std::cout << "All media manager tests passed\n";
     return EXIT_SUCCESS;
 }
