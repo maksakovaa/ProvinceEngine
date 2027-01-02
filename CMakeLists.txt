@@ -204,27 +204,27 @@ if(BUILD_TESTING)
         COMMAND ProvinceEngineMediaCatalogTests
     )
 
-    add_executable(ProvinceEngineLocationCatalogTests
-        Tests/Gameplay/World/LocationCatalogTests.cpp
+    add_executable(ProvinceEngineLocationTextCatalogTests
+        Tests/Gameplay/World/LocationTextCatalogTests.cpp
         Engine/Gameplay/World/Location.cpp
         Engine/Gameplay/World/LocationRegistry.cpp
         Engine/Gameplay/World/LocationCatalog.cpp
         Engine/Gameplay/World/WorldService.cpp
     )
 
-    target_include_directories(ProvinceEngineLocationCatalogTests
+    target_include_directories(ProvinceEngineLocationTextCatalogTests
         PRIVATE
             ${CMAKE_CURRENT_SOURCE_DIR}
     )
 
-    target_link_libraries(ProvinceEngineLocationCatalogTests
+    target_link_libraries(ProvinceEngineLocationTextCatalogTests
         PRIVATE
             nlohmann_json::nlohmann_json
     )
 
     add_test(
-        NAME ProvinceEngineLocationCatalogTests
-        COMMAND ProvinceEngineLocationCatalogTests
+        NAME ProvinceEngineLocationTextCatalogTests
+        COMMAND ProvinceEngineLocationTextCatalogTests
     )
 
     add_executable(ProvinceEngineSdlTextureCatalogTests
