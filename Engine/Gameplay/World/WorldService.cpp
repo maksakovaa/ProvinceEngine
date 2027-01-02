@@ -10,9 +10,12 @@ WorldService::WorldService(WorldState& state) noexcept
 void WorldService::setLocationRuntime(
     LocationRegistry* registry, GameContext* context
 {
+    if (m_currentLocation && m_context)
+        m_currentLocation->deactivate(*m_context);
+
+    m_currentLocation = nullptr;
     m_locationRegistry = registry;
     m_context = context;
-    m_currentLocation = nullptr;
     if (m_locationRegistry && m_context && !m_state.currentLocationId.empty())
         (void)setCurrentLocationId(m_state.currentLocationId);
 }
