@@ -20,11 +20,11 @@ void testBuildsSafeBmpPaths()
         "Game/Content/Images/CharacterStatuses", "dress_swimsuit");
     require(path.has_value(), "valid icon ID resolves");
     require(path->generic_string()
-                == "Game/Content/Images/CharacterStatuses/dress_swimsuit.png",
-            "icon ID resolves to a PNG asset path");
+                == "Game/Content/Images/CharacterStatuses/character_statuses.png",
+            "icon ID resolves to the shared PNG atlas path");
 }
 
-void testRejectsPathTraversalAndUnsupportedCharacters()
+void testResolvesAtlasTiles()\n{\n    const auto swimsuit = SdlTextureCatalog::sourceBounds("dress_swimsuit");\n    require(swimsuit.has_value(), "known status icon has an atlas tile");\n    require(swimsuit->x == 32 && swimsuit->y == 64\n                && swimsuit->w == 32 && swimsuit->h == 32,\n            "swimsuit icon maps to its expected atlas cell");\n    require(!SdlTextureCatalog::sourceBounds("missing_icon"),\n            "unknown status icon has no atlas tile");\n}\n\nvoid testRejectsPathTraversalAndUnsupportedCharacters()
 {
     require(!SdlTextureCatalog::assetPath("icons", "../secret"),
             "path traversal is rejected");
@@ -43,7 +43,7 @@ void testRequiresRoot()
 
 int main()
 {
-    testBuildsSafeBmpPaths();
+    testBuildsSafeBmpPaths();\n    testResolvesAtlasTiles();
     testRejectsPathTraversalAndUnsupportedCharacters();
     testRequiresRoot();
     std::cout << "All SdlTextureCatalog tests passed\n";
