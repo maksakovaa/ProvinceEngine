@@ -50,8 +50,12 @@ MediaBackendHandle SdlMediaBackend::request(const MediaDefinition& definition)
         return 0;
     }
 
-    const std::filesystem::path relativePath =
-        std::filesystem::u8path(definition.path);
+    std::u8string encodedPath;
+    encodedPath.reserve(definition.path.size());
+    for (const unsigned char character : definition.path)
+        encodedPath.push_back(static_cast<char8_t>(character));
+
+    const std::filesystem::path relativePath(encodedPath);
     if (m_assetRoot.empty() || !isSafeRelativePath(relativePath))
     {
         m_lastError = "Media path must be relative to a configured asset root";
