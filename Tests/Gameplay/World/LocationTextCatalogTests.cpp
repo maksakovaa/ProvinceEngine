@@ -205,8 +205,8 @@ int main()
     require(world.setCurrentLocationId("gallery"),
             "registered location can be activated");
     require(galleryPtr->entries == 1, "location enter callback is invoked");
-    require(media.requests == 1 && media.lastId == "gallery.background"
-                && media.lastType == MediaType::Image,
+    require(media.requests == 1 && media.lastId == "gallery.intro"
+                && media.lastType == MediaType::Video,
             "location requests media by logical ID through GameContext");
     require(world.currentLocationMedia() == galleryPtr->requested,
             "requested video is exposed for viewport presentation");
