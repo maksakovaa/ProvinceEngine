@@ -8,7 +8,7 @@ WorldService::WorldService(WorldState& state) noexcept
 }
 
 void WorldService::setLocationRuntime(
-    LocationRegistry* registry, GameContext* context) noexcept
+    LocationRegistry* registry, GameContext* context
 {
     m_locationRegistry = registry;
     m_context = context;
