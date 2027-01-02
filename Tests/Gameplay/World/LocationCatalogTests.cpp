@@ -197,6 +197,8 @@ int main()
     require(homePtr->entries == 1, "new location enter callback is invoked");
     require(!world.currentLocationMedia(),
             "location without an image leaves viewport media empty");
+    world.shutdown();
+    require(homePtr->exits == 1, "shutdown exits the active location");
 
     std::cout << "All location registry, text catalog, and media lifecycle tests passed\n";
     return EXIT_SUCCESS;
